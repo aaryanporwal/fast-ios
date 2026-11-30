@@ -17,9 +17,12 @@ folder, so they never read or write your real fast-ios state.
 
 `scripts/integration.sh` creates a new set of simulators and state folder,
 lets fast-ios create the only simulator in it, refuses to act on any UDID it
-did not create, and deletes everything at the end (about 1 minute). CI
-(`.github/workflows/ci.yml`) builds with warnings as errors and runs the unit
-tests on pull requests; it does not run the integration script.
+did not create, and deletes everything at the end (about 1 minute). `scripts/check.sh` builds with warnings as errors and runs the unit tests
+and the plugin hook test. It runs before every push through
+`.githooks/pre-push`; turn that on once per clone with
+`git config core.hooksPath .githooks`. There is no CI: GitHub Actions only
+builds release assets (`.github/workflows/release.yml`, on a version tag).
+Neither runs the integration script.
 
 ## The demo recording
 

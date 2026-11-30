@@ -4,7 +4,6 @@
 
 **iOS simulators that need a third of the memory.**
 
-[![CI](https://github.com/aaryanporwal/fast-ios/actions/workflows/ci.yml/badge.svg)](https://github.com/aaryanporwal/fast-ios/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/aaryanporwal/fast-ios)](LICENSE)
 
 <img src="docs/demo/fast-ios-demo.gif" width="880" alt="Terminal: an iPhone 18 Pro simulator running full uses 3,108 MB; fast-ios on; after a restart the same simulator is light and uses 748 MB.">

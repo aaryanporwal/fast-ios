@@ -238,7 +238,7 @@ JSON
   heal) echo "{\"schemaVersion\":1,\"event\":\"watching\",\"udid\":\"${2:-$LEASE_UDID}\",\"seconds\":120}" ;;
   repairs) echo '{"schemaVersion":1,"repairs":[]}' ;;
   slim|off|on) echo "{\"schemaVersion\":1,\"booted\":true,\"simulator\":{\"udid\":\"${2:-$LEASE_UDID}\",\"state\":\"Booted\"},\"log\":[\"(test stand-in: nothing changed)\"]}" ;;
-  --version|version) echo "fast-ios 0.4.1" ;;
+  --version|version) echo "fast-ios 0.4.2" ;;
   *) echo "{\"schemaVersion\":1,\"note\":\"fast-ios $1: answered by the test stand-in\"}" ;;
 esac
 EOF

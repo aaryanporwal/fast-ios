@@ -1,0 +1,66 @@
+# Builds the release assets when a version tag (v0.4.2) is pushed to the
+# public repository, and attaches them to that tag's GitHub release:
+# fast-ios-<version>.zip (what packaging/install.sh downloads) and the DMG.
+#
+# Only the build runs here. The tests ran on the Mac before the push
+# (scripts/check.sh, through .githooks/pre-push), so this job does not run
+# them again. To keep it fast: one universal `swift build` for both
+# products, the SwiftPM build folder cached between releases, no tests.
+# The public repository's macOS minutes are free; the private working
+# repository never runs this job (the `if` below).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build, such as v0.4.2"
+        required: true
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.repository == 'aaryanporwal/fast-ios'
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Tag matches the version in the code
+        run: |
+          version=$(scripts/version.sh)
+          [ "v$version" = "$TAG" ] || { echo "Tag $TAG does not match version $version in Sources/fast-ios/SimpleCommands.swift."; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@v4
+        with:
+          path: .build
+          key: spm-release-${{ runner.os }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-${{ github.sha }}
+          restore-keys: spm-release-${{ runner.os }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-
+
+      # The build number is a time stamp: the public repository's commit
+      # count is far below the working repository's, which earlier
+      # releases used.
+      - name: Build the app (universal) and the DMG and zip
+        run: |
+          FASTIOS_BUILD=$(date -u +%Y%m%d%H%M) scripts/bundle-app.sh
+          scripts/make-dmg.sh
+
+      - name: Attach to the release
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 \
+            || gh release create "$TAG" --title "fast-ios $VERSION" --notes "fast-ios $VERSION"
+          gh release upload "$TAG" "dist/fast-ios-$VERSION.zip" "dist/fast-ios-$VERSION.dmg" --clobber

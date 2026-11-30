@@ -3,9 +3,8 @@
 Back to the [README](../README.md).
 
 You need macOS 15 or newer, an iOS 18.5 or newer simulator runtime, and, to
-compile from source, Swift 6.3 or newer (Xcode 26.6 or newer). CI compiles
-and tests every pull request on Xcode 26.6 (Swift 6.3), and again on any
-newer Xcode the GitHub runner image gains.
+compile from source, Swift 6.3 or newer (Xcode 26.6 or newer). The checks before each
+push compile and test on the Xcode of the Mac that pushes.
 
 **One line in Terminal (recommended).** Paste this; it installs the menu-bar
 app and the `fast-ios` command with no security warning:

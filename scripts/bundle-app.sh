@@ -14,14 +14,15 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VERSION=$(scripts/version.sh)
-BUILD=$(git rev-list --count HEAD 2>/dev/null || echo 1)
+# FASTIOS_BUILD sets the build number (the release workflow uses a time stamp).
+BUILD=${FASTIOS_BUILD:-$(git rev-list --count HEAD 2>/dev/null || echo 1)}
 ARCHS=${ARCHS:-"arm64 x86_64"}
 IDENTITY=${SIGN_IDENTITY:--}
 
 arch_flags=()
 for a in $ARCHS; do arch_flags+=(--arch "$a"); done
-swift build -c release "${arch_flags[@]}" --product FastIOSBar
-swift build -c release "${arch_flags[@]}" --product fast-ios
+# One build for both products (the app and the command): no tests are built.
+swift build -c release "${arch_flags[@]}"
 BIN=$(swift build -c release "${arch_flags[@]}" --show-bin-path)
 
 APP=.build/fast-ios.app
