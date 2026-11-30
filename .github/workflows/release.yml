@@ -43,6 +43,7 @@ jobs:
         run: |
           version=$(scripts/version.sh)
           [ "v$version" = "$TAG" ] || { echo "Tag $TAG does not match version $version in Sources/fast-ios/SimpleCommands.swift."; exit 1; }
+          [ -s "docs/releases/$version.md" ] || { echo "No release notes: write docs/releases/$version.md before tagging."; exit 1; }
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - uses: actions/cache@v4
@@ -61,6 +62,10 @@ jobs:
 
       - name: Attach to the release
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 \
-            || gh release create "$TAG" --title "fast-ios $VERSION" --notes "fast-ios $VERSION"
+          notes="docs/releases/$VERSION.md"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file "$notes"
+          else
+            gh release create "$TAG" --title "fast-ios $VERSION" --notes-file "$notes"
+          fi
           gh release upload "$TAG" "dist/fast-ios-$VERSION.zip" "dist/fast-ios-$VERSION.dmg" --clobber

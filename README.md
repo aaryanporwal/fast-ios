@@ -5,6 +5,7 @@
 **iOS simulators that need a third of the memory.**
 
 [![License: MIT](https://img.shields.io/github/license/aaryanporwal/fast-ios)](LICENSE)
+[![Claude Code: install the plugin](https://img.shields.io/badge/Claude_Code-install_the_plugin-D97757)](#claude-code-plugin)
 
 <img src="docs/demo/fast-ios-demo.gif" width="880" alt="Terminal: an iPhone 18 Pro simulator running full uses 3,108 MB; fast-ios on; after a restart the same simulator is light and uses 748 MB.">
 
@@ -77,7 +78,10 @@ for scripts, which keeps the ID in a variable, is in
 Use `run` when the agent runs your app, and `lease` when it tests with its
 own tools.
 
-**Claude Code:** install the fast-ios plugin, then start a new session:
+### Claude Code plugin
+
+In the fast-ios menu-bar app, click the gear, then Connect Claude Code. Or
+run these two commands, then start a new session:
 
 ```bash
 claude plugin marketplace add aaryanporwal/fast-ios
