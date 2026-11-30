@@ -15,8 +15,9 @@
 #   4. Links the `fast-ios` command into the first writable folder of
 #      /opt/homebrew/bin, /usr/local/bin, ~/.local/bin (a link to the copy
 #      inside the app), unless another install of the command is already there.
-#   5. If fast-ios's background helper is running from that link, restarts it
-#      on the new version.
+#      An older plain copy of the command elsewhere on PATH (from an earlier
+#      install) is replaced by a link to the app too; Homebrew's is left alone.
+#   5. If fast-ios's background helper now runs the new version, restarts it.
 #   6. Opens the app, which starts its short setup.
 # It asks for no password and changes nothing outside those folders.
 #
@@ -134,12 +135,53 @@ for d in "${dirs[@]}"; do
 done
 [ -n "$link" ] || say "no writable folder on your PATH; run the command as $cli"
 
-# --- 5. Restart the background helper if it runs from this link ---------------
+# --- 4b. Update older copies of the command elsewhere on PATH ----------------
+# A plain copy of fast-ios from an earlier install (such as ~/.local/bin)
+# that comes first on PATH hides the new command, and the background helper
+# may run it. Replace each copy with a link to the app, by rename. Homebrew's
+# link is left alone: `brew upgrade fast-ios` updates it.
+version=$("$cli" --version 2>/dev/null || true)
+IFS=: read -r -a path_dirs <<< "$PATH"
+for d in "${path_dirs[@]}" "$HOME/.local/bin"; do
+  f="$d/fast-ios"
+  [ -n "$d" ] && [ -e "$f" ] && [ "$f" != "$link" ] || continue
+  target=$(readlink "$f" 2>/dev/null || true)
+  [ "$target" = "$cli" ] && continue
+  case "$target" in */Cellar/*) say "leaving $f alone: Homebrew installed it; \`brew upgrade fast-ios\` updates it."; continue ;; esac
+  other=$("$f" --version 2>/dev/null || true)
+  case "$other" in "fast-ios "*) ;; *) continue ;; esac  # some other program named fast-ios
+  if [ -w "$d" ]; then
+    ln -s "$cli" "$f.new.$$"
+    mv -f "$f.new.$$" "$f"
+    say "replaced $f ($other) with a link to $cli"
+  else
+    say "$f is $other and its folder is not writable; remove it, or it hides the new command."
+  fi
+done
+
+# --- 5. Restart the background helper if it runs the new version ---------------
 agent_plist="$HOME/Library/LaunchAgents/$AGENT_LABEL.plist"
-if [ -n "$link" ] && [ -f "$agent_plist" ]; then
+if [ -f "$agent_plist" ]; then
   program=$(plutil -extract ProgramArguments.0 raw -o - "$agent_plist" 2>/dev/null || true)
-  if [ "$program" = "$link" ] || [ "$program" = "$cli" ]; then
-    launchctl kickstart -k "gui/$(id -u)/$AGENT_LABEL" 2>/dev/null && say "restarted the background helper on the new version" || true
+  running=$("$program" --version 2>/dev/null || true)
+  if [ -n "$program" ] && [ "$running" = "$version" ]; then
+    # macOS keeps a launch constraint with the helper's old code signature,
+    # so the first start of a new (ad hoc signed) binary is refused
+    # ("Launch Constraint Violation"). launchd then updates the constraint
+    # and starts it again about 10 s later. Wait for that and say which.
+    if launchctl kickstart -k "gui/$(id -u)/$AGENT_LABEL" 2>/dev/null; then
+      for _ in $(seq 1 20); do
+        launchctl print "gui/$(id -u)/$AGENT_LABEL" 2>/dev/null | grep -q "state = running" && break
+        sleep 1
+      done
+      if launchctl print "gui/$(id -u)/$AGENT_LABEL" 2>/dev/null | grep -q "state = running"; then
+        say "restarted the background helper on the new version"
+      else
+        say "the background helper has not started again yet; check with: fast-ios"
+      fi
+    fi
+  elif [ -n "$program" ]; then
+    say "the background helper runs $program (${running:-not found}), not $version. Run \`$cli on\` to move it to this version."
   fi
 fi
 
