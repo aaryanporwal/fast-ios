@@ -21,8 +21,7 @@ With no app known, a simulator gets the general light set (167 of 173
 optional services off). An app's needs are added when it is installed or
 run. A service comes back when an app needs it.
 
-Prefer the CLI with `--json`; the same commands are MCP tools when the
-`fast-ios` MCP server is connected. Errors are JSON too
+Use the CLI with `--json`. Errors are JSON too
 (`{"error": {"code", "message"}}`). Exit codes: 0 ok, 1 failed, 2 no
 simulator started (memory short or queue), 64 bad arguments.
 `fast-ios <command> --help` shows options and examples; `fast-ios doctor`
@@ -170,14 +169,12 @@ push, iCloud or StoreKit when the app reaches them some other way.
    this way (keep `com.apple.apsd`). While the user has fast-ios on, this
    happens by itself. Otherwise run `heal` while you repeat the failing
    step: CLI `fast-ios heal <udid> --app <bundle id or .app> --seconds 120
-   --json &`, repeat the step, then `fast-ios repairs --json`; MCP `heal`
-   with `simulator`, `app` and `seconds`. If nothing is repaired, go on.
+   --json &`, repeat the step, then `fast-ios repairs --json`. If nothing is repaired, go on.
 1. Find the category whose `downside` matches the symptom in `catalog`.
 2. Ask the user, then keep it:
    `fast-ios slim <udid> --app <app> --keep widgets --json`
    (`--keep` takes a category ID such as `widgets`, its full name, or one
-   service label such as `com.apple.apsd`; it repeats; `run` takes it too;
-   the MCP `slim` tool takes `keep: [...]`).
+   service label such as `com.apple.apsd`; it repeats; `run` takes it too).
 3. Still broken: `fast-ios off <udid> --json` makes that simulator full. If
    the bug is gone on a full simulator, a turned-off service caused it;
    report which.
@@ -194,19 +191,13 @@ simulator. `status` shows a cheaper estimate for every running one.
 
 ## Separate sets of simulators
 
-Every command takes `--set <path>` (MCP: `deviceSet`) for a separate
+Every command takes `--set <path>` for a separate
 CoreSimulator device set, such as one made with `xcrun simctl --set <path>
 create …`. Use one when other tools watch the normal set. The `shot` tree
 does not work there.
 
-## Install this skill and the MCP server
+## Install fast-ios
 
-For Claude Code, install the plugin, which has both. Run in any folder:
-
-```bash
-claude plugin marketplace add aaryanporwal/fast-ios
-claude plugin install fast-ios@fast-ios
-```
-
-Then start a new session. For other agents, or Claude Code without the
-plugin: [docs/agents.md](https://github.com/aaryanporwal/fast-ios/blob/main/docs/agents.md).
+This skill needs the `fast-ios` command on the Mac. If `command -v fast-ios`
+prints nothing, tell the user to install fast-ios from the Install section
+of https://github.com/aaryanporwal/fast-ios, then try again.

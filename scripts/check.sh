@@ -19,9 +19,9 @@ plugin_version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' plugins/fast-ios/.c
 skill_version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' plugins/fast-ios-skill/.claude-plugin/plugin.json | head -1)
 [ "$app_version" = "$skill_version" ] || { echo "plugins/fast-ios-skill/.claude-plugin/plugin.json has version $skill_version; the app is $app_version. Change it to $app_version."; exit 1; }
 
-echo "check: the directory plugin's skill is the same as the full plugin's"
-cmp -s plugins/fast-ios/skills/fast-ios/SKILL.md plugins/fast-ios-skill/skills/fast-ios/SKILL.md \
-  || { echo "plugins/fast-ios-skill/skills/fast-ios/SKILL.md differs from plugins/fast-ios/skills/fast-ios/SKILL.md. Copy the full plugin's file over it."; exit 1; }
+echo "check: the directory plugin's skill is made from the full plugin's"
+scripts/directory-skill.sh | cmp -s - plugins/fast-ios-skill/skills/fast-ios/SKILL.md \
+  || { echo "plugins/fast-ios-skill/skills/fast-ios/SKILL.md is out of date. Run: scripts/directory-skill.sh > plugins/fast-ios-skill/skills/fast-ios/SKILL.md"; exit 1; }
 
 echo "check: build, warnings are errors"
 swift build -Xswiftc -warnings-as-errors 2>&1 | tail -1
