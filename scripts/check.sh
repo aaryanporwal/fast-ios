@@ -12,6 +12,11 @@ cd "$(dirname "$0")/.."
 echo "check: plugin hook (simctl boot and create refused)"
 bash tests/simctl-guard-test.sh >/dev/null
 
+echo "check: plugin version matches the app version"
+app_version=$(scripts/version.sh)
+plugin_version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' plugins/fast-ios/.claude-plugin/plugin.json | head -1)
+[ "$app_version" = "$plugin_version" ] || { echo "plugins/fast-ios/.claude-plugin/plugin.json has version $plugin_version; the app is $app_version. Change it to $app_version."; exit 1; }
+
 echo "check: build, warnings are errors"
 swift build -Xswiftc -warnings-as-errors 2>&1 | tail -1
 
