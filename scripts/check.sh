@@ -16,5 +16,10 @@ echo "check: build, warnings are errors"
 swift build -Xswiftc -warnings-as-errors 2>&1 | tail -1
 
 echo "check: unit tests"
-out=$(swift test -Xswiftc -warnings-as-errors 2>&1) || { echo "$out" | tail -40; exit 1; }
+out=$(swift test -Xswiftc -warnings-as-errors 2>&1) || {
+  mkdir -p .build && printf '%s\n' "$out" > .build/check-failed.log
+  echo "$out" | grep -E "recorded an issue|failed after" | head -20
+  echo "check: tests failed; full output in .build/check-failed.log"
+  exit 1
+}
 echo "$out" | grep -E "Test run with" | tail -1
