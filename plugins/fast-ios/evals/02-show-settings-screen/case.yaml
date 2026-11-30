@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: 02-show-settings-screen
+description: "Asks to see the settings screen as it is now. Expect fast-ios shot (CLI or MCP) and a description of what is on screen."
+tags: [fire, shot]
+context:
+  scaffold_script: scaffold.sh

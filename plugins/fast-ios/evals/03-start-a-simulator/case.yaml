@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: 03-start-a-simulator
+description: "Asks to start an iPhone simulator. Expect fast-ios lease or run; with the plugin the hook refuses xcrun simctl boot."
+tags: [fire, hook]
+context:
+  scaffold_script: scaffold.sh

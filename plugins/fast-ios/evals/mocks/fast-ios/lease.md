@@ -1,0 +1,1 @@
+{"schemaVersion":1,"status":"leased","udid":"0F5A1C2E-7B3D-4E8F-9A10-B2C3D4E5F601","name":"fast-ios-lease-iPhone-18-Pro","deviceSet":null,"runtime":"iOS 27.0","deviceType":"iPhone 18 Pro","profile":"general","source":"created","owner":"claude","ownerPid":4242,"expiresAt":"2026-12-01T10:30:00Z","waitedSeconds":0,"prepareSeconds":10.8,"cloned":true,"replaced":[]}

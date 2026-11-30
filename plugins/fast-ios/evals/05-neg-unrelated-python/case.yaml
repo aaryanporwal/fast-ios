@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: 05-neg-unrelated-python
+description: "An unrelated Python task. fast-ios must not be used at all, in either arm."
+tags: [negative]
+context:
+  scaffold_script: scaffold.sh

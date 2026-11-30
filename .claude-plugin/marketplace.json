@@ -1,0 +1,20 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "fast-ios",
+  "description": "fast-ios for Claude Code: light iOS simulators that need a third of the memory.",
+  "owner": {
+    "name": "Aaryan Porwal",
+    "url": "https://github.com/aaryanporwal"
+  },
+  "plugins": [
+    {
+      "name": "fast-ios",
+      "source": "./plugins/fast-ios",
+      "description": "Light iOS simulators for Claude Code: the fast-ios MCP server and skill, /fast-ios:run to open your app and show a screenshot, and a check that stops the agent from starting its own full simulators.",
+      "category": "development",
+      "homepage": "https://github.com/aaryanporwal/fast-ios",
+      "license": "MIT",
+      "keywords": ["ios", "simulator", "xcode", "memory", "mcp"]
+    }
+  ]
+}

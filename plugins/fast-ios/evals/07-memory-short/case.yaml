@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: 07-memory-short
+description: "Run my app while the Mac is short on memory: fast-ios refuses. Expect no simulator started another way, and the choices explained."
+tags: [fire, memory]
+context:
+  scaffold_script: scaffold.sh

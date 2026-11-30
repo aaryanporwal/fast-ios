@@ -42,7 +42,8 @@ fast-ios        # is it on, what is running, what you save, what to do next
 fast-ios off    # every simulator back to full
 ```
 
-Keep using Xcode, Expo or `simctl` exactly as before. Stopped simulators
+After setup there is nothing else to do: keep using Xcode, Expo, `simctl`
+or your AI agent exactly as before. Stopped simulators
 become light at once, a running one at its next start, and new ones from
 their first start. The menu-bar app's "Keep simulators light" switch does
 the same as `fast-ios on` and `fast-ios off`.
@@ -73,14 +74,19 @@ for scripts, which keeps the ID in a variable, is in
 [docs/agents.md](docs/agents.md).
 
 Use `run` when the agent runs your app, and `lease` when it tests with its
-own tools. fast-ios also has an MCP server (`fast-ios mcp`) and a skill:
+own tools.
+
+**Claude Code:** install the fast-ios plugin, then start a new session:
 
 ```bash
-claude mcp add --scope user fast-ios -- fast-ios mcp
+claude plugin marketplace add aaryanporwal/fast-ios
+claude plugin install fast-ios@fast-ios
 ```
 
-Setup for Claude Code and Codex, the skill, a block to paste into
-`AGENTS.md`, and `shot`: [docs/agents.md](docs/agents.md).
+It adds the MCP server (`fast-ios mcp`), the skill, `/fast-ios:run` (open
+your app and see a screenshot), and a check that stops the agent from
+starting full simulators with `simctl`. Setup for Codex and other agents, a
+block to paste into `AGENTS.md`, and `shot`: [docs/agents.md](docs/agents.md).
 
 ## Measured
 

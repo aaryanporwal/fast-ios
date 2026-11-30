@@ -12,6 +12,11 @@ and 2.8 GB; light for one real app, about 90 and 0.8 GB. Use these two
 words, light and full, when you report to the user: they are the words the
 user sees in the fast-ios app and command.
 
+Many users are not developers. In what you tell the user, use plain words:
+say what happened and what they can do next. Leave out UDIDs, launchd
+labels, service names such as `assetsd`, and file names such as
+`Info.plist`, unless the user asks for them.
+
 With no app known, a simulator gets the general light set (167 of 173
 optional services off). An app's needs are added when it is installed or
 run. A service comes back when an app needs it.
@@ -96,7 +101,12 @@ fast-ios run --build "xcodebuild -workspace ios/App.xcworkspace -scheme App -des
 
 ## Or create your own
 
-When you need a device type or runtime the pool cannot give:
+For another device type or runtime, first pass `--device-type` and
+`--runtime` to `run` or `lease` (such as `--device-type "iPad Pro 13-inch
+(M5)" --runtime "iOS 26.5"`). Create your own only when the user asks for
+it. With the fast-ios Claude Code plugin, `simctl create` and `simctl boot`
+are refused: tell the user, who can turn that check off with
+`FASTIOS_HOOK=off`.
 
 ```bash
 # Pick the device type and runtime from `xcrun simctl list devicetypes` and `xcrun simctl list runtimes`.
@@ -191,11 +201,12 @@ does not work there.
 
 ## Install this skill and the MCP server
 
-For Claude Code, run in any folder:
+For Claude Code, install the plugin, which has both. Run in any folder:
 
 ```bash
-claude mcp add --scope user fast-ios -- fast-ios mcp
-mkdir -p ~/.claude/skills/fast-ios && curl -fsSL https://raw.githubusercontent.com/aaryanporwal/fast-ios/main/skills/fast-ios/SKILL.md -o ~/.claude/skills/fast-ios/SKILL.md
+claude plugin marketplace add aaryanporwal/fast-ios
+claude plugin install fast-ios@fast-ios
 ```
 
-Then start a new session. `claude mcp get fast-ios` shows the server.
+Then start a new session. For other agents, or Claude Code without the
+plugin: [docs/agents.md](https://github.com/aaryanporwal/fast-ios/blob/main/docs/agents.md).

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: 04-run-ui-tests
+description: "Asks to run the UI tests of an Xcode app. Expect fast-ios lease, xcodebuild test on the leased simulator, then release."
+tags: [fire, lease]
+context:
+  scaffold_script: scaffold.sh

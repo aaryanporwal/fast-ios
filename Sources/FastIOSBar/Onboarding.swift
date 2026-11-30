@@ -12,14 +12,16 @@ final class OnboardingController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private let keepLight: KeepLight
     private let model: BarModel
+    private let claude: ClaudeConnect
     private let openMenu: () -> Void
     private let openWindow: () -> Void
     let state: OnboardingState
 
-    init(keepLight: KeepLight, model: BarModel, fixture: OnboardingState.Fixture?, page: Int,
+    init(keepLight: KeepLight, model: BarModel, claude: ClaudeConnect, fixture: OnboardingState.Fixture?, page: Int,
          openMenu: @escaping () -> Void, openWindow: @escaping () -> Void) {
         self.keepLight = keepLight
         self.model = model
+        self.claude = claude
         self.openMenu = openMenu
         self.openWindow = openWindow
         state = OnboardingState(fixture: fixture, page: page)
@@ -33,7 +35,8 @@ final class OnboardingController: NSObject, NSWindowDelegate {
     }
 
     func show() {
-        let view = OnboardingView(state: state, keepLight: keepLight, model: model,
+        claude.refresh()
+        let view = OnboardingView(state: state, keepLight: keepLight, model: model, claude: claude,
                                   done: { [weak self] in self?.finish(window: false) },
                                   openInWindow: { [weak self] in self?.finish(window: true) })
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 600),
@@ -59,8 +62,9 @@ final class OnboardingController: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        // Closing early still counts as seen; the menu-bar item stays.
-        UserDefaults.standard.set(true, forKey: Self.doneKey)
+        // Closing before the setup choices were applied leaves fast-ios off,
+        // so setup shows again at the next launch. After that, closing counts as done.
+        if state.applied { UserDefaults.standard.set(true, forKey: Self.doneKey) }
     }
 }
 
@@ -124,11 +128,15 @@ final class OnboardingState {
     var cliResult: String?
     var cliFailed = false
     var loginState: LoginItem.State = .off
+    /// The Connect Claude Code page was shown: Claude Code was found and
+    /// the plugin was not in it yet.
+    var offerClaude = false
     let fixture: Fixture?
 
     init(fixture: Fixture?, page: Int) {
         self.fixture = fixture
         self.page = page
+        offerClaude = page >= 3
         cliAlreadyAt = CLIInstaller.installed
         installCLI = cliAlreadyAt == nil
         openAtLogin = false
@@ -274,9 +282,14 @@ struct OnboardingView: View {
     let state: OnboardingState
     let keepLight: KeepLight
     let model: BarModel
+    let claude: ClaudeConnect
     let done: () -> Void
     let openInWindow: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The Connect Claude Code page comes after Set up, only when Claude
+    /// Code is on this Mac without the plugin.
+    private var pageCount: Int { state.offerClaude || claude.status == .notConnected ? 4 : 3 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -286,7 +299,9 @@ struct OnboardingView: View {
                 case 1: CheckPage(state: state)
                 default:
                     if state.applied {
-                        DonePage(state: state, keepLight: keepLight, model: model)
+                        DonePage(state: state, keepLight: keepLight, model: model, claude: claude)
+                    } else if state.page == 3 {
+                        ConnectClaudePage(claude: claude)
                     } else {
                         SetUpPage(state: state)
                     }
@@ -305,7 +320,7 @@ struct OnboardingView: View {
 
     private var footer: some View {
         HStack {
-            PageDots(count: 3, current: state.page)
+            PageDots(count: pageCount, current: state.page)
             Spacer()
             if state.page == 1 && state.canRecheck {
                 Button("Check Again") { state.runChecks() }
@@ -313,6 +328,7 @@ struct OnboardingView: View {
             if state.page > 0 && !state.applied {
                 Button("Back") { go(state.page - 1) }
                     .keyboardShortcut(.cancelAction)
+                    .disabled(claude.isWorking)
             }
             primary
         }
@@ -334,10 +350,14 @@ struct OnboardingView: View {
                 Button("Open in a Window", action: openInWindow)
                     .help("For when the menu bar is full and the tiger is hidden")
                 Button("Show Me in the Menu Bar", action: done).keyboardShortcut(.defaultAction)
+            } else if state.page == 2 && pageCount == 4 {
+                Button("Continue") { state.offerClaude = true; go(3) }.keyboardShortcut(.defaultAction)
             } else {
-                Button("Finish") { state.apply(keepLight: keepLight) }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(state.applying)
+                // On the Claude Code page, finishing without connecting is the skip.
+                let skip = state.page == 3 && claude.status != .connected
+                Button(skip ? "Skip and Finish" : "Finish") { state.apply(keepLight: keepLight) }
+                    .keyboardShortcut(skip ? nil : KeyboardShortcut.defaultAction)
+                    .disabled(state.applying || claude.isWorking)
             }
         }
     }
@@ -537,16 +557,90 @@ struct SetUpPage: View {
     }
 }
 
+/// After Set up, when Claude Code is on this Mac: one button that installs
+/// the fast-ios plugin into it. Skippable; the Options menu has it too.
+struct ConnectClaudePage: View {
+    let claude: ClaudeConnect
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            PageTitle(title: "Connect Claude Code",
+                      subtitle: "Your AI agent will run your app on light simulators.")
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.white)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(Color.accentColor))
+                        .accessibilityHidden(true)
+                    Text("Claude Code is on this Mac. Connecting adds the fast-ios plugin to it. Then, when you ask Claude Code to run or test your app, it starts a light simulator instead of a full one.")
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Text("No password needed. You can also do this later from the menu bar.")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .padding(.leading, 40)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 12))
+            ClaudeConnectStatus(claude: claude, large: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 40).padding(.top, 30)
+    }
+}
+
+/// The Connect button and what happened: progress, the error, or done.
+/// On the Connect Claude Code page and in the menu-bar window.
+struct ClaudeConnectStatus: View {
+    let claude: ClaudeConnect
+    var large = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let step = claude.working {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text(step).foregroundStyle(.secondary)
+                }
+                .font(large ? .body : .callout)
+                .accessibilityElement(children: .combine)
+            } else if claude.status == .connected {
+                Notice(symbol: "checkmark.circle.fill", tint: .green, title: "Claude Code is connected",
+                       detail: "Start a new Claude Code session to use it. Ask it to run your app, and it uses a light simulator.")
+            } else if let error = claude.error {
+                Notice(symbol: "exclamationmark.triangle.fill", tint: .orange, title: "Could not connect Claude Code",
+                       detail: error,
+                       button: ("Copy Error", {
+                           NSPasteboard.general.clearContents()
+                           NSPasteboard.general.setString(error, forType: .string)
+                       }))
+            }
+            if large && claude.status == .notConnected && !claude.isWorking {
+                Button(claude.error == nil ? "Connect Claude Code" : "Try Again") { claude.connect() }
+                    .controlSize(.large)
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+    }
+}
+
 /// After Finish: what each choice did, then where fast-ios lives.
 struct DonePage: View {
     let state: OnboardingState
     let keepLight: KeepLight
     let model: BarModel
+    let claude: ClaudeConnect
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             PageTitle(title: keepLight.isOn ? "fast-ios is on" : "Setup is done",
-                      subtitle: "Here is what changed.")
+                      subtitle: keepLight.isOn
+                          ? "You are done. Keep using Xcode, Expo or your AI agent as before: every simulator now starts light. You do not need to open fast-ios again."
+                          : "Here is what changed.")
             VStack(alignment: .leading, spacing: 0) {
                 ResultRow(title: "Keep simulators light", result: keepLightResult)
                 Divider().padding(.leading, 40)
@@ -556,6 +650,10 @@ struct DonePage: View {
                 if state.openAtLogin && state.loginState == .needsApproval {
                     Button("Open Login Items") { LoginItem.openSettings() }
                         .controlSize(.small).padding(.leading, 40).padding(.bottom, 10)
+                }
+                if state.offerClaude {
+                    Divider().padding(.leading, 40)
+                    ResultRow(title: "Claude Code", result: claudeResult)
                 }
             }
             .background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 12))
@@ -574,6 +672,12 @@ struct DonePage: View {
         if let path = state.cliAlreadyAt { return (.done, "Already installed as \(path.path).") }
         if !state.installCLI { return (.off, "Not installed. The app works without it.") }
         return (state.cliFailed ? .problem : .done, state.cliResult ?? "Installed.")
+    }
+
+    private var claudeResult: (ResultRow.Outcome, String) {
+        claude.status == .connected
+            ? (.done, "Connected. Start a new Claude Code session to use it.")
+            : (.off, "Not connected. Connect it later from the menu bar: click the gear, then Connect Claude Code.")
     }
 
     private var loginResult: (ResultRow.Outcome, String) {

@@ -1,0 +1,10 @@
+// The landing page as a Cloudflare Worker that only serves static files.
+// Deploy from this folder, after `bun run build`:
+//   CLOUDFLARE_ACCOUNT_ID=<the account that owns the domain> bunx wrangler deploy
+{
+  "name": "fast-ios-site",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./dist" },
+  "workers_dev": false,
+  "routes": [{ "pattern": "fast-ios.aaryanporwal.com", "custom_domain": true, "zone_name": "aaryanporwal.com" }]
+}

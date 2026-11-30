@@ -58,17 +58,59 @@ If a system feature fails (photos, contacts, widgets), run
 keeping one with `--keep <category>` (categories: `fast-ios catalog`).
 ```
 
-### Set up the MCP server and the skill
+### Claude Code: install the plugin
+
+The fast-ios plugin sets up Claude Code in one install. Install fast-ios
+first. Run these two commands in any folder:
+
+```bash
+claude plugin marketplace add aaryanporwal/fast-ios
+claude plugin install fast-ios@fast-ios
+```
+
+The first command adds this repository as a source of plugins. The second
+installs the plugin for every project (user scope, the default). Then start
+a new Claude Code session. The plugin adds:
+
+- **MCP server** `fast-ios`, which runs `fast-ios mcp` (see below).
+- **Skill** `fast-ios`: when to use fast-ios, how to get a simulator, what
+  breaks, and never to touch a simulator it did not create.
+- **`/fast-ios:run`**: opens your app on a light simulator, building it
+  first if needed, and shows a screenshot. It is for people who just want
+  to see the app.
+- **A check on Bash commands**: Claude Code refuses `xcrun simctl boot` and
+  `simctl create`, and tells the agent to use `fast-ios run` or
+  `fast-ios lease` instead. Other `simctl` commands, such as `list`,
+  `install`, `launch` and `io`, pass. To turn the check off, start Claude
+  Code with `FASTIOS_HOOK=off`, or add `"env": {"FASTIOS_HOOK": "off"}` to
+  `~/.claude/settings.json`.
+
+Do not keep a manual setup next to the plugin: the agent then sees two
+servers and two skills. If you followed the manual steps below before,
+remove them first, in any folder:
+
+```bash
+claude mcp remove --scope user fast-ios
+```
+
+```bash
+rm -r ~/.claude/skills/fast-ios
+```
+
+To update the plugin, run `claude plugin update fast-ios@fast-ios`. To
+remove it, run `claude plugin uninstall fast-ios@fast-ios`. The plugin's
+files are in [`plugins/fast-ios`](../plugins/fast-ios).
+
+### Codex and other agents: set up the MCP server and the skill
 
 The MCP server offers the same commands as tools: `run`, `doctor`, `lease`,
 `release`, `leases`, `heal`, `repairs`, `status`, `profile`, `slim`, `off`,
 `measure`, `catalog`, `shot` and `pool`, each with a JSON Schema for input
 and output (`structuredContent`). It speaks MCP over stdio (JSON-RPC 2.0,
 one message per line). The skill,
-[`skills/fast-ios/SKILL.md`](../skills/fast-ios/SKILL.md), tells an agent when
-to use fast-ios, how to get a simulator, what breaks, and never to touch a
-simulator it did not create. Install fast-ios first. You do all of these
-steps.
+[`plugins/fast-ios/skills/fast-ios/SKILL.md`](../plugins/fast-ios/skills/fast-ios/SKILL.md),
+is the same file the plugin uses. Install fast-ios first. You do all of
+these steps. Steps 1 to 3 are for Claude Code without the plugin.
 
 1. Claude Code, MCP server for every project. Run in any folder:
 
@@ -88,7 +130,7 @@ steps.
 3. Claude Code, skill. Run in any folder:
 
    ```bash
-   mkdir -p ~/.claude/skills/fast-ios && curl -fsSL https://raw.githubusercontent.com/aaryanporwal/fast-ios/main/skills/fast-ios/SKILL.md -o ~/.claude/skills/fast-ios/SKILL.md
+   mkdir -p ~/.claude/skills/fast-ios && curl -fsSL https://raw.githubusercontent.com/aaryanporwal/fast-ios/main/plugins/fast-ios/skills/fast-ios/SKILL.md -o ~/.claude/skills/fast-ios/SKILL.md
    ```
 
    This saves one file, `~/.claude/skills/fast-ios/SKILL.md`. Without it,

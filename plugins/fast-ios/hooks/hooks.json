@@ -1,0 +1,17 @@
+{
+  "description": "Stop the agent from starting or creating its own simulators with simctl; point it to fast-ios run or fast-ios lease. FASTIOS_HOOK=off turns this off.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/simctl-guard.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

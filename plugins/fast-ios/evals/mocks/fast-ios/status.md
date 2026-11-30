@@ -1,0 +1,1 @@
+{"schemaVersion":1,"enabled":true,"simulators":[{"name":"fast-ios-lease-iPhone-18-Pro","udid":"0F5A1C2E-7B3D-4E8F-9A10-B2C3D4E5F601","state":"Booted","slim":true,"memoryBytes":812000000,"processes":91}]}

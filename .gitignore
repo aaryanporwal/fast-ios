@@ -4,3 +4,4 @@
 DerivedData/
 .DS_Store
 dist/
+plugins/fast-ios/evals/results/

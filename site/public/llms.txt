@@ -88,7 +88,7 @@ On iOS 27.0: photos (`assetsd`) and contacts (`contactsd`) were turned back on 1
 - `fast-ios mcp` tools mirror the commands, each with input and output JSON Schemas.
 - Claude Code: `claude mcp add --scope user fast-ios -- fast-ios mcp`
 - Codex (`~/.codex/config.toml`): `[mcp_servers.fast-ios]` with `command = "fast-ios"` and `args = ["mcp"]`.
-- Agent Skill: `skills/fast-ios/SKILL.md` in the repository. Install for Claude Code: `mkdir -p ~/.claude/skills/fast-ios && curl -fsSL https://raw.githubusercontent.com/aaryanporwal/fast-ios/main/skills/fast-ios/SKILL.md -o ~/.claude/skills/fast-ios/SKILL.md`, then start a new session. Check the MCP server with `claude mcp get fast-ios`.
+- Agent Skill: `plugins/fast-ios/skills/fast-ios/SKILL.md` in the repository. Claude Code plugin (MCP server, skill, /fast-ios:run and a check that refuses `simctl boot` and `simctl create`): `claude plugin marketplace add aaryanporwal/fast-ios` then `claude plugin install fast-ios@fast-ios`. Skill only, for Claude Code: `mkdir -p ~/.claude/skills/fast-ios && curl -fsSL https://raw.githubusercontent.com/aaryanporwal/fast-ios/main/plugins/fast-ios/skills/fast-ios/SKILL.md -o ~/.claude/skills/fast-ios/SKILL.md`, then start a new session. Check the MCP server with `claude mcp get fast-ios`.
 
 ## Links
 

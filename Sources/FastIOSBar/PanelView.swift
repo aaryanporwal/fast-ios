@@ -6,6 +6,7 @@ import SwiftUI
 struct PanelView: View {
     let model: BarModel
     let keepLight: KeepLight
+    let claude: ClaudeConnect
     /// Shown in a normal window (the icon is hidden) instead of under the icon.
     var inWindow = false
     var onHeightChange: (CGFloat) -> Void = { _ in }
@@ -34,8 +35,13 @@ struct PanelView: View {
                 Divider().padding(.horizontal, 12)
                 SimulatorList(model: model)
             }
+            if claude.isWorking || claude.error != nil || claude.justConnected {
+                Divider().padding(.horizontal, 12)
+                ClaudeConnectStatus(claude: claude)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+            }
             Divider().padding(.horizontal, 12)
-            Footer(labelMode: $labelMode, keepLight: keepLight)
+            Footer(labelMode: $labelMode, keepLight: keepLight, claude: claude)
         }
         .frame(width: 360)
         // A menu-bar window is in use whenever it is open, like Control
@@ -522,6 +528,7 @@ struct BannerView: View {
 struct Footer: View {
     @Binding var labelMode: MenuBarLabel.Mode
     let keepLight: KeepLight
+    let claude: ClaudeConnect
 
     var body: some View {
         HStack(spacing: 8) {
@@ -532,6 +539,7 @@ struct Footer: View {
                     }
                 }
                 .pickerStyle(.inline)
+                Section("Claude Code") { claudeItem }
             } label: {
                 Label("Options", systemImage: "gearshape").labelStyle(.iconOnly)
             }
@@ -554,6 +562,21 @@ struct Footer: View {
                 .keyboardShortcut("q")
         }
         .padding(.horizontal, 14).padding(.vertical, 9)
+    }
+
+    /// One item that is the state and, when not connected, the action.
+    @ViewBuilder
+    private var claudeItem: some View {
+        if claude.isWorking {
+            Text("Connecting Claude Code…")
+        } else {
+            switch claude.status {
+            case .checking: Text("Looking for Claude Code…")
+            case .notFound: Text("Claude Code Not Found")
+            case .connected: Label("Claude Code Connected", systemImage: "checkmark")
+            case .notConnected: Button("Connect Claude Code") { claude.connect() }
+            }
+        }
     }
 }
 

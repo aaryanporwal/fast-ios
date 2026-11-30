@@ -35,6 +35,9 @@ jobs:
           swift --version
           echo "Installed:"; ls -d /Applications/Xcode*.app
 
+      - name: Claude Code plugin hook (simctl boot and create refused)
+        run: bash tests/simctl-guard-test.sh
+
       - name: Build (warnings are errors)
         run: swift build -Xswiftc -warnings-as-errors
 

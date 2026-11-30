@@ -10,6 +10,7 @@ import SwiftUI
 final class StatusController: NSObject, NSWindowDelegate {
     let model: BarModel
     let keepLight = KeepLight()
+    let claude = ClaudeConnect()
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var panel: NSPanel?
     private var hosting: NSView?
@@ -98,6 +99,8 @@ final class StatusController: NSObject, NSWindowDelegate {
 
     func open() {
         guard let button = item.button, let buttonWindow = button.window else { return }
+        // The panel is kept between opens, so its onAppear runs only once.
+        claude.refresh()
         let panel = self.panel ?? makePanel()
         self.panel = panel
         let size = hosting?.fittingSize ?? NSSize(width: 360, height: 400)
@@ -173,8 +176,9 @@ final class StatusController: NSObject, NSWindowDelegate {
     /// The same contents as the menu-bar window, in a normal titled window.
     func showWindow() {
         close()
+        claude.refresh()
         if window == nil {
-            let host = NSHostingController(rootView: PanelView(model: model, keepLight: keepLight, inWindow: true))
+            let host = NSHostingController(rootView: PanelView(model: model, keepLight: keepLight, claude: claude, inWindow: true))
             host.sizingOptions = [.preferredContentSize]
             let window = NSWindow(contentViewController: host)
             window.title = "fast-ios"
@@ -213,7 +217,7 @@ final class StatusController: NSObject, NSWindowDelegate {
         panel.delegate = self
         panel.onEscape = { [weak self] in self?.close() }
 
-        let hosting = NSHostingView(rootView: PanelView(model: model, keepLight: keepLight, onHeightChange: { [weak self] height in self?.fit(height: height) }))
+        let hosting = NSHostingView(rootView: PanelView(model: model, keepLight: keepLight, claude: claude, onHeightChange: { [weak self] height in self?.fit(height: height) }))
         hosting.sizingOptions = [.intrinsicContentSize]
         self.hosting = hosting
         let radius: CGFloat = 16

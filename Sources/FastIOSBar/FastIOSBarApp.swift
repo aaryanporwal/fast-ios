@@ -27,12 +27,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let controller = StatusController(model: BarModel(fixture: options.fixture))
         controller.keepOpen = options.keepOpen
+        if options.claudeWorking { controller.claude.showWorkingFixture() } else { controller.claude.refresh() }
         self.controller = controller
         if options.openMenu { DebugHooks.openSoon(controller) }
         if options.showWindow { DebugHooks.showWindowSoon(controller) }
         if let dir = options.labelDir { DebugHooks.writeLabels(controller, to: dir) }
         if options.showOnboarding || (!OnboardingController.isDone && options.fixture == nil && !options.openMenu && !options.showWindow) {
-            let onboarding = OnboardingController(keepLight: controller.keepLight, model: controller.model,
+            let onboarding = OnboardingController(keepLight: controller.keepLight, model: controller.model, claude: controller.claude,
                                                   fixture: options.onboardingFixture, page: options.onboardingPage,
                                                   openMenu: { [weak controller] in controller?.openAnywhere() },
                                                   openWindow: { [weak controller] in controller?.showWindow() })
@@ -109,7 +110,8 @@ enum MenuBarLabel {
 /// Flags for checking the design without clicking:
 /// `--fixture loading|empty|error`, `--appearance light|dark`, `--open-menu`,
 /// `--keep-open`, `--label-snapshots <dir>`, `--onboarding`,
-/// `--onboarding-page <0-2>`, `--fixture checks-fail|login-approval|finished`.
+/// `--onboarding-page <0-3>`, `--fixture checks-fail|login-approval|finished`,
+/// `--claude-working` (the Connect Claude Code progress row).
 struct LaunchOptions {
     var fixture: Fixture?
     var appearance: String?
@@ -121,6 +123,7 @@ struct LaunchOptions {
     var showWindow = false
     var onboardingPage = 0
     var onboardingFixture: OnboardingState.Fixture?
+    var claudeWorking = false
 
     init(_ args: [String]) {
         func value(_ flag: String) -> String? {
@@ -136,6 +139,7 @@ struct LaunchOptions {
         showWindow = args.contains("--show-window")
         onboardingPage = value("--onboarding-page").flatMap(Int.init) ?? 0
         onboardingFixture = value("--fixture").flatMap(OnboardingState.Fixture.init(rawValue:))
+        claudeWorking = args.contains("--claude-working")
     }
 
     @MainActor
