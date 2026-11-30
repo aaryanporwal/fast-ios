@@ -21,8 +21,9 @@ USAGE
       Show which services the app needs, and why. <folder> may be DerivedData,
       Build/Products, or your project folder (newest simulator .app wins).
   fast-ios slim <simulator> [--app <app|folder>] [--keep <category|label>]... [--full] [--boot]
-      Make one simulator light for an app. A running simulator is restarted;
-      a stopped one starts light next time. Without --app, uses the last app's
+      Make one simulator light for an app. A running one is made light in
+      place (restarted only if a service must come back on); a stopped one
+      starts light next time. Without --app, uses the last app's
       light set, or --full (every service fast-ios knows off).
   fast-ios off [<simulator>] [--boot]
       Make simulators full again: remove every change fast-ios made.
@@ -204,6 +205,7 @@ func run() async throws {
             let v: JSONValue = ["schemaVersion": .int(Int64(JSONOutput.schemaVersion)), "on": true, "agentLabel": .string(r.agentLabel),
                                 "alreadyOn": .bool(r.alreadyOn),
                                 "madeLight": .array(r.madeLight.map { .string($0) }), "alreadyLight": .int(Int64(r.alreadyLight)),
+                                "madeLightRunning": .array(r.madeLightRunning.map { .string($0) }),
                                 "runningLeftAlone": .array(r.runningLeftAlone.map { .string($0) })]
             print(try JSONOutput.encode(v, pretty: true))
         } else {
@@ -391,6 +393,7 @@ func report(_ result: SlimResult, device: SimDevice) {
     print("Changed: \(c.disabled.count) disabled, \(c.reenabled.count) re-enabled.")
     switch result.notHonoured {
     case nil: print("\(device.name) is stopped; it starts light next time.")
+    case let missing? where missing.isEmpty && result.live: print("Made light while it runs, without a restart; verified: launchd reports every override.")
     case let missing? where missing.isEmpty: print("Booted and verified: launchd reports every override.")
     case let missing?: print("Booted, but \(missing.count) overrides are not active: \(missing.joined(separator: ", "))")
     }

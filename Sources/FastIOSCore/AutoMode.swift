@@ -120,8 +120,8 @@ public struct AutoModePlan: Sendable, Equatable {
     public let changesAgent: Bool
     /// Stopped simulators that would change (light when turning on, full when turning off).
     public let wouldChange: [String]
-    /// Running simulators: left alone when turning on (light after their next
-    /// start); services turned back on when turning off.
+    /// Running simulators: made light in place when turning on (no
+    /// restart); services turned back on when turning off.
     public let running: [String]
 }
 
@@ -151,8 +151,11 @@ public struct AutoModeOnResult: Sendable, Equatable {
     public let madeLight: [String]
     /// Simulators that were light before this call, running or not.
     public let alreadyLight: Int
-    /// Running simulators that are full, left alone; light after their next start.
+    /// Running simulators that are full and could not be made light in
+    /// place; light after their next start.
     public let runningLeftAlone: [String]
+    /// Running simulators made light by this call, in place, without a restart.
+    public var madeLightRunning: [String] = []
     /// The helper was already installed, loaded and unchanged: this call did nothing.
     public var alreadyOn: Bool = false
 }
@@ -268,12 +271,15 @@ public enum AutoMode {
                             changesAgent: blocked == nil && (turningOn || installed), wouldChange: change, running: running)
     }
 
-    /// Installs and loads the helper, then makes every stopped simulator in
-    /// the set light (with `applyToSimulators`). Running simulators are left
-    /// alone. Nothing is deleted. Refuses, changing nothing, when another
-    /// slimming agent watches the same (default) set.
+    /// Installs and loads the helper, then makes every simulator in the set
+    /// light (with `applyToSimulators`): stopped ones by their overrides,
+    /// running ones in place, without a restart (LiveSlimmer). Also when the
+    /// helper was already on, so `on` always repairs a simulator that went
+    /// back to full. Nothing is deleted. Refuses, changing nothing, when
+    /// another slimming agent watches the same (default) set. `log` hears
+    /// about slow steps (about 15 s per running simulator).
     public static func turnOn(_ config: AutoModeConfig, launchctl: any LaunchctlRunner = SystemLaunchctl(),
-                              applyToSimulators: Bool = true) async throws(AutoModeError) -> AutoModeOnResult {
+                              applyToSimulators: Bool = true, log: Log = { _ in }) async throws(AutoModeError) -> AutoModeOnResult {
         guard FileManager.default.isExecutableFile(atPath: config.executablePath) else {
             throw AutoModeError(kind: .executableMissing,
                                 message: "The fast-ios program was not found at \(config.executablePath).",
@@ -284,14 +290,27 @@ public enum AutoMode {
                                 message: "fast-ios did not turn on, because simslim already makes your simulators light, and two tools doing this undo each other's work.",
                                 nextStep: "Stop simslim's helper first (launchctl bootout \(config.domain)/\(other.label)), then turn fast-ios on again. Or keep simslim and leave fast-ios off.")
         }
-        // Already on with the same program and set: do no work again.
-        if await isInstalledAsConfigured(config), await launchctl.run(["print", config.service]).status == 0 {
-            var counts = AutoModeOnResult(agentLabel: config.label, madeLight: [], alreadyLight: 0, runningLeftAlone: [])
-            if applyToSimulators {
-                counts = await Simctl.$deviceSetOverride.withValue(config.deviceSet) { await lightCounts(label: config.label) }
+        // Already on with the same program and set: the helper stays as it
+        // is, but every simulator that went back to full is made light again.
+        let installedAsConfigured = await isInstalledAsConfigured(config)
+        let alreadyOn = installedAsConfigured ? await launchctl.run(["print", config.service]).status == 0 : false
+        guard !alreadyOn else {
+            guard applyToSimulators else {
+                var r = AutoModeOnResult(agentLabel: config.label, madeLight: [], alreadyLight: 0, runningLeftAlone: [])
+                r.alreadyOn = true
+                return r
             }
-            counts.alreadyOn = true
-            return counts
+            do {
+                var r = try await Simctl.$deviceSetOverride.withValue(config.deviceSet) {
+                    try await makeSimulatorsLight(label: config.label, log: log)
+                }
+                r.alreadyOn = true
+                return r
+            } catch {
+                throw AutoModeError(kind: .simulators,
+                                    message: "fast-ios is on, but it could not check your simulators (\(error.localizedDescription)).",
+                                    nextStep: "Run `fast-ios doctor`, then `fast-ios on` again.")
+            }
         }
         try installAgent(config)
         _ = await launchctl.run(["bootout", config.service])
@@ -307,7 +326,7 @@ public enum AutoMode {
         }
         do {
             return try await Simctl.$deviceSetOverride.withValue(config.deviceSet) {
-                try await makeStoppedSimulatorsLight(label: config.label)
+                try await makeSimulatorsLight(label: config.label, log: log)
             }
         } catch {
             throw AutoModeError(kind: .simulators,
@@ -415,34 +434,39 @@ public enum AutoMode {
         return args == expected && plist["Label"] as? String == config.label
     }
 
-    /// Counts for "already on": light ones (running or not) and running full ones.
-    static func lightCounts(label: String) async -> AutoModeOnResult {
-        var light = 0, runningFull: [String] = []
-        for d in (try? await Simctl.listDevices()) ?? [] where d.isAvailable {
-            if await LightState.isLight(d) { light += 1 } else if d.isBooted { runningFull.append(d.name) }
-        }
-        return AutoModeOnResult(agentLabel: label, madeLight: [], alreadyLight: light, runningLeftAlone: runningFull)
+    /// The profile a simulator should have: the one fast-ios recorded for it
+    /// (its own list of labels; an older record without one gets the general
+    /// profile), else the general profile.
+    static func profile(for record: FastIOSState.DeviceRecord?, general: SlimProfile) -> SlimProfile {
+        guard let record, let disabled = record.disabled, !disabled.isEmpty else { return general }
+        return SlimProfile(name: record.profileName, appPath: record.appPath, keep: [:], disable: disabled.sorted())
     }
 
-    static func makeStoppedSimulatorsLight(label: String, live: LightState.LiveReader = LightState.liveDisabled) async throws -> AutoModeOnResult {
-        let profile = generalProfile()
-        var lightNow: [String] = [], running: [String] = []
+    static func makeSimulatorsLight(label: String, live: LightState.LiveReader = LightState.liveDisabled,
+                                    launchctl: @escaping LiveSlimmer.Launchctl = LiveSlimmer.simctlLaunchctl,
+                                    log: Log = { _ in }) async throws -> AutoModeOnResult {
+        let general = generalProfile()
+        var lightNow: [String] = [], running: [String] = [], runningNow: [String] = []
         var already = 0
         let recorded = StateStore.load().devices
-        var runningUDIDs: [String] = []
-        defer { try? PendingLight.add(runningUDIDs) }
+        var pendingUDIDs: [String] = []
+        defer { try? PendingLight.add(pendingUDIDs) }
         for d in try await Simctl.listDevices() where d.isAvailable {
             if d.isBooted {
                 // A running simulator another tool slimmed live is light already.
-                // A full one becomes light as soon as it stops (PendingLight).
-                if await LightState.isLight(d, live: live, countStillLight: false) {
-                    already += 1
-                } else if await LightState.isLight(d, live: live) {
-                    // Light in memory only (`off` ran while it ran): its files
-                    // say full, so it must still be made light when it stops.
-                    already += 1; runningUDIDs.append(d.udid)
-                } else {
-                    running.append(d.name); runningUDIDs.append(d.udid)
+                if await LightState.isLight(d, live: live, countStillLight: false) { already += 1; continue }
+                // Full, or light in memory only (`off` ran while it ran): turn
+                // its services off now. launchd_sim stores each one, so it
+                // also starts light next time.
+                let profile = profile(for: recorded[d.udid], general: general)
+                log("Making \(d.name) light now, without restarting it…")
+                do {
+                    try await LiveSlimmer.makeLight(d, profile: profile, launchctl: launchctl, live: live)
+                    runningNow.append(d.name)
+                } catch {
+                    // Light as soon as it stops (PendingLight).
+                    log("\(d.name): \(error.localizedDescription)")
+                    running.append(d.name); pendingUDIDs.append(d.udid)
                 }
                 continue
             }
@@ -450,11 +474,56 @@ public enum AutoMode {
             if recorded[d.udid] != nil, !DisabledStore.disabledLabels(d.udid).intersection(ServiceCatalog.slimmable).isEmpty {
                 already += 1; continue
             }
+            let profile = profile(for: recorded[d.udid], general: general)
             let change = try DisabledStore.apply(d.udid, disable: profile.disableSet)
             try StateStore.record(d.udid, profile: profile)
             if change.isEmpty { already += 1 } else { lightNow.append(d.name) }
         }
-        return AutoModeOnResult(agentLabel: label, madeLight: lightNow, alreadyLight: already, runningLeftAlone: running)
+        var r = AutoModeOnResult(agentLabel: label, madeLight: lightNow, alreadyLight: already, runningLeftAlone: running)
+        r.madeLightRunning = runningNow
+        return r
+    }
+
+    /// The helper's repair, every 30 s: a simulator fast-ios made light that
+    /// is full again. Stopped: macOS deleted its overrides (it empties
+    /// /private/var/tmp when the Mac restarts), so they are written again.
+    /// Running with nothing turned off: it started before the helper could
+    /// do that, so its services are turned off in place. A simulator made
+    /// full on purpose (`off`) has no record and is left alone. Returns the
+    /// UDIDs made light.
+    @discardableResult
+    static func restoreLostLight(devices: [SimDevice], live: LightState.LiveReader = LightState.liveDisabled,
+                                 launchctl: @escaping LiveSlimmer.Launchctl = LiveSlimmer.simctlLaunchctl,
+                                 log: (String) -> Void) async -> [String] {
+        let recorded = StateStore.load().devices
+        guard !recorded.isEmpty else { return [] }
+        let general = generalProfile()
+        var made: [String] = []
+        for d in devices where d.isAvailable {
+            guard let record = recorded[d.udid] else { continue }
+            let profile = profile(for: record, general: general)
+            if d.state == "Shutdown" {
+                guard DisabledStore.disabledLabels(d.udid).intersection(ServiceCatalog.slimmable).isEmpty else { continue }
+                do {
+                    let change = try DisabledStore.apply(d.udid, disable: profile.disableSet)
+                    try StateStore.record(d.udid, profile: profile)
+                    made.append(d.udid)
+                    log("\(d.udid): its light settings were gone (macOS empties /private/var/tmp when the Mac restarts); wrote them again (\(change.disabled.count) services off)")
+                } catch {
+                    log("\(d.udid): could not write its light settings again: \(error.localizedDescription)")
+                }
+            } else if d.isBooted {
+                guard let running = await live(d.udid), running.intersection(ServiceCatalog.slimmable).isEmpty else { continue }
+                do {
+                    let r = try await LiveSlimmer.makeLight(d, profile: profile, launchctl: launchctl, live: live)
+                    made.append(d.udid)
+                    log("\(d.udid): was running full; made light without a restart (\(r.turnedOff) services off)")
+                } catch {
+                    log("\(d.udid): could not make it light while it runs: \(error.localizedDescription)")
+                }
+            }
+        }
+        return made
     }
 
     static func makeSimulatorsFull(agentRemoved: Bool) async throws -> AutoModeOffResult {
@@ -498,6 +567,7 @@ public enum AutoMode {
         log("fast-ios helper started; watching \(watcher.setFolders.map(\.path).joined(separator: ", "))")
         async let healing: Void = healRunning(log: log)
         async let pending: Void = lightenWhenStopped(log: log)
+        async let repairing: Void = keepRecordedLight(log: log)
         async let trimming: Void = trimPool(log: log)
         await watcher.run { device in
             guard device.isShutdown else { return }
@@ -512,6 +582,7 @@ public enum AutoMode {
         }
         await healing
         await pending
+        await repairing
         await trimming
     }
 
@@ -524,6 +595,17 @@ public enum AutoMode {
                 PendingLight.applyStopped(devices: devices, profile: generalProfile(), log: log)
             }
             try? await Task.sleep(for: .seconds(PendingLight.load().isEmpty ? 5 : 1))
+        }
+    }
+
+    /// Every 30 s, and once at start (the helper starts at login, right
+    /// after a Mac restart deleted the overrides): restoreLostLight.
+    static func keepRecordedLight(log: @escaping @Sendable (String) -> Void) async {
+        while !Task.isCancelled {
+            if let devices = try? await Simctl.listDevices() {
+                await restoreLostLight(devices: devices, log: log)
+            }
+            try? await Task.sleep(for: .seconds(30))
         }
     }
 

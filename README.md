@@ -43,10 +43,12 @@ fast-ios off    # every simulator back to full
 ```
 
 After setup there is nothing else to do: keep using Xcode, Expo, `simctl`
-or your AI agent exactly as before. Stopped simulators
-become light at once, a running one at its next start, and new ones from
-their first start. The menu-bar app's "Keep simulators light" switch does
-the same as `fast-ios on` and `fast-ios off`.
+or your AI agent exactly as before. Every simulator becomes light at once:
+a running one too, without a restart (about 15 seconds; its apps keep
+running). New ones are light from their first start. If `fast-ios` ever
+shows a simulator as full, run `fast-ios on` again. The menu-bar app's
+"Keep simulators light" switch does the same as `fast-ios on` and
+`fast-ios off`.
 
 To open your app on a light simulator, build it once for the simulator,
 then run this in the project folder:

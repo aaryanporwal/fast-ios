@@ -104,7 +104,18 @@ test app on a simulator with every optional service off:
 4. **Verify.** After the start it asks launchd (`launchctl print-disabled
    system`) whether every override is active. If a runtime ignored the file,
    it falls back to `launchctl disable` and one more restart.
-5. **Watch.** The background helper uses FSEvents on `~/Library/Developer` to
+5. **Running simulators.** `fast-ios on` (and `slim`, when it only turns
+   services off) does not restart a running simulator. For each service it
+   runs `launchctl disable system/<label>` inside the simulator, which
+   launchd_sim also writes to `disabled.plist`, so the next start is light
+   too, then `launchctl bootout system/<label>`, which stops it now. A
+   disabled job does not come back. Eight at a time, about 15 s for the
+   general set ([LiveSlimmer.swift](../Sources/FastIOSCore/LiveSlimmer.swift)).
+6. **Repair.** macOS empties `/private/var/tmp` when the Mac restarts, so
+   the overrides are lost. Every 30 s the background helper writes them again
+   for each stopped simulator fast-ios recorded as light, and makes a
+   recorded simulator that runs full light in place.
+7. **Watch.** The background helper uses FSEvents on `~/Library/Developer` to
    see new folders in `CoreSimulator/Devices` and `XCTestDevices`, and
    writes the overrides while the new simulator is still stopped. Its first
    start is already light. `fast-ios watch` does the same in a terminal.

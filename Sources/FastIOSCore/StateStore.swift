@@ -8,6 +8,10 @@ public struct FastIOSState: Sendable, Codable {
         public var appPath: String?
         public var disabledCount: Int
         public var updatedAt: Date
+        /// The labels the profile turned off, so the helper can write them
+        /// again when macOS deletes the simulator's overrides (it empties
+        /// /private/var/tmp when the Mac restarts). nil in older records.
+        public var disabled: [String]? = nil
     }
 
     public var devices: [String: DeviceRecord] = [:]
@@ -44,7 +48,7 @@ public enum StateStore {
     public static func record(_ udid: String, profile: SlimProfile) throws {
         try update {
             $0.devices[udid] = .init(profileName: profile.name, appPath: profile.appPath,
-                                     disabledCount: profile.disable.count, updatedAt: Date())
+                                     disabledCount: profile.disable.count, updatedAt: Date(), disabled: profile.disable)
         }
     }
 

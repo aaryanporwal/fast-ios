@@ -251,13 +251,21 @@ final class BarModel {
 
     func makeLight(_ row: SimRow, profile: SlimProfile? = nil) {
         let chosen = profile ?? lastProfile ?? Profiler.full()
-        let note = row.device.isBooted ? "Making it light. The simulator restarts." : "Making it light."
+        let note = !row.device.isBooted ? "Making it light."
+            : Self.makesLightInPlace(row, chosen) ? "Making it light while it runs. No restart."
+            : "Making it light. The simulator restarts."
         run(row, note: note, failure: "Could not make \(row.device.name) light") { device in
             _ = try await Slimmer.slim(device, profile: chosen)
         }
     }
 
     func makeLightEverythingOff(_ row: SimRow) { makeLight(row, profile: Profiler.full()) }
+
+    /// Slimmer changes a running simulator in place when the profile only
+    /// turns services off: nothing that is off now would come back on.
+    static func makesLightInPlace(_ row: SimRow, _ profile: SlimProfile) -> Bool {
+        row.disabled.isSubset(of: profile.disableSet)
+    }
 
     /// Asks for an app, reads what it needs, remembers it and makes the
     /// simulator light for it.
@@ -284,7 +292,9 @@ final class BarModel {
             let profile = Profiler.derive(from: facts).profile
             try StateStore.update { $0.defaultProfile = profile }
             await MainActor.run {
-                self?.busy[device.udid] = device.isBooted ? "Making it light. The simulator restarts." : "Making it light."
+                self?.busy[device.udid] = !device.isBooted ? "Making it light."
+                    : BarModel.makesLightInPlace(row, profile) ? "Making it light while it runs. No restart."
+                    : "Making it light. The simulator restarts."
             }
             _ = try await Slimmer.slim(device, profile: profile)
         }

@@ -8,12 +8,15 @@ public struct SlimResult: Sendable {
     /// Labels the booted simulator still does not report as disabled. Empty
     /// when verified, nil when the simulator was left shut down.
     public let notHonoured: [String]?
+    /// The running simulator was made light in place, without a restart.
+    public var live: Bool = false
 }
 
 public enum Slimmer {
-    /// Applies a profile: shuts the simulator down if it is running, writes the
-    /// disable overrides, and boots it again if it was running (or `boot`).
-    /// A shut-down simulator boots slim the next time anything boots it.
+    /// Applies a profile. A running simulator that only needs services turned
+    /// off is changed in place (LiveSlimmer), with no restart; one that needs
+    /// a service turned back on is shut down, changed and booted again. A
+    /// shut-down simulator boots slim the next time anything boots it.
     public static func slim(_ device: SimDevice, profile: SlimProfile, boot: Bool = false, log: Log = { _ in }) async throws -> SlimResult {
         let result = try await apply(device, disable: profile.disableSet, boot: boot, log: log)
         try StateStore.record(device.udid, profile: profile)
@@ -22,14 +25,18 @@ public enum Slimmer {
 
     /// Restores stock: removes every override fast-ios manages.
     public static func restore(_ device: SimDevice, boot: Bool = false, log: Log = { _ in }) async throws -> SlimResult {
-        let result = try await apply(device, disable: [], boot: boot, log: log)
+        // Forget it first: the helper makes a recorded simulator that boots
+        // full light again, and this one is about to boot full on purpose.
         try StateStore.update { $0.devices[device.udid] = nil }
-        return result
+        return try await apply(device, disable: [], boot: boot, log: log)
     }
 
     static func apply(_ device: SimDevice, disable: Set<String>, boot: Bool, log: Log) async throws -> SlimResult {
         let wasBooted = device.isBooted
         let pending = try pendingChange(device.udid, disable: disable)
+        if wasBooted && pending, let result = try await applyLive(device, disable: disable, log: log) {
+            return result
+        }
         if wasBooted && pending {
             log("Restarting \(device.name) so the change takes effect…")
             try await Simctl.shutdownAndWait(device.udid)
@@ -58,6 +65,27 @@ public enum Slimmer {
             missing = try await notHonoured(device.udid, disable: disable)
         }
         return SlimResult(change: change, booted: true, notHonoured: missing)
+    }
+
+    /// Turns services off in the running simulator when that is all the
+    /// change needs. nil: a service must come back on, launchd did not
+    /// answer, or a service would not turn off, so the caller restarts it.
+    static func applyLive(_ device: SimDevice, disable: Set<String>, log: Log,
+                          launchctl: @escaping LiveSlimmer.Launchctl = LiveSlimmer.simctlLaunchctl,
+                          live: LightState.LiveReader = LightState.liveDisabled) async throws -> SlimResult? {
+        guard let running = await live(device.udid) else { return nil }
+        let safe = disable.intersection(ServiceCatalog.managed).filter { !NeverDisable.isProtected($0) }
+        guard running.intersection(ServiceCatalog.managed).isSubset(of: safe) else { return nil }
+        let off = safe.subtracting(running)
+        log("Turning \(off.count) services off in \(device.name) now, without restarting it…")
+        let r = await LiveSlimmer.turnOff(device.udid, labels: off, launchctl: launchctl)
+        guard r.failed.isEmpty else {
+            log("\(r.failed.count) services would not turn off while it runs, so fast-ios restarts \(device.name) instead…")
+            return nil
+        }
+        let missing = await live(device.udid).map { Set(safe).subtracting($0).sorted() } ?? []
+        return SlimResult(change: DisabledStore.Change(disabled: (r.stopped + r.notRunning).sorted(), reenabled: []),
+                          booted: true, notHonoured: missing, live: true)
     }
 
     static func pendingChange(_ udid: String, disable: Set<String>) throws -> Bool {

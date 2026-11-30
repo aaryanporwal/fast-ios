@@ -298,7 +298,7 @@ struct SavingsHeader: View {
             return "Start one below or from Xcode. Light simulators need far less memory."
         }
         if let row = model.turningLight.first {
-            return "\(row.device.name) runs full until it restarts, then light. Make it light now to restart it."
+            return "\(row.device.name) runs full until it restarts, then light. Make it light now; it keeps running."
         }
         let full = model.runningFull.count
         if full > 0 {

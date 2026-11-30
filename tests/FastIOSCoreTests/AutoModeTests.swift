@@ -38,6 +38,7 @@ final class FakeLaunchctl: LaunchctlRunner {
     }
 }
 
+extension StateFile {
 @Suite("On and off switch (fast-ios on / off)", .serialized)
 struct AutoModeTests {
     /// A config with its own LaunchAgents folder and label; the executable is
@@ -236,4 +237,5 @@ struct AutoModeTests {
         // Only catalog services count: a non-catalog label disabled is not "light".
         #expect(!(await LightState.isLight(running, live: { _ in ["com.example.not-a-catalog-service"] })))
     }
+}
 }

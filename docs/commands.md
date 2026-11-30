@@ -4,11 +4,31 @@ Back to the [README](../README.md). `fast-ios help` lists every command; `fast-i
 
 ## Everyday
 
-- Simulators that are not running become light at once. A running one
-  becomes light the next time you start it.
+- Every simulator becomes light at once. A stopped one gets its light
+  settings written. A running one has its services turned off in place,
+  without a restart: about 15 seconds, and its apps keep running.
 - New simulators are light from their first start.
 - A small background helper does this. It also turns services back on when
-  an app needs them ([self-repair](how-it-works.md#self-repair-turn-on-what-the-app-calls)).
+  an app needs them ([self-repair](how-it-works.md#self-repair-turn-on-what-the-app-calls)),
+  and makes a simulator light again when it went back to full (see below).
+- If `fast-ios` shows a simulator as full, run `fast-ios on` again. It
+  makes every simulator light, also when fast-ios was already on.
+
+A light simulator can go back to full in two ways, and the helper repairs
+both within 30 seconds. A Mac restart empties `/private/var/tmp`, where
+the light settings live, so every stopped simulator would start full. And
+a simulator that starts before the helper runs (at login) starts full. The
+helper writes the settings again for every simulator fast-ios made light,
+and turns a running one light in place. A simulator you made full with
+`fast-ios off <simulator>` stays full.
+
+Light in place is close to a light restart, not the same. Measured on
+iPhone 18 Pro, iOS 27.0, 30 Nov 2026, on a simulator created for the test:
+full used 9,919 MB (221 processes). One minute after `fast-ios on` turned
+167 services off live, it used 2,974 MB (85 processes). After a restart,
+light, it used 2,665 MB (78 processes). The few extra processes are ones
+those services had already started, such as an app iOS prewarmed. They go
+the next time the simulator restarts.
 
 To see where you are, run `fast-ios` with nothing after it:
 
@@ -151,7 +171,7 @@ Step by step, on a simulator you created (advanced):
 
 ```bash
 fast-ios profile path/to/MyApp.app              # which services the app needs, and why; changes nothing
-fast-ios slim booted --app path/to/MyApp.app    # make this simulator light for the app (restarts it)
+fast-ios slim booted --app path/to/MyApp.app    # make this simulator light for the app (no restart)
 fast-ios measure booted                         # process count and memory
 fast-ios off booted                             # back to full
 ```
@@ -159,7 +179,9 @@ fast-ios off booted                             # back to full
 `slim` is the advanced command that makes one simulator light for one app.
 `--app` also takes a DerivedData folder, `Build/Products`, or your project
 folder; in a folder it uses the newest `…-iphonesimulator/*.app`. `slim`
-remembers the light set, so a later `slim <sim>` reuses it.
+remembers the light set, so a later `slim <sim>` reuses it. On a running
+simulator it turns services off in place. It restarts the simulator only
+when a service that is off now must come back on.
 
 | Command | What it does |
 |---|---|

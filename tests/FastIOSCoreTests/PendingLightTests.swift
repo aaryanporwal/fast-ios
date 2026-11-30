@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import FastIOSCore
 
+extension StateFile {
 @Suite("Pending light: simulators running at `fast-ios on`", .serialized)
 struct PendingLightTests {
     static func device(_ udid: String, _ state: String) -> SimDevice {
@@ -35,4 +36,5 @@ struct PendingLightTests {
         PendingLight.clear()
         #expect(PendingLight.load().isEmpty)
     }
+}
 }

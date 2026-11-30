@@ -174,7 +174,7 @@ struct RowDetail: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             case .fullUntilRestart:
-                Text("It started before fast-ios was on, so it runs full until it restarts. Make Light restarts it now.")
+                Text("It started before fast-ios was on, so it runs full until it restarts. Make Light makes it light now, without a restart; its apps keep running.")
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -238,7 +238,7 @@ struct RowDetail: View {
 
     private func lightHelp(_ last: SlimProfile?) -> String {
         let what = last?.appPath.map { "keeps what \(URL(fileURLWithPath: $0).lastPathComponent) needs" } ?? "turns off every optional service"
-        return "Makes this simulator light: \(what)."
+        return running ? "Makes this simulator light while it runs, with no restart: \(what)." : "Makes this simulator light: \(what)."
     }
 
     /// "Kept on: Push Notifications, Photos." The optional services that are

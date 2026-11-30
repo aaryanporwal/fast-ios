@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 @testable import FastIOSCore
 
 /// Every test that reads or writes fast-ios state calls `TestEnv.ready()`
@@ -48,3 +49,7 @@ enum TestEnv {
                   deviceTypeIdentifier: "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro")
     }
 }
+
+/// Suites that read or write the one shared state file. They run one at a
+/// time: `.serialized` on this parent applies to every suite nested in it.
+@Suite(.serialized) enum StateFile {}

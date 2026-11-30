@@ -3,6 +3,7 @@ import Testing
 @testable import FastIOSCore
 
 // Serialized: these tests share state.json in the test state folder.
+extension StateFile {
 @Suite("Profile save and load", .serialized)
 struct StateStoreTests {
     @Test("record then load returns the profile applied to each simulator")
@@ -50,4 +51,5 @@ struct StateStoreTests {
         #expect(state.devices.isEmpty)
         #expect(state.defaultProfile == nil)
     }
+}
 }

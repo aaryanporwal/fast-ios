@@ -131,7 +131,7 @@ enum Home {
         if !isOn { return "run `fast-ios on` to keep every simulator light." }
         if devices.isEmpty { return "create a simulator in Xcode, or run `fast-ios run` in your app's folder." }
         if let full = running.first(where: { !isLight($0) }) {
-            return "\(full.name) is running full. Quit it in Simulator and start it again to make it light."
+            return "\(full.name) is running full. Run `fast-ios on` to make it light now, without restarting it."
         }
         if running.isEmpty { return "start a simulator as usual (Xcode, or `fast-ios run` in your app's folder). It starts light." }
         return "nothing to do. `fast-ios help` lists everything else."
@@ -195,18 +195,27 @@ func failSwitch(_ e: AutoModeError) -> Never {
 func runOnCommand(verbose: Bool) async throws {
     let config = cliAutoConfig()
     let r: AutoModeOnResult
-    do { r = try await AutoMode.turnOn(config) } catch { failSwitch(error) }
-    let total = r.madeLight.count + r.alreadyLight
+    do { r = try await AutoMode.turnOn(config, log: { print(Style.dim($0)) }) } catch { failSwitch(error) }
+    let total = r.madeLight.count + r.madeLightRunning.count + r.alreadyLight
     let count = Style.good("\(total) simulator\(total == 1 ? " is" : "s are") light")
+    let changed = !r.madeLight.isEmpty || !r.madeLightRunning.isEmpty
     if r.alreadyOn {
-        print("fast-ios is \(Style.good("already on")). Nothing was changed: \(count).")
+        print("fast-ios is \(Style.good("already on"))\(changed ? "" : ". Nothing was changed"): \(count).")
     } else {
         print("fast-ios is \(Style.good("on")): \(count) now, and new ones will be light from their first start.")
     }
     print(howLightWorks)
+    if r.alreadyOn, !r.madeLight.isEmpty {
+        print("Made light again: \(r.madeLight.joined(separator: ", ")) (not running).")
+    }
+    if !r.madeLightRunning.isEmpty {
+        let n = r.madeLightRunning.count
+        print("\(r.madeLightRunning.joined(separator: ", ")) \(n == 1 ? "was" : "were") running full and \(n == 1 ? "is" : "are") light now, without a restart. Your apps keep running.")
+    }
     if !r.runningLeftAlone.isEmpty {
         let names = r.runningLeftAlone.joined(separator: ", ")
-        print("\(r.runningLeftAlone.count) running simulator\(r.runningLeftAlone.count == 1 ? "" : "s") (\(names)) become\(r.runningLeftAlone.count == 1 ? "s" : "") light the next time \(r.runningLeftAlone.count == 1 ? "it starts" : "they start").")
+        let n = r.runningLeftAlone.count
+        print("\(names) could not be made light while \(n == 1 ? "it runs" : "they run"); \(n == 1 ? "it becomes" : "they become") light the next time \(n == 1 ? "it starts" : "they start").")
     }
     if verbose {
         print("Helper \(r.agentLabel) installed at \(tilde(config.plistURL.path)); log \(tilde(config.logFile.path)).")
@@ -352,7 +361,7 @@ func runSwitchDryRun(turningOn: Bool) async throws {
     if turningOn {
         print("fast-ios on would start the background helper, so new simulators start light.")
         print(p.wouldChange.isEmpty ? "No stopped simulator would change." : "\(p.wouldChange.count) stopped simulator\(p.wouldChange.count == 1 ? "" : "s") would become light: \(list(p.wouldChange)).")
-        if !p.running.isEmpty { print("\(p.running.count) running simulator\(p.running.count == 1 ? "" : "s") would be left alone and become light after the next start: \(list(p.running)).") }
+        if !p.running.isEmpty { print("\(p.running.count) running simulator\(p.running.count == 1 ? "" : "s") would become light now, without a restart: \(list(p.running)).") }
     } else {
         print(p.changesAgent ? "fast-ios off would stop and remove the background helper." : "No fast-ios helper is installed here, so none would be removed.")
         print(p.wouldChange.isEmpty ? "No stopped simulator would change." : "\(p.wouldChange.count) stopped simulator\(p.wouldChange.count == 1 ? "" : "s") would become full: \(list(p.wouldChange)).")
