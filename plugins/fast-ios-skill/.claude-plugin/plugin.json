@@ -9,6 +9,9 @@
   },
   "homepage": "https://github.com/aaryanporwal/fast-ios",
   "repository": "https://github.com/aaryanporwal/fast-ios",
+  "privacyPolicyUrl": "https://github.com/aaryanporwal/fast-ios/blob/main/docs/privacy.md",
+  "supportUrl": "https://github.com/aaryanporwal/fast-ios/issues",
+  "documentationUrl": "https://github.com/aaryanporwal/fast-ios/blob/main/docs/agents.md",
   "license": "MIT",
   "keywords": ["ios", "simulator", "xcode", "memory", "expo"]
 }
