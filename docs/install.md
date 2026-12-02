@@ -56,4 +56,29 @@ Done:
 
 If that is more than you want, use the one-line install above instead.
 
+## Update
+
+```bash
+fast-ios update --check   # is a newer release out? Changes nothing.
+fast-ios update           # move to it
+```
+
+`fast-ios update` asks GitHub for the newest release and updates the way
+fast-ios was installed:
+
+- **The one-line install or the DMG** (the command inside `fast-ios.app`):
+  runs the install script again for the folder the app is in. It replaces
+  the app by rename, restarts the background helper on the new version, and
+  reopens the menu-bar app if it was open.
+- **Homebrew:** runs `brew upgrade aaryanporwal/fast-ios/fast-ios`, then
+  moves the background helper to the new version (Homebrew deletes the old
+  version's folder, which the helper ran from).
+- **Built from a checkout:** it cannot update itself and says so; `git pull`
+  and build again, or use the one-line install.
+
+Your settings, leases and simulators are kept. With `--json` it prints
+`current`, `latest`, `updateAvailable`, `installedWith` (`app`, `homebrew`
+or `other`), `updated` and `version`, and the installer's own output goes
+to stderr.
+
 To remove fast-ios: [uninstall.md](uninstall.md).

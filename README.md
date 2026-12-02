@@ -34,6 +34,10 @@ password. [What the script does](packaging/install.sh), and the other ways
 in: Homebrew (`brew install aaryanporwal/fast-ios/fast-ios`) or the DMG.
 Details: [docs/install.md](docs/install.md).
 
+To move to a newer release later, run `fast-ios update` (`--check` only
+says whether one is out). It updates the same way you installed: the
+install script for the app, `brew upgrade` for Homebrew.
+
 ## Quick start
 
 ```bash
