@@ -37,8 +37,22 @@ no warning, and installs both the command and the menu-bar app:
 brew install aaryanporwal/fast-ios/fast-ios
 ```
 
-The app is at `$(brew --prefix)/opt/fast-ios/fast-ios.app`. `brew upgrade
-fast-ios` updates both.
+Homebrew cannot put apps in `/Applications` or open them, so the menu-bar app
+stays at `$(brew --prefix)/opt/fast-ios/fast-ios.app` and there is no tiger in
+the menu bar until you open it once:
+
+```bash
+open "$(brew --prefix)/opt/fast-ios/fast-ios.app"
+```
+
+`fast-ios` reminds you while it is not open. To find it in Spotlight and
+Launchpad, add an alias to Applications (it survives upgrades):
+
+```bash
+osascript -e "tell application \"Finder\" to make alias file to POSIX file \"$(brew --prefix)/opt/fast-ios/fast-ios.app\" at POSIX file \"/Applications\""
+```
+
+`brew upgrade fast-ios` updates both the command and the app.
 
 **Or download the app.** Open the DMG from the
 [latest release](https://github.com/aaryanporwal/fast-ios/releases/latest) and

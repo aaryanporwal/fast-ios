@@ -64,14 +64,18 @@ class FastIos < Formula
     bin.install "#{bin_path}/fast-ios"
   end
 
+  # Homebrew cannot put an app in /Applications or open it, so a formula's
+  # app stays in its prefix until the user opens it. Say so first and give
+  # the one command; `fast-ios` repeats it while the app is not running.
   def caveats
     <<~EOS
-      The menu-bar app is installed at:
-        #{opt_prefix}/fast-ios.app
-      Open it with:
+      The menu-bar app is NOT in your Applications folder and is not open yet.
+      Open it once (it then offers to open at login):
         open #{opt_prefix}/fast-ios.app
-      To keep it in Launchpad and Spotlight, link it into Applications:
-        ln -sf #{opt_prefix}/fast-ios.app ~/Applications/fast-ios.app
+
+      To find it in Spotlight and Launchpad, add an alias to Applications
+      (it points at the opt path, so it survives `brew upgrade`):
+        osascript -e 'tell application "Finder" to make alias file to POSIX file "#{opt_prefix}/fast-ios.app" at POSIX file "/Applications"'
     EOS
   end
 
