@@ -55,7 +55,7 @@ final class StatusController: NSObject, NSWindowDelegate {
 
     private func render(_ content: MenuBarLabel.Content) {
         guard let button = item.button else { return }
-        button.image = AppBundle.menuBarImage(filled: content.symbol == "hare.fill")
+        button.image = AppBundle.menuBarImage(filled: content.filled)
         if let text = content.text {
             let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
             button.attributedTitle = NSAttributedString(string: " " + text, attributes: [.font: font])
@@ -74,7 +74,7 @@ final class StatusController: NSObject, NSWindowDelegate {
         let button = NSButton(title: "", target: nil, action: nil)
         button.isBordered = false
         button.imagePosition = .imageLeading
-        button.image = AppBundle.menuBarImage(filled: content.symbol == "hare.fill")
+        button.image = AppBundle.menuBarImage(filled: content.filled)
         button.contentTintColor = dark ? .white : .black
         let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
         button.attributedTitle = NSAttributedString(string: content.text.map { " " + $0 } ?? "",

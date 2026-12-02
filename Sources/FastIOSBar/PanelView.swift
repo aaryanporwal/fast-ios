@@ -63,8 +63,7 @@ struct KeepLightRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 10) {
-                Image(systemName: keepLight.isOn ? "hare.fill" : "hare")
-                    .font(.system(size: 13, weight: .medium))
+                TigerMark()
                     .foregroundStyle(keepLight.isOn ? Color.white : Color.primary.opacity(0.7))
                     .frame(width: 28, height: 28)
                     .background(Circle().fill(keepLight.isOn ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.quaternary)))
@@ -614,5 +613,26 @@ struct AccentSwitchStyle: ToggleStyle {
         .accessibilityAddTraits(.isToggle)
         .accessibilityValue(configuration.isOn ? "on" : "off")
         .accessibilityAction { configuration.isOn.toggle() }
+    }
+}
+
+/// The fast-ios tiger's line work, tinted like an SF Symbol by the
+/// foreground style; a paw print in builds that are not bundled (`swift run`).
+struct TigerMark: View {
+    /// Pass as a `symbol:` to rows that otherwise take an SF Symbol name.
+    static let symbol = "fast-ios.tiger"
+
+    var body: some View {
+        if let tiger = AppBundle.tiger {
+            Image(nsImage: tiger)
+                .renderingMode(.template)
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .frame(width: 18, height: 18)
+        } else {
+            Image(systemName: "pawprint.fill")
+                .font(.system(size: 13, weight: .medium))
+        }
     }
 }

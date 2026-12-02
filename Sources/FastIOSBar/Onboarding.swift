@@ -529,7 +529,7 @@ struct SetUpPage: View {
         VStack(alignment: .leading, spacing: 18) {
             PageTitle(title: "Set up fast-ios", subtitle: "You can change these later from the menu bar.")
             VStack(spacing: 0) {
-                ChoiceRow(symbol: "hare.fill", title: "Keep simulators light",
+                ChoiceRow(symbol: TigerMark.symbol, title: "Keep simulators light",
                           detail: "New simulators start light. When an app asks for a service that is off, fast-ios turns it back on. macOS shows a notice that fast-ios added a background item.",
                           isOn: Binding(get: { state.keepLightChoice }, set: { state.keepLightChoice = $0 }))
                 Divider().padding(.leading, 52)
@@ -733,7 +733,9 @@ struct ChoiceRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol)
+            Group {
+                if symbol == TigerMark.symbol { TigerMark() } else { Image(systemName: symbol) }
+            }
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(.white)
                 .frame(width: 28, height: 28)
