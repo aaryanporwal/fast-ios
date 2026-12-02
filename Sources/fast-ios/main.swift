@@ -40,6 +40,8 @@ USAGE
 \(ShotCommand.usage)
   fast-ios mcp
       MCP server over stdio, for AI coding agents. Tools = the commands above.
+  fast-ios analytics [on|off|status]
+      Show or change anonymous usage analytics (FASTIOS_NO_ANALYTICS=1 also turns it off).
   fast-ios completions <zsh|fish|bash>
       Print a shell completion script.
 
@@ -82,6 +84,7 @@ func fail(_ message: String) -> Never {
 }
 
 func fail(_ error: Error) -> Never {
+    CLIAnalytics.failed(error)
     if jsonMode, let text = try? JSONOutput.encode(JSONOutput.error(error), pretty: true) {
         print(text)
         exit(ExitCode.of(error))
@@ -173,6 +176,8 @@ func run() async throws {
         }
         return
     }
+    Analytics.configure(source: raw.first == "mcp" ? "mcp" : "cli", version: FastIOSVersion.current)
+    CLIAnalytics.start(raw.first.flatMap { $0.hasPrefix("-") ? nil : $0 } ?? "home", json: jsonMode)
     // Only a person at a terminal is welcomed; never the helper (its stderr is the log).
     if isPerson, !["mcp", "completions", "_agent"].contains(raw.first ?? "") { Welcome.showOnce() }
     // `fast-ios` alone is the product: a short status and the one next step.
@@ -266,6 +271,9 @@ func run() async throws {
         try await runPoolCommand(Array(raw.dropFirst()))
     case "template":
         try await runTemplateCommand(Array(raw.dropFirst()))
+    case "analytics":
+        try runAnalyticsCommand(Array(raw.dropFirst()), json: jsonMode)
+
     case "completions":
         guard let shell = args.positional.first else { fail("completions needs a shell: zsh, fish or bash") }
         print(try Completions.script(shell), terminator: "")

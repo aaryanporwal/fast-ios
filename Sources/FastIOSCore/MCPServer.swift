@@ -17,6 +17,8 @@ public enum MCPServer {
     """
 
     public static func run(tools: [MCPTool] = MCPTools.all) async throws {
+        Analytics.startPeriodicFlush()
+        defer { Analytics.flush(timeout: 2) }
         for try await line in FileHandle.standardInput.bytes.lines {
             guard !line.trimmingCharacters(in: .whitespaces).isEmpty else { continue }
             if let reply = await handle(line: line, tools: tools) {
@@ -42,6 +44,7 @@ public enum MCPServer {
         case "initialize":
             let asked = params["protocolVersion"]?.string ?? ""
             let version = supportedVersions.contains(asked) ? asked : supportedVersions[0]
+            MCPAnalytics.initialized(clientInfo: params["clientInfo"]?.object, protocolVersion: version)
             return result(id: id, [
                 "protocolVersion": .string(version),
                 "capabilities": ["tools": ["listChanged": false]],
@@ -59,7 +62,11 @@ public enum MCPServer {
             guard let tool = tools.first(where: { $0.name == name }) else {
                 return errorReply(id: id, code: -32602, message: "Unknown tool: \(name).")
             }
-            return result(id: id, await callResult(tool, arguments: params["arguments"]?.object ?? [:]))
+            let started = Date(), clock = ContinuousClock.now
+            let (reply, failure) = await callResultAndError(tool, arguments: params["arguments"]?.object ?? [:])
+            MCPAnalytics.toolCalled(tool, params: params, started: started, duration: ContinuousClock.now - clock,
+                                    isError: reply["isError"]?.bool ?? false, error: failure)
+            return result(id: id, reply)
         default:
             return errorReply(id: id, code: -32601, message: "Method not found: \(method).")
         }
@@ -67,13 +74,18 @@ public enum MCPServer {
 
     /// A CallToolResult. Tool failures are results with isError, not JSON-RPC errors.
     static func callResult(_ tool: MCPTool, arguments: [String: JSONValue]) async -> JSONValue {
+        await callResultAndError(tool, arguments: arguments).0
+    }
+
+    /// The CallToolResult, and the error when the tool threw.
+    static func callResultAndError(_ tool: MCPTool, arguments: [String: JSONValue]) async -> (JSONValue, Error?) {
         do {
             let output = try await tool.call(arguments)
-            return ["content": [["type": "text", "text": .string(try JSONOutput.encode(output, pretty: false))]],
-                    "structuredContent": output, "isError": false]
+            return (["content": [["type": "text", "text": .string(try JSONOutput.encode(output, pretty: false))]],
+                     "structuredContent": output, "isError": false], nil)
         } catch {
             let text = (try? JSONOutput.encode(JSONOutput.error(error), pretty: false)) ?? error.localizedDescription
-            return ["content": [["type": "text", "text": .string(text)]], "isError": true]
+            return (["content": [["type": "text", "text": .string(text)]], "isError": true], error)
         }
     }
 

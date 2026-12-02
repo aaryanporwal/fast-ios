@@ -82,8 +82,10 @@ final class KeepLight {
         do throws(AutoModeError) {
             if on { _ = try await backend.turnOn() } else { _ = try await backend.turnOff() }
             phase = .idle
+            Analytics.capture("keep_light_changed", ["on": .bool(on), "ok": true])
         } catch {
             phase = .failed(message: error.message, nextStep: error.nextStep)
+            Analytics.capture("keep_light_changed", ["on": .bool(on), "ok": false])
         }
         status = await backend.status()
         await afterChange?()

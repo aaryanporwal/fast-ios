@@ -50,12 +50,14 @@ final class ClaudeConnect {
                 working = "Checking the plugin"
                 let after = await ClaudeCodePlugin.status()
                 apply(after)
+                Analytics.capture("claude_code_connect", ["ok": .bool(status == .connected)])
                 if status == .connected {
                     justConnected = true
                 } else {
                     error = "The commands finished, but `claude plugin list` does not show \(ClaudeCodePlugin.pluginID) as on."
                 }
             } catch {
+                Analytics.capture("claude_code_connect", ["ok": false])
                 self.error = error.localizedDescription
             }
             working = nil
