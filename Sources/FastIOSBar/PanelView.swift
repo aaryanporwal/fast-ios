@@ -529,6 +529,7 @@ struct Footer: View {
     @Binding var labelMode: MenuBarLabel.Mode
     let keepLight: KeepLight
     let claude: ClaudeConnect
+    @State private var shareUsage = Analytics.savedChoice ?? true
 
     var body: some View {
         HStack(spacing: 8) {
@@ -540,6 +541,13 @@ struct Footer: View {
                 }
                 .pickerStyle(.inline)
                 Section("Claude Code") { claudeItem }
+                Section("Privacy") {
+                    // The same switch as `fast-ios analytics on|off`.
+                    Toggle("Share Anonymous Usage Data", isOn: Binding(get: { shareUsage }, set: { on in
+                        shareUsage = on
+                        try? Analytics.setEnabled(on)
+                    }))
+                }
             } label: {
                 Label("Options", systemImage: "gearshape").labelStyle(.iconOnly)
             }

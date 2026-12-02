@@ -18,6 +18,12 @@ enum Welcome {
         To keep every simulator light from now on, run: fast-ios on
 
         """.utf8))
+        if Analytics.status.isOn {
+            FileHandle.standardError.write(Data("""
+            fast-ios sends anonymous usage counts (command names, success, timing; no paths, apps or names). Turn off: fast-ios analytics off
+
+            """.utf8))
+        }
     }
 }
 

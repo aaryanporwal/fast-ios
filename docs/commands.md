@@ -268,3 +268,17 @@ What works, measured with [`scripts/privacy-probe`](../scripts/privacy-probe)
 itself writes a single "all" entry that apps ignored in the probe: only
 location changed. fast-ios refuses the names in the "still asks" row with
 the reason, instead of pretending to grant them.
+
+## Anonymous usage analytics
+
+fast-ios sends anonymous usage counts (command and MCP tool names, whether
+they worked, how long they took, versions) to PostHog. No paths, names,
+arguments or error text. Details in [privacy.md](privacy.md).
+
+```sh
+fast-ios analytics        # on or off, and why
+fast-ios analytics off    # off for the command, the MCP server and the app
+FASTIOS_NO_ANALYTICS=1 fast-ios run   # off for one run (DO_NOT_TRACK=1 works too)
+```
+
+In the menu-bar app: Options (the gear) > Share Anonymous Usage Data.

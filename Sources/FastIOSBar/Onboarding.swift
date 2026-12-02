@@ -56,6 +56,7 @@ final class OnboardingController: NSObject, NSWindowDelegate {
     var windowNumber: Int? { window?.windowNumber }
 
     private func finish(window inWindow: Bool) {
+        if !Self.isDone { Analytics.capture("onboarding_finished", ["keep_light_on": .bool(keepLight.isOn)]) }
         UserDefaults.standard.set(true, forKey: Self.doneKey)
         window?.close()
         if inWindow { openWindow() } else { openMenu() }

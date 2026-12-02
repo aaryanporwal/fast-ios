@@ -25,6 +25,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     init(options: LaunchOptions) { self.options = options }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Analytics.configure(source: "app", version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev")
+        if options.fixture != nil || options.showOnboarding || options.openMenu || options.showWindow || options.labelDir != nil {
+            Analytics.suspend()
+        } else {
+            Analytics.capture("app_opened", ["first_launch": .bool(!OnboardingController.isDone)])
+            Analytics.startPeriodicFlush()
+        }
         let controller = StatusController(model: BarModel(fixture: options.fixture))
         controller.keepOpen = options.keepOpen
         if options.claudeWorking { controller.claude.showWorkingFixture() } else { controller.claude.refresh() }
@@ -46,6 +53,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        Analytics.flush(timeout: 2)
     }
 
     /// Opening the app again while it runs: show it, under the icon or in a
