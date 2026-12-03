@@ -487,10 +487,13 @@ dependencies = [
  "fios-host",
  "fios-inspect",
  "fios-sim",
+ "plist",
+ "schemars",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
- "tracing",
+ "uuid",
  "walkdir",
 ]
 
