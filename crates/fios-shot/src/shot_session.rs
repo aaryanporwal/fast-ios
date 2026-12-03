@@ -75,23 +75,40 @@ pub fn is_running(info: &Info) -> bool {
 }
 
 fn alive(p: &ProcessRef) -> bool {
-    fios_host::process::is_alive(p) && !is_zombie(p.pid)
+    // The start-time check comes first and the exit check reads the process
+    // table again afterwards, so a process reaped in between is seen as
+    // gone: once this says false for a process it never says true again.
+    let same_process = fios_host::process::is_alive(p);
+    same_process && !exited_after(p.pid)
 }
 
-/// An exited process nobody has reaped yet still has a process-table
-/// entry. On macOS the session's xcodebuild is reaped by launchd; on Linux
-/// (tests) a container's init may never reap it, so look at its state.
+/// Whether the process has exited by now: its entry is gone, or it is a
+/// zombie nobody has reaped yet. On macOS the session's xcodebuild is
+/// reaped by launchd at once and the start-time check is enough; on Linux
+/// (tests) init may reap late or never, so look at the state too.
 #[cfg(target_os = "linux")]
-fn is_zombie(pid: i32) -> bool {
-    std::fs::read_to_string(format!("/proc/{pid}/stat"))
-        .ok()
-        .and_then(|s| s.rsplit_once(')').map(|(_, rest)| rest.trim_start().starts_with('Z')))
-        .unwrap_or(false)
+fn exited_after(pid: i32) -> bool {
+    exited_from_stat(std::fs::read_to_string(format!("/proc/{pid}/stat")).ok().as_deref())
 }
 
 #[cfg(not(target_os = "linux"))]
-fn is_zombie(_pid: i32) -> bool {
+fn exited_after(_pid: i32) -> bool {
     false
+}
+
+/// Decides from `/proc/<pid>/stat` read after the start-time check. A
+/// missing entry means the process exited and was reaped since then: it is
+/// gone, not "not a zombie". (Reading a missing entry as alive made
+/// `is_running` flip from false back to true when init reaped the zombie
+/// between the two reads, which a CI runner with a prompt reaper hit.)
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn exited_from_stat(stat: Option<&str>) -> bool {
+    match stat {
+        None => true,
+        Some(s) => {
+            s.rsplit_once(')').is_none_or(|(_, rest)| matches!(rest.trim_start().chars().next(), Some('Z' | 'X' | 'x')))
+        }
+    }
 }
 
 fn heartbeat_exists(dir: &Path) -> bool {

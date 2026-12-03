@@ -32,6 +32,29 @@ async fn a_session_folder_with_no_live_process_is_not_live() {
     .await;
 }
 
+/// The interleaving a CI runner hit: the start-time check still saw the
+/// zombie's entry, then init reaped it before the state was read. That must
+/// count as exited, or a session already seen stopped looks running again.
+#[test]
+fn a_process_reaped_between_the_two_reads_has_exited() {
+    assert!(exited_from_stat(None), "entry gone: exited and reaped");
+    assert!(exited_from_stat(Some("4242 (sh) Z 1 4242 4242 0 -1 4194828 0 0 0 0 0 0 0 0 20 0 1 0 5 0 0")));
+    assert!(exited_from_stat(Some("4242 (sh) X 1 4242")));
+    assert!(!exited_from_stat(Some("4242 (sh) S 1 4242 4242 0 -1")));
+    assert!(!exited_from_stat(Some("4242 (a) b) R 1 4242")), "a name with a parenthesis");
+    assert!(exited_from_stat(Some("garbage")), "an unreadable state is no proof of life");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn liveness_needs_the_same_start_time_and_a_live_entry() {
+    let me = fios_host::process::current();
+    let info = |pid, start_time| Info { pid, start_time, xctestrun: String::new() };
+    assert!(is_running(&info(me.pid, me.start_time)));
+    assert!(!is_running(&info(me.pid, me.start_time + 5.0)), "a reused pid");
+    assert!(!is_running(&info(i32::MAX, 0.0)), "no such process");
+}
+
 #[test]
 fn session_info_reads_what_swift_wrote() {
     let i: Info =
