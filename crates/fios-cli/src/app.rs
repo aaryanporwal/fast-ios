@@ -195,7 +195,7 @@ async fn tool_json(ctx: &Ctx, tool: &tools::ToolSpec, words: &[String]) -> Resul
     let arguments = tools::cli_arguments(tool, words)?;
     tools::check_required(tool, &arguments)?;
     // run and lease say on stderr while they wait for memory.
-    let wait_log: Option<&dyn Fn(&str)> =
+    let wait_log: Option<crate::engine::Log<'_>> =
         if matches!(tool.name, "run" | "lease") { Some(&output::progress) } else { None };
     let result = crate::engine::tool(ctx, tool.name, arguments, wait_log).await?;
     output::json(&result);

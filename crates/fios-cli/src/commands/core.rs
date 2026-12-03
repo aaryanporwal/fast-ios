@@ -102,7 +102,7 @@ pub async fn off(ctx: &Ctx, words: &[String], verbose: bool) -> Result<i32> {
     let device = engine::resolve_simulator(ctx, &selector).await?;
     output::line(format!("Making {} full again…", device.name));
     let quiet = |_: &str| {};
-    let log: &dyn Fn(&str) = if verbose { &step_log } else { &quiet };
+    let log: engine::Log<'_> = if verbose { &step_log } else { &quiet };
     let reenabled = engine::restore(ctx, &device, p.has("--boot"), log).await?;
     output::line(if reenabled.is_empty() {
         format!("{} was already full.", device.name)
@@ -223,9 +223,12 @@ pub async fn watch(ctx: &Ctx, words: &[String]) -> Result<i32> {
     match p.value("--heal") {
         Some(app) => {
             let heal_emit = |e: &Value| super::heal::print_event(e, json);
-            // Healing runs beside the watcher; its failures do not stop it.
-            let (watched, _) = tokio::join!(watching, engine::heal_booted(ctx, &app, &heal_emit));
-            watched?;
+            // Healing runs beside the watcher until the watch ends; its
+            // failures do not stop the watch.
+            tokio::select! {
+                watched = watching => watched?,
+                _ = engine::heal_booted(ctx, &app, &heal_emit) => {}
+            }
         }
         None => watching.await?,
     }
@@ -355,7 +358,8 @@ mod tests {
 
     #[test]
     fn slim_in_words() {
-        let device = SimRef { udid: "U".into(), name: "iPhone".into(), runtime_name: "iOS 27.0".into() };
+        let device =
+            SimRef { udid: "U".into(), name: "iPhone".into(), runtime_name: "iOS 27.0".into(), ..Default::default() };
         let r = SlimResult { disabled: vec!["a".into()], reenabled: vec![], not_honoured: Some(vec![]), live: true };
         assert_eq!(
             slim_report(&r, &device)[1],

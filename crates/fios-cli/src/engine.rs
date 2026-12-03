@@ -2,32 +2,57 @@
 //!
 //! The command handlers (`commands::*`) are complete: they parse, validate,
 //! print and choose the exit code. Each engine step they need is one async
-//! function here. Where the engine crate is not ported yet the function
-//! returns `not implemented yet: <step>` (exit 1, never a panic); filling a
-//! function in is all a command needs.
+//! function here, over the engine crates (fios-sim, fios-lease, fios-cache,
+//! fios-shot, fios-ops). The MCP tools, the MCP server, the daemon and its
+//! event stream are wired separately and still answer `not implemented yet:
+//! <step>` (exit 1, never a panic).
 //!
-//! Each function takes the [`Ctx`]: `ctx.mode` says whether to ask the
-//! daemon (`fiosd`, over its socket) or run the engine in this process, and
-//! `ctx.device_set` is `--set`.
+//! Each function takes the [`Ctx`]: `ctx.device_set` is `--set`, applied to
+//! every simctl call inside with fios-sim's task-local device set (no
+//! process-wide state), and `ctx.mode` says whether to ask the daemon or run
+//! the engine in this process (this module runs it in this process).
 //!
 //! Results whose Swift form is a JSON document (a tool's output, a bench
 //! result, a shot result) are passed as that [`Value`]: the same keys the
 //! JSON output and the MCP tools publish, which the text renderers read.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::future::Future;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
 
 use serde_json::{Map, Value};
 
-use fios_core::model::SlimProfile;
-use fios_core::{FiosError, Result};
+use fios_core::model::{SimDevice, SlimProfile};
+use fios_core::savings::BaselineSource;
+use fios_core::{FiosError, Result, catalog, keep_names, never_disable, privacy};
+use fios_ops::auto_mode::{self, AutoModeConfig, AutoModeError, HelperEvent, SystemLaunchctl};
+use fios_ops::heal_store::HealEvent;
+use fios_ops::healer;
+use fios_sim::leftovers::{self as sim_leftovers, LeftoverKind};
+use fios_sim::{disabled_store, learned, light_state, measure, savings, simctl, slimmer, state_store};
 
 use crate::context::Ctx;
 
 /// A progress line from the engine.
-pub type Log<'a> = &'a dyn Fn(&str);
+pub type Log<'a> = fios_sim::Log<'a>;
+
+/// Where streamed JSON events go (`heal`, `watch --heal`).
+pub type Emit<'a> = &'a (dyn Fn(&Value) + Send + Sync);
 
 fn not_ready<T>(step: &str) -> Result<T> {
     Err(FiosError::internal(format!("not implemented yet: {step}")))
+}
+
+/// Runs `fut` on the command's device set (`--set`).
+async fn scoped<F: Future>(ctx: &Ctx, fut: F) -> F::Output {
+    simctl::with_device_set_override(ctx.device_set_str(), fut).await
+}
+
+/// An engine struct as its JSON document.
+fn value<T: serde::Serialize>(v: &T) -> Result<Value> {
+    fios_core::json::to_value(v).map_err(|e| FiosError::internal(e.to_string()))
 }
 
 // MARK: - MCP tools (fios-mcp)
@@ -51,17 +76,45 @@ pub async fn mcp_server(ctx: &Ctx) -> Result<()> {
 // MARK: - Simulators and light sets (fios-sim, fios-inspect, fios-core)
 
 /// A simulator, resolved from a UDID, a unique name or "booted".
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SimRef {
     pub udid: String,
     pub name: String,
     /// "iOS 27.0"
     pub runtime_name: String,
+    /// "Booted", "Shutdown", …
+    pub state: String,
+    pub runtime_identifier: String,
+    pub device_type_identifier: Option<String>,
+}
+
+impl SimRef {
+    pub fn of(d: &SimDevice) -> Self {
+        Self {
+            udid: d.udid.clone(),
+            name: d.name.clone(),
+            runtime_name: d.runtime_name(),
+            state: d.state.clone(),
+            runtime_identifier: d.runtime_identifier.clone(),
+            device_type_identifier: d.device_type_identifier.clone(),
+        }
+    }
+
+    /// The simulator as simctl listed it.
+    pub fn device(&self) -> SimDevice {
+        SimDevice {
+            udid: self.udid.clone(),
+            name: self.name.clone(),
+            state: self.state.clone(),
+            is_available: true,
+            runtime_identifier: self.runtime_identifier.clone(),
+            device_type_identifier: self.device_type_identifier.clone(),
+        }
+    }
 }
 
 pub async fn resolve_simulator(ctx: &Ctx, selector: &str) -> Result<SimRef> {
-    let _ = (ctx, selector);
-    not_ready("resolve a simulator")
+    scoped(ctx, simctl::resolve(selector)).await.map(|d| SimRef::of(&d))
 }
 
 /// A light set with what the text output says about it.
@@ -77,29 +130,37 @@ pub struct ProfileView {
     pub never_disabled: Vec<String>,
 }
 
+impl ProfileView {
+    fn new(profile: SlimProfile, matched_rules: usize) -> Self {
+        Self {
+            profile,
+            matched_rules,
+            slimmable_count: catalog::slimmable().len(),
+            never_disabled: never_disable::labels().keys().cloned().collect(),
+        }
+    }
+}
+
 /// `KeepNames.validate`: category IDs, names or labels, refused with the
 /// list of categories when unknown (a usage error).
 pub fn validate_keep(names: &[String]) -> Result<Vec<String>> {
+    keep_names::validate(names)?;
     Ok(names.to_vec())
 }
 
 /// `Privacy.validate`: permission names, lowercased and deduplicated;
 /// refused (invalid arguments) when simctl cannot grant one.
 pub fn validate_grant(names: &[String]) -> Result<Vec<String>> {
-    let mut out: Vec<String> = Vec::new();
-    for n in names {
-        let lower = n.to_lowercase();
-        if !out.contains(&lower) {
-            out.push(lower);
-        }
-    }
-    Ok(out)
+    privacy::validate(names)
 }
 
 /// `fast-ios profile`: the app's path and its light set.
 pub async fn profile(ctx: &Ctx, app: &str, keep: &[String]) -> Result<(String, ProfileView)> {
-    let _ = (ctx, app, keep);
-    not_ready("profile")
+    let _ = ctx;
+    keep_names::validate(keep)?;
+    let facts = fios_inspect::inspect(&fios_inspect::locate_app(app)?)?;
+    let (profile, matches) = fios_core::profile::derive(&facts, keep, false, &learned::for_app(&facts));
+    Ok((facts.app_path.clone(), ProfileView::new(profile, matches.len())))
 }
 
 /// The light set for `slim` and `watch`: from `app`, else the last app's,
@@ -111,14 +172,16 @@ pub async fn resolve_profile(
     full: bool,
     strict: bool,
 ) -> Result<ProfileView> {
-    let _ = (ctx, app, keep, full, strict);
-    not_ready("resolve a light set")
+    let _ = ctx;
+    let (profile, matches) = fios_sim::commands::resolve_profile(app, keep, full, strict)?;
+    Ok(ProfileView::new(profile, matches.len()))
 }
 
 /// Remembers `profile` as the default light set (state.json).
 pub async fn set_default_profile(ctx: &Ctx, profile: &SlimProfile) -> Result<()> {
-    let _ = (ctx, profile);
-    not_ready("save the default light set")
+    let _ = ctx;
+    let saved = profile.clone();
+    state_store::update(move |s| s.default_profile = Some(saved))
 }
 
 /// What `slim` changed.
@@ -134,14 +197,19 @@ pub struct SlimResult {
 }
 
 pub async fn slim(ctx: &Ctx, device: &SimRef, profile: &SlimProfile, boot: bool, log: Log<'_>) -> Result<SlimResult> {
-    let _ = (ctx, device, profile, boot, log);
-    not_ready("slim")
+    let r = scoped(ctx, slimmer::slim(&device.device(), profile, boot, log)).await?;
+    Ok(SlimResult {
+        disabled: r.change.disabled,
+        reenabled: r.change.reenabled,
+        not_honoured: r.not_honoured,
+        live: r.live,
+    })
 }
 
 /// `off <simulator>`: the labels turned back on.
 pub async fn restore(ctx: &Ctx, device: &SimRef, boot: bool, log: Log<'_>) -> Result<Vec<String>> {
-    let _ = (ctx, device, boot, log);
-    not_ready("off")
+    let r = scoped(ctx, slimmer::restore(&device.device(), boot, log)).await?;
+    Ok(r.change.reenabled)
 }
 
 /// One line of `fast-ios status`.
@@ -161,8 +229,28 @@ pub struct StatusRow {
 }
 
 pub async fn status_rows(ctx: &Ctx) -> Result<Vec<StatusRow>> {
-    let _ = ctx;
-    not_ready("status")
+    scoped(ctx, async {
+        let devices: Vec<SimDevice> = simctl::list_devices().await?.into_iter().filter(|d| d.is_available).collect();
+        let state = state_store::load();
+        let booted: Vec<String> = devices.iter().filter(|d| d.is_booted()).map(|d| d.udid.clone()).collect();
+        let mem = measure::many(&booted).await;
+        let mut rows = Vec::with_capacity(devices.len());
+        for d in &devices {
+            let off = disabled_store::disabled_labels(&d.udid).iter().filter(|l| catalog::is_slimmable(l)).count();
+            rows.push(StatusRow {
+                udid: d.udid.clone(),
+                name: d.name.clone(),
+                runtime_name: d.runtime_name(),
+                booted: d.is_booted(),
+                light: light_state::is_light(d, true).await,
+                disabled_count: off,
+                profile_name: state.devices.get(&d.udid).map(|r| r.profile_name.clone()),
+                memory: mem.get(&d.udid).map(|m| (m.bytes, m.processes as i64)),
+            });
+        }
+        Ok(rows)
+    })
+    .await
 }
 
 /// One process of a measured simulator.
@@ -175,8 +263,8 @@ pub struct ProcessMemory {
 
 /// Every process of a running simulator, largest first.
 pub async fn measure(ctx: &Ctx, device: &SimRef) -> Result<Vec<ProcessMemory>> {
-    let _ = (ctx, device);
-    not_ready("measure")
+    let procs = scoped(ctx, measure::detailed(&device.udid)).await?;
+    Ok(procs.into_iter().map(|p| ProcessMemory { pid: i64::from(p.pid), name: p.name, bytes: p.bytes }).collect())
 }
 
 /// A category of the service catalog.
@@ -191,7 +279,16 @@ pub struct CatalogCategory {
 }
 
 pub fn catalog() -> Result<Vec<CatalogCategory>> {
-    not_ready("catalog")
+    Ok(catalog::categories()
+        .iter()
+        .map(|c| CatalogCategory {
+            id: c.id.clone(),
+            name: c.name.clone(),
+            approx_memory_mb: c.approx_memory_mb,
+            downside: c.downside.clone(),
+            services: c.labels.iter().map(|l| (l.clone(), catalog::description(l).to_string())).collect(),
+        })
+        .collect())
 }
 
 /// One event of `watch`.
@@ -254,12 +351,46 @@ pub fn watch_folders(ctx: &Ctx) -> Vec<String> {
     }
 }
 
+/// What `watch` does with one new simulator: light before its first start
+/// when it is still shut down, else nothing (it is already starting).
+pub fn watch_new_device(udid: &str, is_shutdown: bool, profile: &SlimProfile) -> WatchEvent {
+    if !is_shutdown {
+        let mut e = WatchEvent::new("skipped");
+        e.udid = Some(udid.into());
+        e.message = Some(format!("already starting; make it light with `fast-ios slim {udid}`"));
+        return e;
+    }
+    let applied = disabled_store::apply(udid, &profile.disable_set())
+        .and_then(|change| state_store::record(udid, profile).map(|()| change));
+    match applied {
+        Ok(change) => {
+            let mut e = WatchEvent::new("slimmed");
+            e.udid = Some(udid.into());
+            e.disabled_count = Some(change.disabled.len() as i64);
+            e
+        }
+        Err(err) => {
+            let mut e = WatchEvent::new("error");
+            e.udid = Some(udid.into());
+            e.message = Some(err.to_string());
+            e
+        }
+    }
+}
+
 /// Makes each new simulator in `folders` light before its first start,
 /// until cancelled. Calls `emit` with "slimmed", "skipped" and "error"
 /// events (the CLI says "watching" itself).
 pub async fn watch(ctx: &Ctx, folders: &[String], profile: &SlimProfile, emit: &dyn Fn(WatchEvent)) -> Result<()> {
-    let _ = (ctx, folders, profile, emit);
-    not_ready("watch")
+    let watcher = fios_ops::watcher::DeviceSetWatcher::new(folders.iter().map(PathBuf::from).collect());
+    scoped(
+        ctx,
+        watcher.run(|device| {
+            emit(watch_new_device(&device.udid, device.is_shutdown, profile));
+            async {}
+        }),
+    )
+    .await
 }
 
 // MARK: - Heal (fios-ops)
@@ -271,18 +402,55 @@ pub struct HealOptions {
     pub max_repairs: Option<i64>,
 }
 
+impl HealOptions {
+    /// The healer's options: `--seconds` bounds the run (else until
+    /// cancelled), the rest replace the defaults.
+    pub fn engine(&self) -> healer::HealOptions {
+        let secs = |n: i64| Duration::from_secs(n.max(0) as u64);
+        let mut o = healer::HealOptions { duration: self.seconds.map(secs), ..Default::default() };
+        if let Some(c) = self.cooldown {
+            o.cooldown = secs(c);
+        }
+        if let Some(m) = self.max_repairs {
+            o.max_repairs = m.max(0) as usize;
+        }
+        o
+    }
+}
+
+fn emit_heal(emit: Emit<'_>, e: &HealEvent) {
+    if let Ok(v) = fios_core::json::to_value(e) {
+        emit(&v);
+    }
+}
+
 /// Follows the simulator's log for `app` (a bundle id or a built .app) and
 /// turns services back on; `emit` gets each HealEvent as its JSON object.
-pub async fn heal(ctx: &Ctx, simulator: &str, app: &str, options: &HealOptions, emit: &dyn Fn(&Value)) -> Result<()> {
-    let _ = (ctx, simulator, app, options, emit);
-    not_ready("heal")
+pub async fn heal(ctx: &Ctx, simulator: &str, app: &str, options: &HealOptions, emit: Emit<'_>) -> Result<()> {
+    scoped(ctx, async {
+        let device = simctl::resolve(simulator).await?;
+        let (bundle_id, executable) = healer::app_identity(app, &device.udid).await?;
+        healer::run(&device, &bundle_id, &executable, &options.engine(), &|e: HealEvent| emit_heal(emit, &e)).await
+    })
+    .await
 }
 
 /// `watch --heal`: heals every booted simulator fast-ios made light, as it
 /// is seen booted, until cancelled.
-pub async fn heal_booted(ctx: &Ctx, app: &str, emit: &dyn Fn(&Value)) -> Result<()> {
-    let _ = (ctx, app, emit);
-    not_ready("watch --heal")
+pub async fn heal_booted(ctx: &Ctx, app: &str, emit: Emit<'_>) -> Result<()> {
+    // The healers run as tasks, so their events come back over a channel.
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<HealEvent>();
+    let sink: Arc<dyn Fn(HealEvent) + Send + Sync> = Arc::new(move |e| {
+        let _ = tx.send(e);
+    });
+    let healing = scoped(ctx, healer::heal_booted_simulators(app, sink));
+    let printing = async {
+        while let Some(e) = rx.recv().await {
+            emit_heal(emit, &e);
+        }
+    };
+    tokio::join!(healing, printing);
+    Ok(())
 }
 
 // MARK: - Auto mode, uninstall (fios-ops)
@@ -306,6 +474,12 @@ impl From<FiosError> for SwitchError {
     }
 }
 
+impl From<AutoModeError> for SwitchError {
+    fn from(e: AutoModeError) -> Self {
+        Self { code: e.kind.as_str().to_string(), message: e.message, next_step: e.next_step }
+    }
+}
+
 /// The helper's identity and files (`AutoModeConfig`).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct AutoConfig {
@@ -315,19 +489,22 @@ pub struct AutoConfig {
     pub executable_path: String,
 }
 
+/// The switch config of this CLI (`cliAutoConfig`): this program's own
+/// path, `FASTIOS_AGENT_LABEL` / `FASTIOS_LOG_FILE` / `FASTIOS_STATE_DIR`,
+/// and `--set`.
+fn switch_config(ctx: &Ctx) -> AutoModeConfig {
+    let mut c = AutoModeConfig::from_environment(ctx.executable_path());
+    c.device_set = ctx.device_set_str();
+    c
+}
+
 pub fn auto_config(ctx: &Ctx) -> AutoConfig {
-    let label =
-        std::env::var("FASTIOS_AGENT_LABEL").ok().filter(|s| !s.is_empty()).unwrap_or("dev.fast-ios.auto".into());
-    // FASTIOS_LOG_FILE keeps a test helper out of the real log.
-    let log = match std::env::var("FASTIOS_LOG_FILE") {
-        Ok(p) if !p.is_empty() => fios_host::paths::expand_tilde(&p),
-        _ => fios_host::paths::home().join("Library/Logs/fast-ios.log"),
-    };
+    let c = switch_config(ctx);
     AutoConfig {
-        plist_path: fios_host::paths::launch_agents_dir().join(format!("{label}.plist")).display().to_string(),
-        log_path: log.display().to_string(),
-        executable_path: ctx.executable_path(),
-        label,
+        plist_path: c.plist_path().display().to_string(),
+        log_path: c.log_file.display().to_string(),
+        executable_path: c.executable_path,
+        label: c.label,
     }
 }
 
@@ -342,8 +519,16 @@ pub struct OnResult {
 }
 
 pub async fn turn_on(ctx: &Ctx, log: Log<'_>) -> std::result::Result<OnResult, SwitchError> {
-    let _ = (ctx, log);
-    Err(not_ready::<()>("on").unwrap_err().into())
+    let config = switch_config(ctx);
+    let r = scoped(ctx, auto_mode::turn_on(&config, &SystemLaunchctl, true, log)).await?;
+    Ok(OnResult {
+        agent_label: r.agent_label,
+        already_on: r.already_on,
+        made_light: r.made_light,
+        already_light: r.already_light as i64,
+        made_light_running: r.made_light_running,
+        running_left_alone: r.running_left_alone,
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -354,8 +539,13 @@ pub struct OffResult {
 }
 
 pub async fn turn_off(ctx: &Ctx) -> std::result::Result<OffResult, SwitchError> {
-    let _ = ctx;
-    Err(not_ready::<()>("off").unwrap_err().into())
+    let config = switch_config(ctx);
+    let r = scoped(ctx, auto_mode::turn_off(&config, &SystemLaunchctl, true)).await?;
+    Ok(OffResult {
+        agent_removed: r.agent_removed,
+        made_full: r.made_full,
+        running_full_after_restart: r.running_full_after_restart,
+    })
 }
 
 /// What `on --dry-run` / `off --dry-run` would do.
@@ -369,8 +559,15 @@ pub struct SwitchPlan {
 }
 
 pub async fn plan(ctx: &Ctx, turning_on: bool) -> Result<SwitchPlan> {
-    let _ = (ctx, turning_on);
-    not_ready("--dry-run")
+    let config = switch_config(ctx);
+    let p = scoped(ctx, auto_mode::plan(turning_on, &config, &SystemLaunchctl, true)).await;
+    Ok(SwitchPlan {
+        agent_label: p.agent_label,
+        changes_agent: p.changes_agent,
+        would_change: p.would_change,
+        running: p.running,
+        blocked_by: p.blocked_by.map(SwitchError::from),
+    })
 }
 
 /// "Until fast-ios knows your app, …": the general light set in one sentence.
@@ -382,13 +579,14 @@ pub fn how_light_works(general_disable_count: usize, slimmable_count: usize) -> 
 
 /// The sentence above for this Mac's catalog.
 pub fn light_sentence() -> Result<String> {
-    not_ready("the general light set")
+    Ok(how_light_works(auto_mode::general_profile().disable.len(), catalog::slimmable().len()))
 }
 
 /// Something of fast-ios left on this Mac.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Leftover {
-    /// "helper", "state", "cache", "log", "app", "command", …
+    /// "helper", "state", "cache", "log", "app", "commandLink",
+    /// "menuBarRunning"
     pub kind: String,
     pub what: String,
     pub path: String,
@@ -397,30 +595,82 @@ pub struct Leftover {
     pub how_to_remove: Option<String>,
 }
 
-pub async fn leftovers(ctx: &Ctx) -> Result<Vec<Leftover>> {
-    let _ = ctx;
-    not_ready("uninstall")
-}
+const LEFTOVER_KINDS: [LeftoverKind; 7] = [
+    LeftoverKind::Helper,
+    LeftoverKind::State,
+    LeftoverKind::Cache,
+    LeftoverKind::Log,
+    LeftoverKind::App,
+    LeftoverKind::CommandLink,
+    LeftoverKind::MenuBarRunning,
+];
 
-/// Deletes the removable ones; returns what was removed and what failed, with why.
-pub fn remove_leftovers(items: &[Leftover]) -> (Vec<Leftover>, Vec<(Leftover, String)>) {
-    let mut removed = Vec::new();
-    let mut failed = Vec::new();
-    for i in items.iter().filter(|i| i.removable && !i.path.is_empty()) {
-        let path = std::path::Path::new(&i.path);
-        let r = if path.is_dir() { std::fs::remove_dir_all(path) } else { std::fs::remove_file(path) };
-        match r {
-            Ok(()) => removed.push(i.clone()),
-            Err(e) => failed.push((i.clone(), e.to_string())),
+impl Leftover {
+    fn of(l: sim_leftovers::Leftover) -> Self {
+        Self {
+            kind: l.kind.as_str().to_string(),
+            what: l.what,
+            path: l.path,
+            removable: l.removable,
+            how_to_remove: l.how_to_remove,
         }
     }
-    (removed, failed)
+
+    fn engine(&self) -> sim_leftovers::Leftover {
+        sim_leftovers::Leftover {
+            kind: LEFTOVER_KINDS.into_iter().find(|k| k.as_str() == self.kind).unwrap_or(LeftoverKind::State),
+            path: self.path.clone(),
+            what: self.what.clone(),
+            removable: self.removable,
+            how_to_remove: self.how_to_remove.clone(),
+        }
+    }
 }
 
-/// The background helper's loop (`fast-ios _agent`), until stopped.
+pub async fn leftovers(ctx: &Ctx) -> Result<Vec<Leftover>> {
+    let c = switch_config(ctx);
+    let agent = fios_sim::agent_ids::AgentPaths::new(c.label, Some(c.launch_agents_folder), Some(c.log_file));
+    Ok(sim_leftovers::find(&agent).into_iter().map(Leftover::of).collect())
+}
+
+/// Deletes the removable ones except the helper (`off` removes it first);
+/// returns what was removed and what failed, with why.
+pub fn remove_leftovers(items: &[Leftover]) -> (Vec<Leftover>, Vec<(Leftover, String)>) {
+    let engine: Vec<sim_leftovers::Leftover> = items.iter().map(Leftover::engine).collect();
+    let r = sim_leftovers::remove_files(&engine);
+    (
+        r.removed.into_iter().map(Leftover::of).collect(),
+        r.failed.into_iter().map(|(l, why)| (Leftover::of(l), why)).collect(),
+    )
+}
+
+/// The helper's pool trim: idle pool simulators that are not worth their
+/// memory are shut down (`LeaseManager.trimIdle`).
+fn trim_pool(log: Log<'_>) -> fios_host::shell::BoxFuture<'_, ()> {
+    Box::pin(async move {
+        fios_lease::manager::trim_idle(log).await;
+    })
+}
+
+/// The background helper's loop (`fast-ios _agent`, what helpers installed
+/// by the Swift releases run), until stopped. `log` gets each log line.
 pub async fn run_agent(ctx: &Ctx, log: Log<'_>) -> Result<()> {
-    let _ = (ctx, log);
-    not_ready("_agent")
+    // The helper's parts run as tasks; their events come back over a channel.
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<HelperEvent>();
+    let events: auto_mode::EventSink = Arc::new(move |e| {
+        let _ = tx.send(e);
+    });
+    let trimmer: Arc<dyn auto_mode::PoolTrimmer> = Arc::new(trim_pool);
+    let agent = scoped(ctx, auto_mode::run_agent(events, trimmer));
+    let logging = async {
+        while let Some(e) = rx.recv().await {
+            if let Some(line) = e.log_line() {
+                log(&line);
+            }
+        }
+    };
+    tokio::join!(agent, logging);
+    Ok(())
 }
 
 /// `fast-ios` alone.
@@ -468,9 +718,129 @@ pub struct Saving {
     pub settling: bool,
 }
 
+impl Saving {
+    fn of(t: &fios_core::savings::Total) -> Self {
+        Self {
+            saved_bytes: t.saved,
+            count: t.count,
+            source: match t.source {
+                BaselineSource::Measured(_) => "measured",
+                BaselineSource::SameModel(_) => "sameModel",
+                BaselineSource::Estimated => "estimated",
+            }
+            .into(),
+            estimate_description: fios_core::savings::ESTIMATE_DESCRIPTION.into(),
+            settling: t.settling,
+        }
+    }
+}
+
+/// `head` split at its first run of spaces: the word and the rest.
+fn first_word(head: &str) -> Option<(&str, &str)> {
+    let head = head.trim_start_matches(' ');
+    let (word, rest) = head.split_once(' ')?;
+    let rest = rest.trim_start_matches(' ');
+    (!word.is_empty() && !rest.is_empty()).then_some((word, rest))
+}
+
+/// "5:08 PM" today, else "Dec 3, 2026 at 5:08 PM" (Swift's `.shortened`
+/// time and `.abbreviated` date, en_US).
+pub fn helper_time(when: &chrono::DateTime<chrono::Local>, now: &chrono::DateTime<chrono::Local>) -> String {
+    // macOS puts a narrow no-break space before AM/PM.
+    let time = when.format("%-I:%M\u{202F}%p").to_string();
+    if when.date_naive() == now.date_naive() { time } else { format!("{} at {time}", when.format("%b %-d, %Y")) }
+}
+
+/// The helper's latest action, from its log, so a person can see it works
+/// (`HelperLog.lastAction`). Lines are "<ISO date> <udid>: <what happened>";
+/// only ones about these simulators count.
+pub fn last_helper_action(log: &Path, devices: &[SimDevice], now: chrono::DateTime<chrono::Local>) -> Option<String> {
+    let text = std::fs::read_to_string(log).ok()?;
+    let mut names: BTreeMap<&str, &str> = BTreeMap::new();
+    for d in devices {
+        names.entry(d.udid.as_str()).or_insert(d.name.as_str());
+    }
+    for line in text.split('\n').filter(|l| !l.is_empty()).rev() {
+        let Some((stamp, rest)) = first_word(line) else { continue };
+        let Some((who, what)) = first_word(rest) else { continue };
+        let Some(date) = fios_core::json::date::parse(stamp) else { continue };
+        let Some(udid) = who.strip_suffix(':') else { continue };
+        let Some(name) = names.get(udid) else { continue };
+        let when = helper_time(&date.with_timezone(&chrono::Local), &now);
+        let shown = crate::context::tilde(&log.display().to_string());
+        return Some(format!("Last helper action, {when}: {name}: {what} (from {shown})."));
+    }
+    None
+}
+
 pub async fn home(ctx: &Ctx) -> Result<Home> {
-    let _ = ctx;
-    not_ready("home")
+    let config = switch_config(ctx);
+    scoped(ctx, async {
+        let devices: Vec<SimDevice> = simctl::list_devices().await?.into_iter().filter(|d| d.is_available).collect();
+        let running: Vec<SimDevice> = devices.iter().filter(|d| d.is_booted()).cloned().collect();
+        let booted: Vec<String> = running.iter().map(|d| d.udid.clone()).collect();
+        let mem = measure::many(&booted).await;
+        let status = auto_mode::status(&config, &SystemLaunchctl).await;
+        // Light from the real state (running ones ask their launchd), the same rule `on` uses.
+        let mut light: BTreeSet<String> = BTreeSet::new();
+        for d in &devices {
+            if light_state::is_light(d, true).await {
+                light.insert(d.udid.clone());
+            }
+        }
+        let mut h = Home {
+            is_on: status.is_on,
+            agent_loaded: status.agent_loaded,
+            light_sentence: light_sentence()?,
+            simulators: devices.len(),
+            light: devices.iter().filter(|d| light.contains(&d.udid)).count(),
+            agent_label: status.agent_label.clone(),
+            plist_path: status.plist_path.clone(),
+            log_path: config.log_file.display().to_string(),
+            simslim_conflict: status.conflict_blocks_turning_on && !status.conflicting_agents.is_empty(),
+            menu_bar_hint: fios_ops::homebrew_app::not_open_hint(&config.executable_path),
+            ..Default::default()
+        };
+        if status.is_on && status.agent_loaded {
+            h.last_action = last_helper_action(&config.log_file, &devices, chrono::Local::now());
+        }
+        // Only a helper for these same simulators matters here; one for
+        // another device set does not keep these light.
+        let set = simctl::device_set();
+        h.other_helper = status
+            .other_fast_ios_agents
+            .iter()
+            .find(|o| o.loaded && o.device_set == set)
+            .map(|o| (o.device_set.clone(), o.label.clone()));
+        // "Saved" and each full size come from the savings rules the menu
+        // bar app uses; really-full simulators are measured on the way.
+        let observations = savings::observe(&running, &mem).await;
+        let store = savings::record(observations.values());
+        let now = fios_host::clock::now();
+        let each: Vec<fios_core::savings::Saving> = running
+            .iter()
+            .filter_map(|d| observations.get(&d.udid).and_then(|o| savings::saving_for(o, &store, now)))
+            .collect();
+        h.saving = savings::total(&each).map(|t| Saving::of(&t));
+        for d in &running {
+            let o = observations.get(&d.udid);
+            let full = o
+                .map(|o| store.baseline(&d.udid, &o.runtime, o.device_type.as_deref()).bytes)
+                .unwrap_or(fios_core::savings::ESTIMATED_FULL_BYTES);
+            h.running.push(HomeRow {
+                name: d.name.clone(),
+                runtime_name: d.runtime_name(),
+                light: light.contains(&d.udid),
+                used_mb: mem.get(&d.udid).map(|m| m.bytes / 1_048_576),
+                full_mb: full / 1_048_576,
+                light_until_restart: o.is_some_and(|o| o.started_before_made_full(now)),
+            });
+        }
+        // What the pool holds and why (display only; `fast-ios leases` also trims it).
+        h.pool = fios_lease::store::pool_status(&booted.into_iter().collect());
+        Ok(h)
+    })
+    .await
 }
 
 // MARK: - Self-update (fios-ops)
@@ -513,37 +883,18 @@ pub fn install_command() -> String {
     format!("curl -fsSL {INSTALL_SCRIPT_URL} | bash")
 }
 
-/// "v0.4.2" or "0.4.2" as numbers; None when it is not a version.
-fn version_parts(version: &str) -> Option<Vec<u64>> {
-    let v = version.trim();
-    let v = v.strip_prefix('v').unwrap_or(v);
-    let parts: Vec<Option<u64>> = v.split('.').filter(|p| !p.is_empty()).map(|p| p.parse().ok()).collect();
-    if parts.is_empty() || parts.iter().any(Option::is_none) {
-        return None;
-    }
-    Some(parts.into_iter().flatten().collect())
-}
-
 /// True when `candidate` is a later version than `current`.
 pub fn is_newer(candidate: &str, current: &str) -> bool {
-    let (Some(a), Some(b)) = (version_parts(candidate), version_parts(current)) else { return false };
-    for i in 0..a.len().max(b.len()) {
-        let x = a.get(i).copied().unwrap_or(0);
-        let y = b.get(i).copied().unwrap_or(0);
-        if x != y {
-            return x > y;
-        }
-    }
-    false
+    fios_ops::self_update::is_newer(candidate, current)
 }
 
 /// The newest release's version, without "v" (FASTIOS_LATEST_VERSION for tests).
 pub async fn latest_version() -> Result<String> {
-    not_ready("update")
+    fios_ops::self_update::latest_version().await
 }
 
 pub async fn menu_bar_app_running() -> bool {
-    false
+    fios_ops::self_update::menu_bar_app_running()
 }
 
 /// Runs a program with its output shown (on stderr when `to_stderr`);
@@ -554,21 +905,23 @@ pub async fn run_visible(
     env: &BTreeMap<String, String>,
     to_stderr: bool,
 ) -> Result<i32> {
-    let _ = (program, args, env, to_stderr);
-    not_ready("update")
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    fios_ops::self_update::run_visible(program, &args, env, &|chunk: &[u8]| crate::output::bytes(chunk, to_stderr))
+        .await
 }
 
 /// What `<command> --version` reports.
 pub async fn installed_version(command: &str) -> Option<String> {
-    let _ = command;
-    None
+    fios_ops::self_update::installed_version(command).await
 }
 
 // MARK: - Leases, pool, templates (fios-lease)
 
 pub async fn pool_set_idle_minutes(ctx: &Ctx, minutes: i64) -> Result<()> {
-    let _ = (ctx, minutes);
-    not_ready("pool --idle")
+    let _ = ctx;
+    let mut c = fios_lease::PoolConfig::load();
+    c.idle_minutes = Some(minutes);
+    c.save()
 }
 
 /// `fast-ios pool` without `--size`.
@@ -581,32 +934,44 @@ pub struct PoolList {
     pub pool_status: Vec<String>,
 }
 
+fn reason_id(r: fios_lease::Reason) -> &'static str {
+    match r {
+        fios_lease::Reason::Memory => "memory",
+        fios_lease::Reason::Idle => "idle",
+        fios_lease::Reason::OverSize => "overSize",
+    }
+}
+
 pub async fn pool_list(ctx: &Ctx) -> Result<PoolList> {
-    let _ = ctx;
-    not_ready("pool")
+    let l = scoped(ctx, fios_lease::manager::list()).await?;
+    Ok(PoolList {
+        warm_size: fios_lease::manager::warm_size(),
+        idle_limit_seconds: fios_lease::trim::idle_limit(),
+        shut_down: l.shut_down.iter().map(|d| (d.udid.clone(), reason_id(d.reason).to_string())).collect(),
+        pool_status: l.pool_status,
+    })
 }
 
 /// Runtime and device type identifiers for `template`.
 pub async fn resolve_target(ctx: &Ctx, runtime: Option<&str>, device_type: Option<&str>) -> Result<(String, String)> {
-    let _ = (ctx, runtime, device_type);
-    not_ready("template")
+    scoped(ctx, fios_lease::manager::resolve_target(runtime, device_type)).await
 }
 
 pub async fn template_remove(ctx: &Ctx, runtime: &str, device_type: &str, log: Log<'_>) -> Result<()> {
-    let _ = (ctx, runtime, device_type, log);
-    not_ready("template --remove")
+    scoped(ctx, fios_lease::templates::remove(runtime, device_type, log)).await;
+    Ok(())
 }
 
 /// Builds the template; returns its TemplateRecord as JSON.
 pub async fn template_build(ctx: &Ctx, runtime: &str, device_type: &str, log: Log<'_>) -> Result<Value> {
-    let _ = (ctx, runtime, device_type, log);
-    not_ready("template --build")
+    let rec = scoped(ctx, fios_lease::templates::build(runtime, device_type, log)).await?;
+    value(&fios_lease::templates::TemplateOutput::from(&rec))
 }
 
 /// Every TemplateRecord, as JSON.
 pub async fn template_list(ctx: &Ctx) -> Result<Vec<Value>> {
-    let _ = ctx;
-    not_ready("template")
+    let out = scoped(ctx, async { fios_lease::templates::output() }).await;
+    out.templates.iter().map(value).collect()
 }
 
 // MARK: - run, shot, doctor, bench (fios-ops, fios-shot, fios-cache)
@@ -619,6 +984,25 @@ pub struct CacheRequest {
     pub configuration: Option<String>,
     pub variant: Option<String>,
     pub timeout_seconds: Option<f64>,
+}
+
+impl CacheRequest {
+    /// The app cache's request (`cacheRequest(value:)`).
+    pub fn engine(&self) -> fios_cache::AppCacheRequest {
+        let mut c = fios_cache::AppCacheRequest {
+            build: self.build.clone(),
+            built_app: self.built_app.clone(),
+            ..Default::default()
+        };
+        if let Some(conf) = &self.configuration {
+            c.options.configuration = conf.clone();
+        }
+        c.options.variant = self.variant.clone();
+        if let Some(t) = self.timeout_seconds {
+            c.timeout = t;
+        }
+        c
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -637,16 +1021,48 @@ pub struct RunRequest {
     pub cache: CacheRequest,
 }
 
+impl RunRequest {
+    /// The run's request: the engine defaults, with what the command line set.
+    pub fn engine(&self) -> Result<fios_ops::run::RunRequest> {
+        let mut r = fios_ops::run::RunRequest {
+            app: self.app.clone(),
+            url: self.url.clone(),
+            keep: self.keep.clone(),
+            grant: self.grant.clone(),
+            runtime: self.runtime.clone(),
+            device_type: self.device_type.clone(),
+            simulator: self.simulator.clone(),
+            launch: self.launch,
+            cache: self.cache.engine(),
+            ..Default::default()
+        };
+        if let Some(t) = self.ttl_seconds {
+            r.ttl = t;
+        }
+        if let Some(p) = &self.max_pressure {
+            r.policy = fios_lease::commands::policy_for(Some(p))?;
+        }
+        if let Some(w) = self.memory_wait_seconds {
+            r.memory_wait = w;
+        }
+        Ok(r)
+    }
+}
+
 /// `fast-ios run`; returns the run tool's output object.
 pub async fn run_app(ctx: &Ctx, request: &RunRequest, log: Log<'_>) -> Result<Value> {
-    let _ = (ctx, request, log);
-    not_ready("run")
+    let r = request.engine()?;
+    let out = scoped(ctx, fios_ops::run::run(&r, log)).await?;
+    value(&out)
 }
 
 /// Opening the Simulator app on a simulator: whether it opened, and what to say.
 pub async fn show_simulator_window(ctx: &Ctx, udid: &str, name: &str) -> (bool, String) {
-    let _ = (ctx, udid, name);
-    (false, "The Simulator window is not available yet.".into())
+    use fios_sim::simulator_window::{self, Outcome};
+    match scoped(ctx, simulator_window::show(udid, name)).await {
+        Outcome::Opened(text) => (true, text),
+        Outcome::NotPossible(text) => (false, text),
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -665,23 +1081,51 @@ pub struct ShotOptions {
     pub timeout_ms: Option<i64>,
 }
 
+impl ShotOptions {
+    /// The shot's options, as Swift's `ShotCommand` built `Shot.Options`.
+    pub fn engine(&self) -> fios_shot::shot::Options {
+        let out_dir = self.out_dir.as_ref().map(PathBuf::from).unwrap_or_else(fios_shot::output::default_out_dir);
+        let mut o = fios_shot::shot::Options::new(self.app.clone(), out_dir);
+        o.udid = self.udid.clone();
+        o.url = self.url.clone();
+        o.tree = self.tree;
+        o.session = self.session;
+        o.max_width = self.max_width.map(|w| u32::try_from(w).unwrap_or(u32::MAX));
+        o.scale = self.scale;
+        o.grant = self.grant.clone();
+        o.cache = self.cache.engine();
+        if let Some(w) = &self.wait {
+            o.set_wait(w);
+        }
+        if let Some(ms) = self.timeout_ms {
+            o.timeout = Duration::from_millis(ms.max(0) as u64);
+        }
+        o
+    }
+}
+
 /// A wrong path is the first thing `shot` reports: checks that `app` is a
 /// project folder (the app cache may have its app) or holds a built .app.
 pub async fn shot_check_app(ctx: &Ctx, app: &str) -> Result<()> {
-    let _ = (ctx, app);
-    not_ready("shot")
+    let _ = ctx;
+    if !fios_cache::build::is_project_folder(app) {
+        fios_inspect::locate_app(app)?;
+    }
+    Ok(())
 }
 
 /// `fast-ios shot`; returns Shot.Result as JSON (the shot tool's output).
 pub async fn shot(ctx: &Ctx, options: &ShotOptions, log: Log<'_>) -> Result<Value> {
-    let _ = (ctx, options, log);
-    not_ready("shot")
+    let o = options.engine();
+    let result = scoped(ctx, fios_shot::shot::run_with_log(&o, log)).await?;
+    value(&result)
 }
 
 /// `fast-ios doctor` (with the switch check); returns DoctorOutput as JSON.
 pub async fn doctor(ctx: &Ctx) -> Result<Value> {
-    let _ = ctx;
-    not_ready("doctor")
+    let config = switch_config(ctx);
+    let d = scoped(ctx, fios_ops::doctor::run(Some(&config))).await;
+    value(&d)
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -700,10 +1144,42 @@ pub struct BenchOptions {
     pub simslim_path: Option<String>,
 }
 
+impl BenchOptions {
+    /// The bench's options: its defaults, with what the command line set.
+    pub fn engine(&self) -> fios_ops::bench::BenchOptions {
+        let mut o = fios_ops::bench::BenchOptions::new(self.fast_ios_path.clone());
+        if let Some(v) = &self.variants {
+            o.variants = v.clone();
+        }
+        if let Some(s) = self.settle_seconds {
+            o.settle_seconds = s.max(0) as u64;
+        }
+        if let Some(n) = self.startup_runs {
+            o.startup_runs = n.max(0) as usize;
+        }
+        if let Some(n) = self.repeats {
+            o.repeats = n.max(0) as usize;
+        }
+        if let Some(s) = &self.scenario {
+            o.scenario = s.clone();
+        }
+        if let Some(n) = self.agents {
+            o.agents = n.max(0) as usize;
+        }
+        o.inject_fault = self.inject_fault;
+        o.app = self.app.clone();
+        o.runtime = self.runtime.clone();
+        o.device_type = self.device_type.clone();
+        o.simslim_path = self.simslim_path.clone();
+        o
+    }
+}
+
 /// `fast-ios bench`; returns BenchOutput as JSON.
 pub async fn bench(ctx: &Ctx, options: &BenchOptions, log: Log<'_>) -> Result<Value> {
-    let _ = (ctx, options, log);
-    not_ready("bench")
+    let o = options.engine();
+    let out = scoped(ctx, fios_ops::bench::run(&o, log)).await?;
+    value(&out)
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -715,10 +1191,25 @@ pub struct BuildBenchOptions {
     pub repeats: Option<i64>,
 }
 
+impl BuildBenchOptions {
+    pub fn engine(&self) -> fios_ops::bench::build::BuildBenchOptions {
+        let mut o = fios_ops::bench::build::BuildBenchOptions::new(self.project.clone(), self.build.clone());
+        o.built_app = self.built_app.clone();
+        if let Some(c) = &self.configuration {
+            o.configuration = c.clone();
+        }
+        if let Some(n) = self.repeats {
+            o.repeats = n.max(0) as usize;
+        }
+        o
+    }
+}
+
 /// `fast-ios bench --scenario build`; returns the build bench as JSON.
 pub async fn build_bench(ctx: &Ctx, options: &BuildBenchOptions, log: Log<'_>) -> Result<Value> {
-    let _ = (ctx, options, log);
-    not_ready("bench --scenario build")
+    let o = options.engine();
+    let out = scoped(ctx, fios_ops::bench::build::run(&o, log)).await?;
+    value(&out)
 }
 
 // MARK: - Daemon (fios-daemon, fios-proto)
@@ -736,27 +1227,4 @@ pub async fn events(ctx: &Ctx, emit: &dyn Fn(&Value)) -> Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn versions_compare_as_numbers() {
-        assert!(is_newer("0.4.10", "0.4.2"));
-        assert!(is_newer("v1.0.0", "0.4.2"));
-        assert!(!is_newer("1.0", "1.0.0"));
-        assert!(!is_newer("x", "1.0.0"));
-    }
-
-    #[test]
-    fn install_method_from_path() {
-        assert_eq!(
-            UpdateMethod::of("/opt/homebrew/Cellar/fast-ios/1.0.0/bin/fast-ios"),
-            UpdateMethod::Homebrew { prefix: "/opt/homebrew".into() }
-        );
-        assert_eq!(
-            UpdateMethod::of("/Applications/fast-ios.app/Contents/MacOS/fast-ios"),
-            UpdateMethod::App { folder: "/Applications".into() }
-        );
-        assert_eq!(UpdateMethod::of("/tmp/fast-ios"), UpdateMethod::Other);
-    }
-}
+mod tests;
