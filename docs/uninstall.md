@@ -47,7 +47,6 @@ You do every step. Run each command in any folder.
 
    ```bash
    brew uninstall fast-ios
-   brew uninstall --cask fast-ios-app   # if you installed the app with Homebrew too
    ```
 
    Otherwise, remove the link the script or the app made:

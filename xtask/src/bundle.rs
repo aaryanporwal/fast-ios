@@ -2,7 +2,8 @@
 //!
 //! The app is the menu bar app (Contents/MacOS/FastIOSBar) with the
 //! `fast-ios` command line tool next to it (Contents/MacOS/fast-ios), the
-//! layout packaging/install.sh and the Homebrew cask expect.
+//! layout packaging/install.sh expects. The Homebrew formula
+//! (packaging/homebrew/fast-ios.rb) builds the same app on the user's Mac.
 //!
 //! Without SIGN_IDENTITY the app is signed ad hoc ("-"), which runs on this
 //! Mac; a downloaded copy is blocked by Gatekeeper until it is signed with a
@@ -24,6 +25,16 @@ pub fn app_path() -> PathBuf {
 pub fn zip_path(version: &str) -> PathBuf {
     util::root().join("dist").join(format!("fast-ios-{version}.zip"))
 }
+
+/// What goes in Contents/Resources (the formula copies the same list).
+const RESOURCES: [&str; 6] = [
+    "packaging/app/AppIcon.icns",
+    "packaging/app/MenuBarIcon.png",
+    "packaging/app/MenuBarIcon@2x.png",
+    "THIRD_PARTY_NOTICES.md",
+    "THIRD_PARTY_SIMSLIM_LICENSE",
+    "LICENSE",
+];
 
 const TARGETS: [(&str, &str); 2] = [("arm64", "aarch64-apple-darwin"), ("x86_64", "x86_64-apple-darwin")];
 
@@ -105,10 +116,7 @@ fn bundle(targets: &[&str]) -> Result {
             util::run(util::cmd("lipo").arg("-create").arg("-output").arg(&out).args(&inputs))?;
         }
     }
-    for f in ["packaging/app/AppIcon.icns", "packaging/app/MenuBarIcon.png", "packaging/app/MenuBarIcon@2x.png"]
-        .iter()
-        .chain(["THIRD_PARTY_NOTICES.md", "THIRD_PARTY_SIMSLIM_LICENSE", "LICENSE"].iter())
-    {
+    for f in RESOURCES {
         let src = root.join(f);
         let name = src.file_name().map(PathBuf::from).unwrap_or_default();
         copy(&src, &resources.join(name))?;
@@ -225,6 +233,22 @@ mod tests {
             "<key>LSMinimumSystemVersion</key><string>15.0</string>",
         ] {
             assert!(p.contains(want), "missing {want}");
+        }
+    }
+
+    /// The Homebrew formula builds the app itself; its Info.plist and
+    /// resources must stay those of `bundle`.
+    #[test]
+    fn homebrew_formula_makes_the_same_app() {
+        let formula = fs::read_to_string(util::root().join("packaging/homebrew/fast-ios.rb")).unwrap();
+        for line in info_plist("#{version}", "#{version}").lines().filter(|l| l.starts_with("\t<key>")) {
+            assert!(formula.contains(line.trim()), "the formula's Info.plist lacks {}", line.trim());
+        }
+        for f in RESOURCES {
+            assert!(formula.contains(f), "the formula does not copy {f}");
+        }
+        for want in ["fast-ios.app/Contents", "MacOS/FastIOSBar", "MacOS/fast-ios"] {
+            assert!(formula.contains(want), "the formula lacks {want}");
         }
     }
 }

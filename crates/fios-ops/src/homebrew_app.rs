@@ -76,7 +76,7 @@ mod tests {
     fn other_installs() {
         assert_eq!(app_path("/Applications/fast-ios.app/Contents/MacOS/fast-ios"), None);
         assert_eq!(app_path("/Users/me/.local/bin/fast-ios"), None);
-        assert_eq!(app_path("/Users/me/src/fast-ios/.build/release/fast-ios"), None);
+        assert_eq!(app_path("/Users/me/src/fast-ios/target/release/fast-ios"), None);
         assert_eq!(app_path("/opt/homebrew/Cellar/fast-ios/bin/fast-ios"), None);
     }
 

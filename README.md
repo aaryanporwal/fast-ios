@@ -38,13 +38,13 @@ comes back on in seconds. [How it works](docs/how-it-works.md).
 curl -fsSL https://raw.githubusercontent.com/aaryanporwal/fast-ios/main/packaging/install.sh | bash
 ```
 
-Or Homebrew (`brew install aaryanporwal/fast-ios/fast-ios` for the command,
-`brew install --cask aaryanporwal/fast-ios/fast-ios-app` for the menu-bar
-app), or the DMG. No password needed. [More](docs/install.md).
+Or `brew install aaryanporwal/fast-ios/fast-ios` (the command and the
+menu-bar app, built on your Mac), or the DMG. No password needed.
+[More](docs/install.md).
 
 To move to a newer release later, run `fast-ios update` (`--check` only
 says whether one is out). It updates the same way you installed: the
-install script for the app, `brew upgrade` for the Homebrew command.
+install script for the app, `brew upgrade` for Homebrew.
 
 ## Quick start
 

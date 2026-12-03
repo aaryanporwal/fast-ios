@@ -20,11 +20,7 @@ fn map() -> ServiceMap {
 }
 
 fn lines() -> Vec<String> {
-    std::fs::read_to_string(repo_file("tests/fixtures/heal-log.txt"))
-        .unwrap()
-        .lines()
-        .map(str::to_string)
-        .collect()
+    std::fs::read_to_string(repo_file("tests/fixtures/heal-log.txt")).unwrap().lines().map(str::to_string).collect()
 }
 
 fn fail(service: &str) -> Failure {
