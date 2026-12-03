@@ -311,8 +311,7 @@ mod tests {
     #[test]
     fn pretty_matches_swift_layout() {
         let v = json!({"schemaVersion": 1, "list": [{"k": true}], "empty": []});
-        let expected =
-            "{\n  \"empty\" : [\n\n  ],\n  \"list\" : [\n    {\n      \"k\" : true\n    }\n  ],\n  \"schemaVersion\" : 1\n}";
+        let expected = "{\n  \"empty\" : [\n\n  ],\n  \"list\" : [\n    {\n      \"k\" : true\n    }\n  ],\n  \"schemaVersion\" : 1\n}";
         assert_eq!(to_string_pretty(&v).unwrap(), expected);
     }
 
