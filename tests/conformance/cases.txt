@@ -1,11 +1,53 @@
-# The command line behind each golden file in tests/golden/swift/, for files
-# the naming convention does not cover (see src/cases.rs):
+# The command line behind each golden file in tests/golden/swift/ and how
+# the conformance suite compares it (modes and placeholders: src/cases.rs).
+# Help pages follow their file names and are compared exactly.
 #
-#   help/<command>.txt   <command> --help   (help/main.txt: help)
-#   json/<command>.json  <command> --json --set {set}
-#   text/<command>.txt   <command> --set {set}
+# As in tests/golden/swift/CAPTURE-NOTES.txt, every command runs with
+# FASTIOS_STATE_DIR set to a fresh copy of state/app-support, NO_COLOR=1 and
+# stdout not a terminal; leases and pool run against an empty device set
+# ({set}). The app cache (FASTIOS_CACHE_DIR) is an empty folder.
+# `update --check` gets FASTIOS_LATEST_VERSION, so it never asks GitHub.
 #
-# One line per file: <path without extension> | <arguments>
-# {set} is replaced by an empty CoreSimulator device set. Every command runs
-# with a new, empty FASTIOS_STATE_DIR and FASTIOS_CACHE_DIR, as in
-# tests/golden/swift/CAPTURE-NOTES.txt.
+# <file> | <mode> | <command>
+
+json/apps.json                  | shape      | apps --json
+json/catalog.json               | json-exact | catalog --json
+json/doctor.json                | shape      | doctor --json
+json/error-bad-option.json      | json-exact | status --bogus --json
+json/error-measure-missing.json | json-exact | measure 00000000-0000-0000-0000-000000000000 --json
+json/error-unknown-command.json | json-exact | nosuchcommand --json
+json/help.json                  | json-exact | help --json
+json/home.json                  | shape      | --json
+json/leases.json                | shape      | leases --json --set {set}
+json/measure.json               | shape      | measure {udid} --json
+json/off-dry-run.json           | shape      | off --dry-run --json
+json/on-dry-run.json            | shape      | on --dry-run --json
+json/pool.json                  | json-exact | pool --json --set {set}
+json/profile.json               | shape      | profile {app} --json
+json/repairs.json               | json-exact | repairs --json
+json/status.json                | shape      | status --json
+json/template.json              | shape      | template --json
+json/update-check.json          | json-exact | FASTIOS_LATEST_VERSION={version} update --check --json
+json/version.json               | json-exact | --version --json
+json/mcp-initialize.json        | skip       | mcp
+json/mcp-transcript.jsonl       | skip       | mcp
+
+text/apps.txt                   | exit       | apps
+text/catalog.txt                | exact      | catalog
+text/completions-bash.txt       | exact      | completions bash
+text/completions-fish.txt       | exact      | completions fish
+text/completions-zsh.txt        | exact      | completions zsh
+text/doctor.txt                 | exit       | doctor
+text/leases.txt                 | exit       | leases --set {set}
+text/measure.txt                | exit       | measure {udid}
+text/off-dry-run.txt            | exit       | off --dry-run
+text/on-dry-run.txt             | exit       | on --dry-run
+text/pool.txt                   | exact      | pool --set {set}
+text/profile.txt                | exit       | profile {app}
+text/repairs.txt                | lines      | repairs
+text/status-verbose.txt         | exit       | status --verbose
+text/status.txt                 | exit       | status
+text/template.txt               | exit       | template
+text/uninstall-dry-run.txt      | exit       | uninstall --dry-run
+text/update-check.txt           | exact      | FASTIOS_LATEST_VERSION={version} update --check
+text/version.txt                | exact      | --version

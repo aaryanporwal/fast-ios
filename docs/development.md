@@ -67,6 +67,16 @@ FASTIOS_BIN=/path/to/swift/fast-ios cargo test -p fios-conformance   # the Swift
 Without `FASTIOS_BIN` the suite's tests return at once with a note, so plain
 `cargo test` stays green on any machine.
 
+[`tests/conformance/cases.txt`](../tests/conformance/cases.txt) gives the
+command behind each JSON and text golden file and how it is compared:
+exactly (catalog, completions, help, errors, version), by shape (status,
+doctor, leases: the capture Mac's simulators and memory differ from yours),
+or by exit code only. Every command runs with `FASTIOS_STATE_DIR` at a fresh
+copy of `tests/golden/swift/state/app-support`, as in the capture. Two cases
+need something from your Mac and are skipped without it:
+`FASTIOS_CONFORMANCE_UDID=<a booted simulator>` for `measure`, and
+`FASTIOS_CONFORMANCE_APP=<a built simulator .app>` for `profile`.
+
 ## CI
 
 `.github/workflows/ci.yml` runs on every pull request and every push to

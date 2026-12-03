@@ -24,7 +24,9 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 pub mod cases;
-pub use cases::{Case, cases};
+pub mod runner;
+pub use cases::{Case, Mode, Vars, all_cases, cases};
+pub use runner::{json_value_diff, run_case, vars};
 
 /// The binary under test, from `FASTIOS_BIN`.
 pub fn binary() -> Option<PathBuf> {
@@ -88,6 +90,17 @@ impl Sandbox {
         Sandbox { dir, bin: bin.to_path_buf() }
     }
 
+    /// A sandbox whose state folder is a copy of the golden
+    /// `state/app-support`, as every golden command ran.
+    pub fn with_golden_state(bin: &Path, golden: &Path) -> Self {
+        let sandbox = Sandbox::new(bin);
+        let state = golden.join("state/app-support");
+        if state.is_dir() {
+            copy_tree(&state, &sandbox.state_dir());
+        }
+        sandbox
+    }
+
     pub fn root(&self) -> &Path {
         self.dir.path()
     }
@@ -111,7 +124,7 @@ impl Sandbox {
         c.current_dir(self.work_dir())
             .env("FASTIOS_STATE_DIR", self.state_dir())
             .env("FASTIOS_CACHE_DIR", self.cache_dir())
-            .env("FASTIOS_DEVICE_SET", self.device_set())
+            .env_remove("FASTIOS_DEVICE_SET")
             .env("NO_COLOR", "1")
             .env("TERM", "dumb")
             .env_remove("CLICOLOR_FORCE")
@@ -123,10 +136,16 @@ impl Sandbox {
     /// Runs the binary with `args` (`{set}` is replaced by the empty device
     /// set) and waits for it, with a time limit.
     pub fn run(&self, args: &[&str]) -> Output {
+        self.run_with(args, &[])
+    }
+
+    /// [`Sandbox::run`] with extra environment variables.
+    pub fn run_with(&self, args: &[&str], env: &[(String, String)]) -> Output {
         let set = self.device_set();
         let args: Vec<String> = args.iter().map(|a| a.replace("{set}", &set.to_string_lossy())).collect();
         let mut child = self
             .command()
+            .envs(env.iter().map(|(k, v)| (k, v)))
             .args(&args)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -580,6 +599,8 @@ impl Mcp {
         let mut child = sandbox
             .command()
             .arg("mcp")
+            // Nothing in this test needs a simulator; keep real ones out of reach.
+            .env("FASTIOS_DEVICE_SET", sandbox.device_set())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
