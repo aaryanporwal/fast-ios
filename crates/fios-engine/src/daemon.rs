@@ -49,6 +49,7 @@ use std::future::Future;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
+use fios_core::catalog;
 use fios_core::model::{MemoryStatus, SimDevice, SimMeasurement};
 use fios_core::{FiosError, Result, SCHEMA_VERSION};
 use fios_daemon::{ConnectionInfo, Cx, DaemonConfig, EndedLease, Engine, Exit, MemoryReading, NewDevice, WorldScan};
@@ -64,14 +65,13 @@ use fios_proto::message::Progress;
 use fios_proto::request::*;
 use fios_proto::response::*;
 use fios_proto::view::{BoundTo, PoolConfig as PoolView, SimulatorView};
-use fios_core::catalog;
 use fios_sim::{Log, commands as sim_commands, disabled_store, measure, pending_light, simctl, state_store};
 use serde::Serialize;
 
 use leases::{Bind, Known, Work};
 
 pub use outputs::{
-    HealAllOutput, MeasureAllOutput, MeasuredSimulator, SavingsOutput, SavingsTotal, ShutdownOutput, SimulatorSaving,
+    HealAllOutput, MeasureAllOutput, MeasuredSimulator, PowerOutput, SavingsOutput, SavingsTotal, SimulatorSaving,
 };
 
 /// A heal run without a time limit lasts this long at most.
@@ -176,8 +176,10 @@ impl FiosEngine {
 
     /// Runs `fut` on a device set (raw override, as `device_set_override`
     /// gives it) with the pinned memory, if any.
+    /// The work is boxed: engine futures are large, and a request's future
+    /// is polled on the daemon's one thread.
     async fn scoped_raw<F: Future>(&self, set: Option<String>, fut: F) -> F::Output {
-        let fut = simctl::with_device_set_override(set, fut);
+        let fut = Box::pin(simctl::with_device_set_override(set, Box::pin(fut)));
         match &self.inner.memory {
             Some(m) => fios_lease::with_memory(m.clone(), fut).await,
             None => fut.await,
@@ -257,8 +259,7 @@ impl FiosEngine {
         {
             let mut st = self.state();
             if let Some(connection) = bind.connection {
-                st.bindings
-                    .insert(lease.udid.clone(), Binding { connection, bound_to: bind.bound_to.clone() });
+                st.bindings.insert(lease.udid.clone(), Binding { connection, bound_to: bind.bound_to.clone() });
             }
             st.known.insert(lease.clone());
         }
@@ -397,8 +398,7 @@ impl Engine for FiosEngine {
         for udid in udids {
             let Some(lease) = leases::table().remove(&udid) else { continue };
             let log = |l: &str| tracing::info!(udid = %udid, "{l}");
-            let released =
-                self.scoped_raw(Some(lease.device_set.clone()), manager::release(&udid, false, &log)).await;
+            let released = self.scoped_raw(Some(lease.device_set.clone()), manager::release(&udid, false, &log)).await;
             match released {
                 Ok(true) => ended.push(EndedLease {
                     udid: udid.clone(),
@@ -448,7 +448,12 @@ impl Engine for FiosEngine {
                 device_set: simctl::device_set(),
                 leases: self.lease_views(&set, &names),
                 pool: table.pool.values().filter(|d| d.device_set == set).cloned().collect(),
-                queue: table.queue.iter().filter(|t| t.device_set.as_deref().is_none_or(|s| s == set)).cloned().collect(),
+                queue: table
+                    .queue
+                    .iter()
+                    .filter(|t| t.device_set.as_deref().is_none_or(|s| s == set))
+                    .cloned()
+                    .collect(),
                 memory: Some(out.memory.clone()),
                 output: Some(output(&out)?),
             })
@@ -484,8 +489,9 @@ impl Engine for FiosEngine {
             .await?;
         let grant = match out.udid.as_deref().filter(|_| out.status == "leased") {
             Some(udid) => {
-                let lease = leases::apply_bind(udid, &bind, owner.as_deref())?
-                    .ok_or_else(|| FiosError::internal(format!("The lease on {udid} vanished right after it was granted.")))?;
+                let lease = leases::apply_bind(udid, &bind, owner.as_deref())?.ok_or_else(|| {
+                    FiosError::internal(format!("The lease on {udid} vanished right after it was granted."))
+                })?;
                 self.granted(cx, &lease, &bind);
                 let mut out = out;
                 out.owner = Some(lease.owner.clone());
@@ -617,8 +623,7 @@ impl Engine for FiosEngine {
             if boot && device.is_booted() {
                 cx.expect_shutdown(&device.udid);
             }
-            let out =
-                sim_commands::slim(&device.udid, p.app.as_deref(), &p.keep, p.full, boot, p.strict).await?;
+            let out = sim_commands::slim(&device.udid, p.app.as_deref(), &p.keep, p.full, boot, p.strict).await?;
             cx.emit(Event::SimulatorSlimmed {
                 udid: device.udid.clone(),
                 profile: out.profile.name.clone(),
@@ -655,11 +660,29 @@ impl Engine for FiosEngine {
                 cx.say(format!("Shutting down {}…", device.name));
                 simctl::shutdown_and_wait(&device.udid).await?;
             }
-            output(&ShutdownOutput {
+            output(&PowerOutput {
                 schema_version: SCHEMA_VERSION,
                 simulator: fios_core::output::SimulatorRef::from(&device),
-                was_running,
+                changed: was_running,
                 state: "Shutdown".into(),
+            })
+        })
+        .await
+    }
+
+    async fn boot(&self, cx: &Cx, p: BootParams) -> Result<Output> {
+        self.scoped(p.device_set.as_deref(), async {
+            let device = simctl::resolve(&p.simulator).await?;
+            let changed = !device.is_booted();
+            if changed {
+                cx.say(format!("Starting {}…", device.name));
+                simctl::boot_and_wait(&device.udid).await?;
+            }
+            output(&PowerOutput {
+                schema_version: SCHEMA_VERSION,
+                simulator: fios_core::output::SimulatorRef::from(&device),
+                changed,
+                state: "Booted".into(),
             })
         })
         .await
@@ -688,9 +711,8 @@ impl Engine for FiosEngine {
         let say = |l: &str| cx.say(l);
         let wait_cx = cx.clone();
         let wait_log: manager::SharedLog = Arc::new(move |l: &str| wait_cx.say(l));
-        let out = self
-            .scoped(p.device_set.as_deref(), manager::with_wait_log(wait_log, run_op::run(&request, &say)))
-            .await?;
+        let out =
+            self.scoped(p.device_set.as_deref(), manager::with_wait_log(wait_log, run_op::run(&request, &say))).await?;
         if out.simulator_source == "leased" {
             let owner = bind.owner(p.owner.as_deref());
             if let Some(lease) = leases::apply_bind(&out.udid, &bind, owner.as_deref())? {
@@ -748,7 +770,8 @@ impl Engine for FiosEngine {
                 }
                 None => {
                     let device = simctl::resolve(&p.simulator).await?;
-                    let mut options = HealOptions { duration: Some(Duration::from_secs(seconds)), ..Default::default() };
+                    let mut options =
+                        HealOptions { duration: Some(Duration::from_secs(seconds)), ..Default::default() };
                     if let Some(c) = p.cooldown_seconds {
                         options.cooldown = Duration::from_secs(c);
                     }
@@ -837,7 +860,12 @@ impl Engine for FiosEngine {
                     })
                 })
                 .collect();
-            output(&MeasureAllOutput { schema_version: SCHEMA_VERSION, device_set: simctl::device_set(), simulators, detailed })
+            output(&MeasureAllOutput {
+                schema_version: SCHEMA_VERSION,
+                device_set: simctl::device_set(),
+                simulators,
+                detailed,
+            })
         })
         .await
     }
@@ -885,7 +913,11 @@ impl Engine for FiosEngine {
 
     async fn new_device(&self, cx: &Cx, device: NewDevice) -> Result<()> {
         let helper = self.helper(cx);
-        let d = watcher::NewDevice { udid: device.udid.clone(), folder: device.folder.clone(), is_shutdown: device.is_shutdown };
+        let d = watcher::NewDevice {
+            udid: device.udid.clone(),
+            folder: device.folder.clone(),
+            is_shutdown: device.is_shutdown,
+        };
         if let Some(disabled) = helper.on_new_device(&d) {
             cx.emit(Event::SimulatorSlimmed {
                 udid: device.udid,
@@ -967,23 +999,30 @@ impl Engine for FiosEngine {
 
     async fn reap_leases(&self, _cx: &Cx) -> Result<Vec<EndedLease>> {
         let now = leases::now();
-        let ended = store::with_lock(store::reap)?;
+        let (reaped, table) = store::with_lock(|s| (store::reap(s), s.leases.clone()))?;
         let mut st = self.state();
-        Ok(ended
-            .into_iter()
-            .filter(|l| !leases::held_by_daemon(l))
-            .map(|l| {
-                st.bindings.remove(&l.udid);
-                st.known.remove(&l.udid);
+        let mut ended = Vec::new();
+        for l in reaped {
+            st.bindings.remove(&l.udid);
+            // Only leases that were reported as granted are reported as ended.
+            if st.known.remove(&l.udid).is_some() {
                 let reason = leases::end_reason(&l, now);
-                EndedLease { udid: l.udid, owner: l.owner, reason }
-            })
-            .collect())
+                ended.push(EndedLease { udid: l.udid, owner: l.owner, reason });
+            }
+        }
+        // Leases other calls reaped on the way (a trim, a listing, a
+        // direct-mode CLI) are reported here too.
+        for (l, reason) in st.known.update(&table, false, now).ended {
+            st.bindings.remove(&l.udid);
+            ended.push(EndedLease { udid: l.udid, owner: l.owner, reason });
+        }
+        Ok(ended)
     }
 
     async fn sample_memory(&self, cx: &Cx) -> Result<Option<MemoryReading>> {
         let booted: Vec<String> = cx.world().simulators.into_iter().filter(|s| s.is_booted()).map(|s| s.udid).collect();
-        let (memory, measured) = self.scoped(None, async { (fios_lease::memory(), measure::many(&booted).await) }).await;
+        let (memory, measured) =
+            self.scoped(None, async { (fios_lease::memory(), measure::many(&booted).await) }).await;
         self.state().measured = measured.clone();
         Ok(Some(MemoryReading {
             memory,

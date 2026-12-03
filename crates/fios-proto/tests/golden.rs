@@ -116,7 +116,7 @@ fn requests() -> Vec<Request> {
             strict: true,
             ..Default::default()
         }),
-        Request::Off(OffParams { simulator: "U".into(), device_set: None }),
+        Request::Off(OffParams { simulator: "U".into(), ..Default::default() }),
         Request::Shutdown(ShutdownParams { simulator: "U".into(), device_set: None }),
         Request::Run(RunParams {
             app: Some("MyApp.app".into()),

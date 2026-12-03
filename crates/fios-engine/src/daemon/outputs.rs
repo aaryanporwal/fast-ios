@@ -12,14 +12,16 @@ use fios_ops::heal_store::HealEvent;
 use fios_proto::view::SimulatorView;
 use serde::Serialize;
 
-/// `shutdown --json`.
+/// `shutdown --json` and `boot --json`: the simulator as it was before
+/// (`simulator.state`) and its state now.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ShutdownOutput {
+pub struct PowerOutput {
     pub schema_version: i64,
     pub simulator: SimulatorRef,
-    /// True when it was running and was shut down now.
-    pub was_running: bool,
+    /// False when it already was in the state asked for.
+    pub changed: bool,
+    /// "Booted" or "Shutdown".
     pub state: String,
 }
 

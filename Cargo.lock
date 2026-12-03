@@ -1921,6 +1921,7 @@ dependencies = [
 name = "fios-engine"
 version = "1.0.0"
 dependencies = [
+ "chrono",
  "fios-cache",
  "fios-core",
  "fios-daemon",

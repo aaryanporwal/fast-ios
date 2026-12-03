@@ -70,7 +70,9 @@ impl Bind {
                     fallback_owner,
                 })
             }
-            LeaseBind::Ttl => Ok(Self { bound_to: BoundTo::Ttl, owner_process: None, connection: None, fallback_owner }),
+            LeaseBind::Ttl => {
+                Ok(Self { bound_to: BoundTo::Ttl, owner_process: None, connection: None, fallback_owner })
+            }
         }
     }
 

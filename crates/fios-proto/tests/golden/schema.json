@@ -416,6 +416,10 @@
       },
       "OffParams" : {
         "properties" : {
+          "boot" : {
+            "description" : "Boot the simulator after restoring it (`off <simulator> --boot`).",
+            "type" : "boolean"
+          },
           "deviceSet" : {
             "type" : [
               "string",
@@ -1093,6 +1097,10 @@
               "string",
               "null"
             ]
+          },
+          "boot" : {
+            "description" : "Boot the simulator after slimming it and verify the overrides\n(`slim --boot`).",
+            "type" : "boolean"
           },
           "deviceSet" : {
             "type" : [
