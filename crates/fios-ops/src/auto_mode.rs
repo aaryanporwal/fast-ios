@@ -1014,6 +1014,16 @@ pub struct Helper {
     healing: HealingSet,
     heal_tasks: std::sync::Mutex<tokio::task::JoinSet<()>>,
     heal_options: HealOptions,
+    schedule: std::sync::Mutex<Schedule>,
+}
+
+/// When each part of [`Helper::tick`] runs next (None: at the next tick).
+#[derive(Debug, Default)]
+struct Schedule {
+    heal: Option<std::time::Instant>,
+    pending: Option<std::time::Instant>,
+    restore: Option<std::time::Instant>,
+    trim: Option<std::time::Instant>,
 }
 
 impl Helper {
@@ -1023,7 +1033,44 @@ impl Helper {
             healing: HealingSet::default(),
             heal_tasks: std::sync::Mutex::new(tokio::task::JoinSet::new()),
             heal_options: HealOptions::default(),
+            schedule: std::sync::Mutex::new(Schedule::default()),
         }
+    }
+
+    /// One pass of the helper for a caller with its own loop (the daemon):
+    /// runs every part that is due (all of them on the first call) and
+    /// returns how long to wait before the next tick. New simulators come
+    /// from [`Helper::on_new_device`], not from here.
+    pub async fn tick(&self, trimmer: &dyn PoolTrimmer) -> Duration {
+        let now = std::time::Instant::now();
+        let due = |at: Option<std::time::Instant>| at.is_none_or(|t| t <= now);
+        let (heal, pending, restore, trim) = {
+            let s = self.schedule.lock().unwrap_or_else(|p| p.into_inner());
+            (due(s.heal), due(s.pending), due(s.restore), due(s.trim))
+        };
+        if heal {
+            self.heal_running().await;
+            self.schedule.lock().unwrap_or_else(|p| p.into_inner()).heal = Some(now + HEAL_INTERVAL);
+        }
+        if pending {
+            let wait = self.lighten_stopped().await;
+            self.schedule.lock().unwrap_or_else(|p| p.into_inner()).pending = Some(now + wait);
+        }
+        if restore {
+            self.restore_lost_light().await;
+            self.schedule.lock().unwrap_or_else(|p| p.into_inner()).restore = Some(now + RESTORE_INTERVAL);
+        }
+        if trim {
+            self.trim_pool(trimmer).await;
+            self.schedule.lock().unwrap_or_else(|p| p.into_inner()).trim = Some(now + TRIM_INTERVAL);
+        }
+        let s = self.schedule.lock().unwrap_or_else(|p| p.into_inner());
+        [s.heal, s.pending, s.restore, s.trim]
+            .into_iter()
+            .flatten()
+            .min()
+            .map(|t| t.saturating_duration_since(std::time::Instant::now()))
+            .unwrap_or(PENDING_INTERVAL)
     }
 
     fn log(&self, line: String) {

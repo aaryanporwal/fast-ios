@@ -51,8 +51,10 @@ pub fn available_disk_bytes(path: &std::path::Path) -> Option<u64> {
     }
     // SAFETY: statvfs returned 0, so `s` is initialised.
     let s = unsafe { s.assume_init() };
+    // The field types differ between macOS and Linux.
     #[allow(clippy::unnecessary_cast)]
-    Some(s.f_bavail as u64 * s.f_frsize as u64)
+    let bytes = s.f_bavail as u64 * s.f_frsize as u64;
+    Some(bytes)
 }
 
 /// pid, parent, short name and start time (seconds since 1970).

@@ -621,3 +621,29 @@ async fn heals_running_light_simulators_once() {
     assert_eq!(kinds, ["healing", "stopped"]);
     let _ = state_store::forget(&udid);
 }
+
+struct CountingTrimmer(Mutex<usize>);
+
+impl PoolTrimmer for CountingTrimmer {
+    fn trim_idle<'a>(&'a self, _log: Log<'a>) -> BoxFuture<'a, ()> {
+        *self.0.lock().unwrap() += 1;
+        Box::pin(async {})
+    }
+}
+
+/// A tick runs every part once, then only what is due; the wait is the
+/// shortest interval left.
+#[tokio::test]
+async fn tick_runs_what_is_due() {
+    let _g = state_lock().await;
+    ready();
+    pending_light::clear();
+    let mac = sim_mac(vec![], "");
+    let trimmer = CountingTrimmer(Mutex::new(0));
+    let helper = Helper::new(Arc::new(|_| {}));
+    let wait = mac.run(helper.tick(&trimmer)).await;
+    assert_eq!(*trimmer.0.lock().unwrap(), 1);
+    assert!(wait <= HEAL_INTERVAL && wait > Duration::from_secs(4), "{wait:?}");
+    mac.run(helper.tick(&trimmer)).await;
+    assert_eq!(*trimmer.0.lock().unwrap(), 1, "the trim is not due again for a minute");
+}
