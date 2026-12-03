@@ -77,6 +77,16 @@ pub fn device_set() -> Option<String> {
 /// creating the folder when it does not exist yet (simctl refuses a missing
 /// folder with "Provided set path does not exist"). Returns the full path.
 pub fn use_device_set(path: &str) -> Result<String, FiosError> {
+    let shown = resolve_device_set(path)?;
+    *PROCESS_DEVICE_SET.write().unwrap_or_else(|e| e.into_inner()) = Some(shown.clone());
+    Ok(shown)
+}
+
+/// The full path of a custom device set, creating the folder when it does
+/// not exist yet, without changing the process's device set: what
+/// [`use_device_set`] checks, for a caller that scopes the set to one task
+/// with [`with_device_set`] (the MCP tools' `deviceSet`).
+pub fn resolve_device_set(path: &str) -> Result<String, FiosError> {
     let expanded = fios_host::paths::expand_tilde(path);
     let full = if expanded.is_absolute() {
         expanded
@@ -96,7 +106,6 @@ pub fn use_device_set(path: &str) -> Result<String, FiosError> {
             "Could not create the folder {shown} for --set ({e}). Pick a folder you can write to."
         )));
     }
-    *PROCESS_DEVICE_SET.write().unwrap_or_else(|e| e.into_inner()) = Some(shown.clone());
     Ok(shown)
 }
 

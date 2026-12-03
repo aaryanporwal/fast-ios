@@ -88,6 +88,20 @@ pub async fn slim(
     boot: bool,
     strict: bool,
 ) -> Result<SlimOutput, FiosError> {
+    slim_with_log(simulator, app, keep, full, boot, strict, &|_| {}).await
+}
+
+/// [`slim`], also sending each line of the output's `log` to `progress` as
+/// it happens.
+pub async fn slim_with_log(
+    simulator: &str,
+    app: Option<&str>,
+    keep: &[String],
+    full: bool,
+    boot: bool,
+    strict: bool,
+    progress: crate::Log<'_>,
+) -> Result<SlimOutput, FiosError> {
     let device = simctl::resolve(simulator).await?;
     let (profile, _) = resolve_profile(app, keep, full, strict)?;
     if app.is_some() && profile.app_path.is_some() {
@@ -95,7 +109,11 @@ pub async fn slim(
         state_store::update(move |s| s.default_profile = Some(saved))?;
     }
     let log = LogCollector::default();
-    let result = slimmer::slim(&device, &profile, boot, &|l| log.append(l)).await?;
+    let result = slimmer::slim(&device, &profile, boot, &|l| {
+        log.append(l);
+        progress(l);
+    })
+    .await?;
     Ok(SlimOutput {
         schema_version: SCHEMA_VERSION,
         simulator: SimulatorRef::from(&device),
@@ -111,9 +129,19 @@ pub async fn slim(
 
 /// `off`: restores stock on one simulator.
 pub async fn off(simulator: &str, boot: bool) -> Result<OffOutput, FiosError> {
+    off_with_log(simulator, boot, &|_| {}).await
+}
+
+/// [`off`], also sending each line of the output's `log` to `progress` as
+/// it happens.
+pub async fn off_with_log(simulator: &str, boot: bool, progress: crate::Log<'_>) -> Result<OffOutput, FiosError> {
     let device = simctl::resolve(simulator).await?;
     let log = LogCollector::default();
-    let result = slimmer::restore(&device, boot, &|l| log.append(l)).await?;
+    let result = slimmer::restore(&device, boot, &|l| {
+        log.append(l);
+        progress(l);
+    })
+    .await?;
     Ok(OffOutput {
         schema_version: SCHEMA_VERSION,
         simulator: SimulatorRef::from(&device),
