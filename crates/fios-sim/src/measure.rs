@@ -111,7 +111,7 @@ mod tests {
     async fn nothing_booted_measures_nothing() {
         let udid = "FASTIOS-TEST-NOT-BOOTED".to_string();
         assert!(many(std::slice::from_ref(&udid)).await.is_empty());
-        assert!(boot_age(&[udid.clone()]).await.is_empty());
+        assert!(boot_age(std::slice::from_ref(&udid)).await.is_empty());
         let e = detailed(&udid).await.unwrap_err();
         assert_eq!(e.code(), "simulator");
         assert!(e.to_string().ends_with("(only one you created), then measure."));

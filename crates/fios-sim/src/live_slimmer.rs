@@ -231,7 +231,11 @@ mod tests {
         ready();
         let udid = fake_udid();
         let fake = FakeMac::new(|args| {
-            if launchctl_args(args).first().map(String::as_str) == Some("disable") { (1, String::new()) } else { (0, String::new()) }
+            if launchctl_args(args).first().map(String::as_str) == Some("disable") {
+                (1, String::new())
+            } else {
+                (0, String::new())
+            }
         });
         let e = fake.run(make_light(&device(&udid, "Booted"), &fios_core::profile::full(&[]))).await.unwrap_err();
         assert_eq!(e.code(), "simulator");

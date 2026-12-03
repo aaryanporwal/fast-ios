@@ -1,13 +1,68 @@
 //! simctl, launchctl, slimming, live slimming, process measurement.
+//!
+//! Every tool runs through `fios_host::shell` (so tests fake it with
+//! `with_spawner`); the process table and memory come from
+//! `fios_host::{process, memory}`, never `ps` or `top`.
+//!
+//! # Public API
+//!
+//! Simulators:
+//! - [`simctl`] - the device set (`with_device_set`, `use_device_set`,
+//!   `device_set`, `FASTIOS_DEVICE_SET`), `simctl`/`simctl_unchecked`/
+//!   `command`, `list_devices`, `resolve`, `device`, `boot_and_wait`
+//!   (`with_boot_timeout`; a failure is `FiosError::Boot`),
+//!   `shutdown_and_wait`, `print_disabled`, `live_disabled`,
+//!   `launchctl_disable`, `runtime_root`.
+//! - [`measure`] - `many`, `detailed`, `boot_age`, `launchd_pid`, `tree`.
+//! - [`sim_health`] - `with_replacement`, `AttemptError`,
+//!   `BootFailureContext`, `PoolExhausted`, `ReplacementError`,
+//!   `MemorySampler`, plus the core rules.
+//! - [`simulator_window`] - `plan`, `show`, `simulator_app_installed`.
+//! - [`privacy`] - `grant`, plus the core names and checks.
+//!
+//! Slimming:
+//! - [`disabled_store`] - the overrides file of each simulator: `path`,
+//!   `read`, `disabled_labels`, `apply`, `pending_change`, `write`, `remove`.
+//! - [`slimmer`] - `slim`, `restore`, `apply_live`, `not_honoured`,
+//!   `SlimResult`.
+//! - [`live_slimmer`] - `turn_off`, `make_light`, `launchctl`, `CONCURRENCY`.
+//! - [`light_state`] - `is_light`.
+//! - [`pending_light`] - `load`, `add`, `clear`, `apply_stopped`.
+//! - [`service_map`] - `load(runtime)`, `load_root`.
+//!
+//! State:
+//! - [`state_store`] - state.json: `load`, `update`, `record`, `forget`.
+//! - [`learned`] - learned.json, read-only: `all`, `for_bundle`, `for_app`.
+//! - [`savings`] - stock-baselines.json `load`/`save`/`record`, `observe`.
+//! - [`memory_advice`] - `current`, `running_apps`, `largest_apps`,
+//!   `other_simulators`.
+//! - [`agent_ids`] - the helper's label, plist and log (`AgentPaths`),
+//!   `MENU_BAR_PROCESS`.
+//! - [`leftovers`] - `find`, `find_in`, `remove_files`.
+//!
+//! Commands:
+//! - [`commands`] - `resolve_profile`, `status`, `profile`, `slim`, `off`,
+//!   `measure`, `catalog`.
+//!
+//! Helpers: [`Log`], [`spawn_scoped`], [`joined`].
 #![forbid(unsafe_code)]
 
+pub mod agent_ids;
+pub mod commands;
 pub mod disabled_store;
 pub mod learned;
+pub mod leftovers;
 pub mod light_state;
 pub mod live_slimmer;
 pub mod measure;
+pub mod memory_advice;
 pub mod pending_light;
+pub mod privacy;
+pub mod savings;
+pub mod service_map;
+pub mod sim_health;
 pub mod simctl;
+pub mod simulator_window;
 pub mod slimmer;
 pub mod state_store;
 

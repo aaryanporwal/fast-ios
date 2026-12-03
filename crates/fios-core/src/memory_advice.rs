@@ -30,7 +30,7 @@ pub struct RunningSimulator {
 }
 
 impl RunningSimulator {
-    /// "- iPhone 17 Pro (UDID): 2104 MB, leased by claude[123], apps running: com.x."
+    /// "- iPhone 17 Pro (UDID): 2104 MB, leased by runner[123], apps running: com.x."
     pub fn line(&self) -> String {
         let holder = match &self.leased_by {
             Some(owner) => format!("leased by {owner}"),
@@ -279,7 +279,7 @@ mod tests {
         measured.insert("A".to_string(), SimMeasurement { processes: 80, bytes: 1024 * 1_048_576 });
         measured.insert("B".to_string(), SimMeasurement { processes: 80, bytes: 2048 * 1_048_576 });
         let mut leased_by = BTreeMap::new();
-        leased_by.insert("B".to_string(), "claude[1]".to_string());
+        leased_by.insert("B".to_string(), "runner[1]".to_string());
         let m = MemoryStatus { available_mb: 1000, total_mb: 16384, pressure: "warning".into() };
         let input = Inputs {
             devices,
@@ -292,7 +292,7 @@ mod tests {
         let a = build(&m, &policy(), &input);
         assert!(!a.can_start_new);
         assert_eq!(a.simulators[0].udid, "B");
-        assert_eq!(a.usage[1], "- iPhone B (B): 2048 MB, leased by claude[1].");
+        assert_eq!(a.usage[1], "- iPhone B (B): 2048 MB, leased by runner[1].");
         assert_eq!(a.usage[2], "- iPhone A (A): 1024 MB, not from the fast-ios pool.");
         assert_eq!(a.usage[3], "1 more simulator in other device sets uses 1.2 GB.");
         assert_eq!(a.usage[4], "Largest apps: Xcode 2.9 GB.");

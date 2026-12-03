@@ -32,11 +32,7 @@ pub fn override_root(root: Option<PathBuf>) {
 
 /// `/private/var/tmp`, unless overridden.
 pub fn root() -> PathBuf {
-    ROOT_OVERRIDE
-        .read()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone()
-        .unwrap_or_else(|| PathBuf::from("/private/var/tmp"))
+    ROOT_OVERRIDE.read().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_else(|| PathBuf::from("/private/var/tmp"))
 }
 
 /// `<root>/com.apple.CoreSimulator.SimDevice.<udid>`
@@ -182,7 +178,8 @@ mod tests {
     fn round_trip() {
         ready();
         let udid = fake_udid();
-        let e = entries(&[("com.apple.assetsd", true), ("com.apple.contactsd", true), ("com.apple.runtime.own", false)]);
+        let e =
+            entries(&[("com.apple.assetsd", true), ("com.apple.contactsd", true), ("com.apple.runtime.own", false)]);
         write_entries(&udid, &e).unwrap();
         assert_eq!(read(&udid).unwrap(), e);
         assert_eq!(disabled_labels(&udid), set(&["com.apple.assetsd", "com.apple.contactsd"]));
@@ -198,8 +195,10 @@ mod tests {
         let udid = fake_udid();
         write_entries(&udid, &entries(&[("a", true)])).unwrap();
         write_entries(&udid, &entries(&[("b", true)])).unwrap();
-        let files: Vec<String> =
-            fs::read_dir(folder(&udid)).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        let files: Vec<String> = fs::read_dir(folder(&udid))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
         assert_eq!(files, ["disabled.plist"]);
         assert_eq!(fs::metadata(path(&udid)).unwrap().permissions().mode() & 0o777, 0o644);
         assert_eq!(fs::metadata(folder(&udid)).unwrap().permissions().mode() & 0o777, 0o700);
@@ -254,8 +253,11 @@ mod tests {
         ready();
         let udid = fake_udid();
         let managed = set(&["com.apple.assetsd", "com.apple.contactsd", "com.apple.healthd"]);
-        write_entries(&udid, &entries(&[("com.apple.healthd", true), ("com.vendor.other", true), ("com.apple.own", false)]))
-            .unwrap();
+        write_entries(
+            &udid,
+            &entries(&[("com.apple.healthd", true), ("com.vendor.other", true), ("com.apple.own", false)]),
+        )
+        .unwrap();
         let change =
             apply_managed(&udid, &set(&["com.apple.assetsd", "com.apple.contactsd", "not.managed"]), &managed).unwrap();
         assert_eq!(change.disabled, ["com.apple.assetsd", "com.apple.contactsd"]);

@@ -26,7 +26,12 @@ pub struct SlimResult {
 
 /// Applies `profile` and records it in state.json. `boot` starts a
 /// shut-down simulator afterwards.
-pub async fn slim(device: &SimDevice, profile: &SlimProfile, boot: bool, log: Log<'_>) -> Result<SlimResult, FiosError> {
+pub async fn slim(
+    device: &SimDevice,
+    profile: &SlimProfile,
+    boot: bool,
+    log: Log<'_>,
+) -> Result<SlimResult, FiosError> {
     let result = apply(device, &profile.disable_set(), boot, log).await?;
     state_store::record(&device.udid, profile)?;
     Ok(result)
@@ -40,7 +45,12 @@ pub async fn restore(device: &SimDevice, boot: bool, log: Log<'_>) -> Result<Sli
     apply(device, &BTreeSet::new(), boot, log).await
 }
 
-async fn apply(device: &SimDevice, disable: &BTreeSet<String>, boot: bool, log: Log<'_>) -> Result<SlimResult, FiosError> {
+async fn apply(
+    device: &SimDevice,
+    disable: &BTreeSet<String>,
+    boot: bool,
+    log: Log<'_>,
+) -> Result<SlimResult, FiosError> {
     let was_booted = device.is_booted();
     let pending = disabled_store::pending_change(&device.udid, disable)?;
     if was_booted
@@ -54,8 +64,7 @@ async fn apply(device: &SimDevice, disable: &BTreeSet<String>, boot: bool, log: 
         simctl::shutdown_and_wait(&device.udid).await?;
     }
     // A booted device with nothing to change is left running.
-    let change =
-        if was_booted && !pending { Change::default() } else { disabled_store::apply(&device.udid, disable)? };
+    let change = if was_booted && !pending { Change::default() } else { disabled_store::apply(&device.udid, disable)? };
     if !change.is_empty() {
         log(&format!(
             "Wrote {} disables and {} re-enables to {}",
@@ -160,7 +169,10 @@ mod tests {
         assert_eq!(r.not_honoured, None);
         assert_eq!(r.change.disabled.len(), profile.disable.len());
         assert!(fake.calls().is_empty(), "nothing runs for a shut-down simulator");
-        assert!(lines.lock().unwrap()[0].starts_with(&format!("Wrote {} disables and 0 re-enables to ", profile.disable.len())));
+        assert!(
+            lines.lock().unwrap()[0]
+                .starts_with(&format!("Wrote {} disables and 0 re-enables to ", profile.disable.len()))
+        );
         assert_eq!(state_store::load().devices[&udid].profile_name, "full");
 
         // Restoring forgets it and lifts every override.

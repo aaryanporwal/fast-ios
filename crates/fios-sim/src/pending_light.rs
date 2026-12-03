@@ -101,7 +101,7 @@ mod tests {
             &fios_core::profile::full(&[]),
             &|l| lines.lock().unwrap().push(l.to_string()),
         );
-        assert_eq!(made, [stopped.clone()]);
+        assert_eq!(made, std::slice::from_ref(&stopped));
         assert_eq!(load(), [running].into());
         assert!(disabled_store::disabled_labels(&stopped).iter().any(|l| fios_core::catalog::is_slimmable(l)));
         assert!(state_store::load().devices.contains_key(&stopped));

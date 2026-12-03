@@ -244,8 +244,8 @@ pub async fn boot_and_wait(udid: &str) -> Result<(), FiosError> {
     };
     // Fault injection for `bench --scenario parallel --inject-fault`: the
     // first boot in this process hangs past a 1 s deadline.
-    let injected = std::env::var("FASTIOS_INJECT_BOOT_TIMEOUT").as_deref() == Ok("1")
-        && !FAULT_USED.swap(true, Ordering::SeqCst);
+    let injected =
+        std::env::var("FASTIOS_INJECT_BOOT_TIMEOUT").as_deref() == Ok("1") && !FAULT_USED.swap(true, Ordering::SeqCst);
     let limit = if injected { 1.0 } else { timeout };
     let cmd = command(["bootstatus", udid, "-b"]).await.timeout(Duration::from_secs_f64(limit.max(0.001)));
     match shell::run(cmd).await {
@@ -382,10 +382,12 @@ mod tests {
 
     #[tokio::test]
     async fn calls_simctl_directly_with_the_device_set() {
-        let fake = FakeMac::new(|args| if args.ends_with(&["list".into(), "devices".into(), "-j".into()]) {
-            (0, r#"{"devices":{}}"#.into())
-        } else {
-            (0, String::new())
+        let fake = FakeMac::new(|args| {
+            if args.ends_with(&["list".into(), "devices".into(), "-j".into()]) {
+                (0, r#"{"devices":{}}"#.into())
+            } else {
+                (0, String::new())
+            }
         });
         fake.run(with_device_set(Some("/tmp/set".into()), async {
             assert_eq!(device_set().as_deref(), Some("/tmp/set"));
@@ -400,7 +402,9 @@ mod tests {
 
     #[tokio::test]
     async fn boot_timeout_becomes_a_boot_failure() {
-        let fake = FakeMac::new(|args| if args.contains(&"bootstatus".to_string()) { (149, "Unable to boot\n".into()) } else { (0, String::new()) });
+        let fake = FakeMac::new(|args| {
+            if args.contains(&"bootstatus".to_string()) { (149, "Unable to boot\n".into()) } else { (0, String::new()) }
+        });
         let e = fake.run(with_boot_timeout(Some(30.0), boot_and_wait("U"))).await.unwrap_err();
         assert_eq!(e.boot_failure(), Some(&BootFailure::BootFailed("Unable to boot".into())));
         let e = fake.run(boot_and_wait("U")).await.unwrap_err();
