@@ -8,7 +8,7 @@
 //!
 //! Simulators:
 //! - [`simctl`] - the device set (`with_device_set`,
-//!   `with_default_device_set`, `use_device_set`, `device_set`,
+//!   `with_default_device_set`, `use_device_set`, `resolve_device_set`, `device_set`,
 //!   `FASTIOS_DEVICE_SET`), `simctl`/`simctl_unchecked`/
 //!   `command`, `list_devices`, `resolve`, `device`, `boot_and_wait`
 //!   (`with_boot_timeout`; a failure is `FiosError::Boot`),
@@ -42,7 +42,8 @@
 //! - [`leftovers`] - `find`, `find_in`, `remove_files`.
 //!
 //! Commands:
-//! - [`commands`] - `resolve_profile`, `status`, `profile`, `slim`, `off`,
+//! - [`commands`] - `resolve_profile`, `status`, `profile`, `slim`,
+//!   `slim_with_log`, `off`, `off_with_log`,
 //!   `measure`, `catalog`.
 //!
 //! Helpers: [`Log`], [`spawn_scoped`], [`joined`].

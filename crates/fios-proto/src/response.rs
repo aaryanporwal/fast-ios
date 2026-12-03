@@ -33,6 +33,7 @@ pub enum Response {
     Slim(Output),
     Off(Output),
     Shutdown(Output),
+    Boot(Output),
     Run(Output),
     Shot(Output),
     Heal(Output),
@@ -57,6 +58,7 @@ const KNOWN_METHODS: &[&str] = &[
     "slim",
     "off",
     "shutdown",
+    "boot",
     "run",
     "shot",
     "heal",
@@ -100,6 +102,7 @@ impl Response {
             Self::Slim(_) => "slim",
             Self::Off(_) => "off",
             Self::Shutdown(_) => "shutdown",
+            Self::Boot(_) => "boot",
             Self::Run(_) => "run",
             Self::Shot(_) => "shot",
             Self::Heal(_) => "heal",
@@ -120,6 +123,7 @@ impl Response {
             | Self::Slim(o)
             | Self::Off(o)
             | Self::Shutdown(o)
+            | Self::Boot(o)
             | Self::Run(o)
             | Self::Shot(o)
             | Self::Heal(o)

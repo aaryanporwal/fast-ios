@@ -39,6 +39,8 @@ pub enum Request {
     Off(OffParams),
     /// Shut a simulator down.
     Shutdown(ShutdownParams),
+    /// Start a simulator and wait until it is up (the menu bar's Start).
+    Boot(BootParams),
     /// Build if needed, lease, install, launch: `fast-ios run`.
     Run(RunParams),
     /// Screenshot and screen tree: `fast-ios shot`.
@@ -77,6 +79,7 @@ impl Request {
             Self::Slim(_) => "slim",
             Self::Off(_) => "off",
             Self::Shutdown(_) => "shutdown",
+            Self::Boot(_) => "boot",
             Self::Run(_) => "run",
             Self::Shot(_) => "shot",
             Self::Heal(_) => "heal",
@@ -100,6 +103,7 @@ impl Request {
                 | Self::Slim(_)
                 | Self::Off(_)
                 | Self::Shutdown(_)
+                | Self::Boot(_)
                 | Self::Run(_)
                 | Self::Shot(_)
                 | Self::Heal(_)
@@ -242,6 +246,10 @@ pub struct SlimParams {
     pub simulator: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub app: Option<String>,
+    /// Turn off every catalog service when no app is given, instead of the
+    /// last derived profile (`slim --full`, the menu bar's "Everything Off").
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub full: bool,
     /// Keep only what the app declares; self-repair adds the rest.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub strict: bool,
@@ -265,6 +273,15 @@ pub struct OffParams {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ShutdownParams {
+    pub simulator: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device_set: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BootParams {
+    /// UDID or a unique name.
     pub simulator: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_set: Option<String>,
@@ -449,6 +466,7 @@ mod tests {
             Request::Slim(Default::default()),
             Request::Off(Default::default()),
             Request::Shutdown(Default::default()),
+            Request::Boot(Default::default()),
             Request::Run(Default::default()),
             Request::Shot(Default::default()),
             Request::Heal(Default::default()),

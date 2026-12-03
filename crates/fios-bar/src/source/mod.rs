@@ -5,16 +5,31 @@
 //! [`EventStream`] on GPUI's main thread (a `cx.spawn` task) and applies each
 //! event to its entities, so a source never touches GPUI and never blocks it.
 //!
-//! Two sources exist:
+//! Sources:
 //! - [`fixture::FixtureSource`]: canned states for screenshots and tests,
-//!   with simulated actions.
-//! - [`daemon::DaemonSource`]: the client of `fiosd` over its Unix socket,
-//!   on its own thread with a tokio runtime. The socket protocol
-//!   (`fios-proto`) is wired in the next step; today it connects, reports
-//!   whether the daemon is there, and answers actions with "not yet".
+//!   with simulated actions (`--fixture`).
+//! - [`daemon::DaemonSource`]: the client of `fiosd` over its Unix socket
+//!   (`fios-proto`, through `fios_daemon::client`).
+//! - [`direct::DirectSource`]: no daemon; reads and changes simulators with
+//!   the engine crates in this process, polling every 5 seconds as the
+//!   Swift app did.
+//! - [`auto::AutoSource`]: what the app uses. The daemon when it answers,
+//!   else direct mode, switching to the daemon as soon as it appears and
+//!   back to direct mode when it goes away.
+//!
+//! The non-fixture sources run on a thread of their own with a
+//! current-thread tokio runtime ([`worker`]). What is not simulator work
+//! (the helper switch, Claude Code, the Mac check) is the same in every
+//! mode and lives in [`local`]; [`rows`] turns engine and protocol data
+//! into the view model.
 
+pub mod auto;
 pub mod daemon;
+pub mod direct;
 pub mod fixture;
+pub mod local;
+pub mod rows;
+mod worker;
 
 use std::path::PathBuf;
 
@@ -118,6 +133,8 @@ pub enum Connection {
     Connecting,
     /// Connected; events flow.
     Connected,
+    /// No daemon: the bar reads the simulators itself, as the Swift app did.
+    Direct,
     /// The daemon cannot be reached; the text says why.
     Unavailable(String),
 }

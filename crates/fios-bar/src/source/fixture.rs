@@ -38,6 +38,8 @@ pub enum Fixture {
     Banner,
     /// A typical Mac: two light simulators running, two stopped.
     Sample,
+    /// A Mac with many simulators: the list scrolls.
+    Long,
     /// Like `Sample`, right after boot: memory still climbing.
     Settling,
     /// The switch was just turned off: one simulator runs light until it
@@ -66,12 +68,13 @@ pub enum Fixture {
 
 impl Fixture {
     /// Every fixture, in the order screenshots take them.
-    pub const ALL: [Fixture; 16] = [
+    pub const ALL: [Fixture; 17] = [
         Fixture::Loading,
         Fixture::Empty,
         Fixture::Error,
         Fixture::Banner,
         Fixture::Sample,
+        Fixture::Long,
         Fixture::Settling,
         Fixture::TurningFull,
         Fixture::TurningLight,
@@ -93,6 +96,7 @@ impl Fixture {
             Fixture::Error => "error",
             Fixture::Banner => "banner",
             Fixture::Sample => "sample",
+            Fixture::Long => "long",
             Fixture::Settling => "settling",
             Fixture::TurningFull => "turning-full",
             Fixture::TurningLight => "turning-light",
@@ -136,7 +140,10 @@ impl Fixture {
             Fixture::Loading => {
                 return Snapshot {
                     load: LoadState::Loading,
-                    helper: None,
+                    // The helper is read apart from the simulator list and
+                    // answers first, so the switch shows its state while the
+                    // list loads (as the Swift app's did).
+                    helper: Some(helper_on()),
                     slimmable_total: SLIMMABLE_TOTAL,
                     ..Default::default()
                 };
@@ -145,6 +152,7 @@ impl Fixture {
                 s.simulators.clear();
                 s.savings = None;
             }
+            Fixture::Long => s.simulators.extend(many_stopped()),
             Fixture::Error => {
                 return Snapshot {
                     load: LoadState::Failed(
@@ -455,6 +463,41 @@ fn sample(now: fios_core::Date) -> Snapshot {
         claude: ClaudeStatus::NotConnected,
         slimmable_total: SLIMMABLE_TOTAL,
     }
+}
+
+/// Every device Xcode offers on two runtimes, stopped, half of them light:
+/// more than the list shows without scrolling.
+fn many_stopped() -> Vec<Simulator> {
+    let devices = [
+        ("iPhone 18", DeviceKind::Phone),
+        ("iPhone 18 Pro Max", DeviceKind::Phone),
+        ("iPhone 17", DeviceKind::Phone),
+        ("iPhone 17 Pro", DeviceKind::Phone),
+        ("iPhone 16e", DeviceKind::Phone),
+        ("iPad Air 11-inch (M4)", DeviceKind::Tablet),
+        ("iPad mini (A17 Pro)", DeviceKind::Tablet),
+        ("Apple Watch Series 11 (46mm)", DeviceKind::Watch),
+        ("Apple TV 4K (3rd generation)", DeviceKind::Tv),
+        ("Apple Vision Pro", DeviceKind::Vision),
+    ];
+    let mut sims = Vec::new();
+    for (r, runtime) in ["iOS 27.0", "iOS 26.2"].into_iter().enumerate() {
+        for (i, (name, kind)) in devices.iter().enumerate() {
+            let runtime = match kind {
+                DeviceKind::Watch => runtime.replace("iOS", "watchOS"),
+                DeviceKind::Tv => runtime.replace("iOS", "tvOS"),
+                DeviceKind::Vision => runtime.replace("iOS", "visionOS"),
+                _ => runtime.to_string(),
+            };
+            let udid = format!("0000{r}{i:03}-0000-4000-8000-00000000{r}{i:03}");
+            let mut sim = base_sim(&udid, name, &runtime, *kind, SimState::Shutdown);
+            if (r + i) % 2 == 0 {
+                make_light(&mut sim, general_profile());
+            }
+            sims.push(sim);
+        }
+    }
+    sims
 }
 
 /// The saved figure across running light simulators, as `Savings.total`
@@ -858,6 +901,16 @@ mod tests {
         assert_eq!(Fixture::from_name("nope"), None);
         assert!(Fixture::ChecksFail.is_onboarding());
         assert!(!Fixture::Sample.is_onboarding());
+    }
+
+    #[test]
+    fn long_list_scrolls() {
+        let long = Fixture::Long.snapshot();
+        assert!(long.simulators.len() > 20);
+        let mut udids: Vec<_> = long.simulators.iter().map(|s| s.udid.clone()).collect();
+        udids.sort();
+        udids.dedup();
+        assert_eq!(udids.len(), long.simulators.len(), "unique ids");
     }
 
     #[test]

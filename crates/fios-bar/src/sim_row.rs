@@ -70,7 +70,7 @@ pub fn render(
                 .flex_1()
                 .min_w_0()
                 .gap(px(1.))
-                .child(widgets::label(p, text::BODY, FontWeight::MEDIUM, row.name.clone()).truncate())
+                .child(widgets::label(p, text::BODY, FontWeight::SEMIBOLD, row.name.clone()).truncate())
                 .child(secondary(p, text::CAPTION, busy_note.clone().unwrap_or_else(|| row.subtitle())).truncate()),
         )
         .children(trailing.map(|t| div().pl(px(8.)).child(t)))

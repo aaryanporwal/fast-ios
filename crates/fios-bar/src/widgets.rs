@@ -64,7 +64,7 @@ pub fn notice(
                 .flex_1()
                 .min_w_0()
                 .gap(px(4.))
-                .child(label(p, text::CALLOUT, FontWeight::MEDIUM, title))
+                .child(label(p, text::CALLOUT, FontWeight::SEMIBOLD, title))
                 .child(secondary(p, text::CAPTION, detail))
                 .when_some(button, |this, (id, title, on_click)| {
                     this.child(h_flex().pt(px(2.)).child(
@@ -79,9 +79,11 @@ pub fn notice(
 /// colour on grey when off.
 pub fn tiger_badge(p: &Palette, on: bool, cx: &mut App) -> AnyElement {
     let (bg, fg) = if on { (p.accent, p.on_accent) } else { (p.fill, p.text.opacity(0.7)) };
-    let mark = match tiger::image(cx, fg) {
+    // The same glyph as the menu bar: the tiger in a bundle, else the paw.
+    let tinted = if tiger::shows_tiger() { tiger::image(cx, fg) } else { None };
+    let mark = match tinted {
         Some(image) => img(image).size(px(18.)).into_any_element(),
-        None => icon(IconName::Sparkles, px(14.), fg).into_any_element(),
+        None => Icon::default().data(tiger::PAW_SVG).size(px(14.)).text_color(fg).into_any_element(),
     };
     div()
         .size(px(28.))

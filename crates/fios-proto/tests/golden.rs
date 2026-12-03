@@ -144,6 +144,8 @@ fn requests() -> Vec<Request> {
         }),
         Request::Unsubscribe(UnsubscribeParams { subscription: 9 }),
         Request::ShutdownDaemon(ShutdownDaemonParams { reason: Some("upgrade".into()), restart: true }),
+        // Added after protocol 1 shipped; appended so earlier samples keep their ids.
+        Request::Boot(BootParams { simulator: "U".into(), device_set: None }),
     ]
 }
 
@@ -216,6 +218,7 @@ fn responses() -> Vec<Response> {
         }),
         Response::Unsubscribed(Unsubscribed { subscription: 7, existed: true }),
         Response::ShuttingDown(ShuttingDown { pid: 900, in_flight: 0, restart: true }),
+        Response::Boot(out(json!({"schemaVersion": 1}))),
     ]
 }
 
@@ -394,11 +397,11 @@ fn every_request_has_a_sample() {
     let mut methods: Vec<&str> = requests().iter().map(Request::method).collect();
     methods.sort();
     methods.dedup();
-    assert_eq!(methods.len(), 20);
+    assert_eq!(methods.len(), 21);
     let mut answers: Vec<&str> = responses().iter().map(Response::method).collect();
     answers.sort();
     answers.dedup();
-    assert_eq!(answers.len(), 19);
+    assert_eq!(answers.len(), 20);
 }
 
 /// What a daemon newer than this client may send must not break it.

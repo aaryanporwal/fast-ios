@@ -94,8 +94,11 @@ impl Accent {
 pub struct Palette {
     /// Dark appearance.
     pub dark: bool,
-    /// The menu window's surface.
+    /// The menu window's surface, opaque (rings drawn against it).
     pub panel: Hsla,
+    /// The menu window's surface over the blur behind it, like the menu
+    /// material: translucent, but opaque enough to read on any desktop.
+    pub panel_material: Hsla,
     /// A normal window's background (onboarding, the panel in a window).
     pub window: Hsla,
     /// The hairline around the menu window.
@@ -139,7 +142,10 @@ impl Palette {
         if dark {
             Palette {
                 dark,
-                panel: c(0x2C2C2EFF),
+                // The menu material in dark mode is close to black, not the
+                // grey of a window.
+                panel: c(0x1E1E20FF),
+                panel_material: c(0x1E1E20E0),
                 window: c(0x1F1F21FF),
                 panel_border: c(0xFFFFFF26),
                 text: c(0xFFFFFFD9),
@@ -160,6 +166,7 @@ impl Palette {
             Palette {
                 dark,
                 panel: c(0xF4F4F5FF),
+                panel_material: c(0xF4F4F5E0),
                 window: c(0xECECECFF),
                 panel_border: c(0x0000001F),
                 text: c(0x000000D9),
@@ -187,7 +194,12 @@ impl Palette {
 
 /// macOS text sizes (SwiftUI's on macOS).
 pub mod text {
+    use gpui::{DefiniteLength, relative};
+
     use super::{Pixels, px};
+    /// Line height as a multiple of the font size. AppKit sets 13 pt text
+    /// on 16 pt lines; GPUI's default (about 1.6) makes every row taller.
+    pub const LINE_HEIGHT: DefiniteLength = relative(1.25);
     /// `.caption`.
     pub const CAPTION: Pixels = px(10.);
     /// `.subheadline`.
@@ -266,6 +278,14 @@ pub fn apply(cx: &mut App, appearance: WindowAppearance, accent: Option<Accent>)
         theme.border = palette.separator;
         theme.popover = if dark { c(0x323234FF) } else { c(0xFBFBFBFF) };
         theme.popover_foreground = palette.text;
+        // Default push buttons ("Copy Details", "Open Simulator"): filled
+        // grey, as AppKit draws them.
+        theme.button_secondary = if dark { c(0xFFFFFF2E) } else { c(0x0000001A) };
+        theme.button_secondary_hover = if dark { c(0xFFFFFF3D) } else { c(0x00000024) };
+        theme.button_secondary_active = if dark { c(0xFFFFFF4D) } else { c(0x0000002E) };
+        theme.button_secondary_foreground = palette.text;
+        // Placeholders as SwiftUI's `.redacted`: clearly visible grey bars.
+        theme.skeleton = if dark { c(0xFFFFFF29) } else { c(0x0000001C) };
         theme.accent = palette.hover;
         theme.accent_foreground = palette.text;
         // A white knob in both appearances, as the system switch has.

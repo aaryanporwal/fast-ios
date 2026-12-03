@@ -375,6 +375,7 @@ impl Render for OnboardingView {
             .bg(p.window)
             .text_color(p.text)
             .text_size(text::BODY)
+            .line_height(text::LINE_HEIGHT)
             .child(div().id("page").flex_1().min_h_0().overflow_y_scroll().child(page))
             .child(widgets::rule(&p))
             .child(footer)
