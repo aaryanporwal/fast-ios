@@ -63,6 +63,28 @@ async fn initialize_matches_the_swift_golden() {
     }
 }
 
+/// The raw Swift reply stream (initialize, then tools/list), message for
+/// message, the resources capability aside.
+#[tokio::test]
+async fn replies_match_the_swift_transcript() {
+    let path =
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/golden/swift/json/mcp-transcript.jsonl");
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        let _ = golden("json/mcp-transcript.jsonl");
+        return;
+    };
+    let expected: Vec<Value> =
+        text.lines().filter(|l| !l.trim().is_empty()).map(|l| serde_json::from_str(l).unwrap()).collect();
+    let mut c = Client::start(Arc::new(StubBackend::new())).await;
+    let mut got = vec![c.initialize("2025-06-18").await];
+    got.push(c.request("tools/list", json!({})).await);
+    got[0]["result"]["capabilities"].as_object_mut().unwrap().remove("resources");
+    assert_eq!(got.len(), expected.len());
+    for (g, e) in got.iter().zip(&expected) {
+        assert_eq!(g, e);
+    }
+}
+
 fn golden_tools(golden: Value) -> Value {
     if let Some(t) = golden.pointer("/result/tools") {
         return t.clone();
