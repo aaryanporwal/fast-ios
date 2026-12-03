@@ -621,10 +621,13 @@ version = "1.0.0"
 dependencies = [
  "chrono",
  "fios-core",
+ "fios-fake",
  "fios-host",
  "fios-sim",
+ "schemars",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "tracing",
  "uuid",

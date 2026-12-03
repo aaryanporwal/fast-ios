@@ -277,9 +277,43 @@ fn exit_status_code(status: &std::process::ExitStatus) -> i32 {
     -1
 }
 
+/// Starts `program args` in its own process group with stdio on
+/// /dev/null and returns at once, without waiting for it: the one way to
+/// start work that must outlive the caller (Swift's `posix_spawn` with
+/// `POSIX_SPAWN_SETSID`, used for the background template build). A
+/// thread reaps it when it exits. Everything else uses [`run`], whose
+/// children die with the future.
+pub fn spawn_detached(program: &str, args: &[String]) -> bool {
+    use std::process::{Command, Stdio};
+    let mut command = Command::new(program);
+    command.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+    match command.spawn() {
+        Ok(mut child) => {
+            std::thread::spawn(move || {
+                let _ = child.wait();
+            });
+            true
+        }
+        Err(_) => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn detached_spawn_returns_at_once() {
+        let started = std::time::Instant::now();
+        assert!(spawn_detached("sleep", &["2".to_string()]));
+        assert!(started.elapsed() < Duration::from_secs(1));
+        assert!(!spawn_detached("/nonexistent/tool", &[]));
+    }
 
     #[tokio::test]
     async fn runs_and_checks() {

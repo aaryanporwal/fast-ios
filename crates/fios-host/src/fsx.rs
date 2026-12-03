@@ -45,6 +45,14 @@ pub struct LockGuard {
     file: File,
 }
 
+impl LockGuard {
+    /// The locked file, to read or write what it holds (the app cache
+    /// writes who builds into its build lock).
+    pub fn file(&self) -> &File {
+        &self.file
+    }
+}
+
 impl Drop for LockGuard {
     fn drop(&mut self) {
         let _ = self.file.unlock();
@@ -61,6 +69,22 @@ pub fn lock(lock_path: &Path) -> Result<LockGuard, FiosError> {
     Ok(LockGuard { file })
 }
 
+/// Takes the exclusive lock on `lock_path` if nobody holds it: None when
+/// another process (or another open of the file) has it.
+pub fn try_lock(lock_path: &Path) -> Result<Option<LockGuard>, FiosError> {
+    if let Some(dir) = lock_path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let file = OpenOptions::new().create(true).truncate(false).read(true).write(true).open(lock_path)?;
+    match file.try_lock() {
+        Ok(()) => Ok(Some(LockGuard { file })),
+        Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+        Err(std::fs::TryLockError::Error(e)) => {
+            Err(FiosError::internal(format!("Cannot lock {}: {e}", lock_path.display())))
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -75,5 +99,9 @@ mod tests {
         assert_eq!(v["a"], 2);
         let n = with_lock(&dir.path().join("x.lock"), || Ok(5)).unwrap();
         assert_eq!(n, 5);
+        let held = try_lock(&dir.path().join("y.lock")).unwrap().unwrap();
+        assert!(try_lock(&dir.path().join("y.lock")).unwrap().is_none(), "a second open waits its turn");
+        drop(held);
+        assert!(try_lock(&dir.path().join("y.lock")).unwrap().is_some());
     }
 }
