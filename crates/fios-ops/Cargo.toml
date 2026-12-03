@@ -24,6 +24,12 @@ ureq.workspace = true
 notify.workspace = true
 memchr.workspace = true
 uuid.workspace = true
+schemars.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+fios-fake.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 
 [lints]
 workspace = true
