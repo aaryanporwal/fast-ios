@@ -268,6 +268,8 @@ pub fn apply(cx: &mut App, appearance: WindowAppearance, accent: Option<Accent>)
         theme.popover_foreground = palette.text;
         theme.accent = palette.hover;
         theme.accent_foreground = palette.text;
+        // A white knob in both appearances, as the system switch has.
+        theme.tokens.switch_thumb = gpui::white().into();
     });
     cx.refresh_windows();
 }

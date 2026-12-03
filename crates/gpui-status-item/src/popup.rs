@@ -281,7 +281,9 @@ pub fn fit_window_height(window: &mut Window, height: Pixels) {
 }
 
 /// An invisible element that measures its parent and resizes the window to
-/// match, so a popup grows and shrinks with its content.
+/// match, so a popup grows and shrinks with its content. The window stops 8
+/// points above the bottom of the screen's visible area; content taller than
+/// that is clipped, so give long lists a maximum height and a scroll view.
 ///
 /// Put it as the last child of the popup's root element, and give that root
 /// `.relative()` and no fixed height:
@@ -292,8 +294,15 @@ pub fn fit_window_height(window: &mut Window, height: Pixels) {
 pub fn content_height_probe() -> impl IntoElement {
     div().absolute().top_0().left_0().size_full().child(
         canvas(
-            |bounds, window, _| {
-                let wanted = bounds.size.height;
+            |bounds, window, cx| {
+                let mut wanted = bounds.size.height;
+                // Never past the bottom of the screen's visible area.
+                if let Some(display) = window.display(cx) {
+                    let room = display.visible_bounds().bottom() - window.bounds().top() - px(8.0);
+                    if room > px(100.0) {
+                        wanted = wanted.min(room);
+                    }
+                }
                 let current = window.viewport_size().height;
                 if (wanted - current).abs() > px(0.5) && wanted > px(1.0) {
                     window.on_next_frame(move |window, _| fit_window_height(window, wanted));
