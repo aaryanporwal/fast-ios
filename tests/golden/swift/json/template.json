@@ -1,0 +1,35 @@
+{
+  "schemaVersion" : 1,
+  "templates" : [
+    {
+      "buildSeconds" : 40.3,
+      "createdAt" : 816540550,
+      "deviceSet" : "",
+      "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro",
+      "name" : "fast-ios-template-ios-27-0-iphone-18-pro",
+      "ready" : true,
+      "runtime" : "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+      "udid" : "D2C90653-3DE6-4B2C-A41A-53B6F3167989"
+    },
+    {
+      "buildSeconds" : 27.6,
+      "createdAt" : 817211924,
+      "deviceSet" : "",
+      "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-14-Pro-Max",
+      "name" : "fast-ios-template-ios-27-0-iphone-14-pro-max",
+      "ready" : true,
+      "runtime" : "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+      "udid" : "E5A3525B-4829-415B-B83F-5954B8DB7086"
+    },
+    {
+      "buildSeconds" : 28.9,
+      "createdAt" : 817212441,
+      "deviceSet" : "",
+      "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation",
+      "name" : "fast-ios-template-ios-27-0-iphone-se-3rd-generation",
+      "ready" : true,
+      "runtime" : "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+      "udid" : "4E5EF392-3ED2-4EEB-9429-3D0BD9DA2DBC"
+    }
+  ]
+}

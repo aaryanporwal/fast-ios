@@ -1,0 +1,7 @@
+{
+  "error" : {
+    "code" : "usage",
+    "message" : "unknown command nosuchcommand. See `fast-ios help`."
+  },
+  "schemaVersion" : 1
+}

@@ -1,0 +1,11 @@
+Dry run: nothing was changed.
+fast-ios uninstall would run `fast-ios off`, then delete:
+  the background helper dev.fast-ios.auto: /Users/USER/Library/LaunchAgents/dev.fast-ios.auto.plist
+  fast-ios's settings, leases and measurements: /private/tmp/claude-501/-Users-USER-code-project/6f595fd3-933b-4c9e-b653-4bd15be5b90e/scratchpad/state-copy
+  the screen-tree runner that `shot` built: /Users/USER/Library/Caches/fast-ios
+  the helper's log: /Users/USER/Library/Logs/fast-ios.log
+You would remove these yourself:
+  the `fast-ios` command link (to /Applications/fast-ios.app/Contents/MacOS/fast-ios) (/opt/homebrew/bin/fast-ios): rm '/opt/homebrew/bin/fast-ios'
+  the `fast-ios` command link (to /Applications/fast-ios.app/Contents/MacOS/fast-ios) (/Users/USER/.local/bin/fast-ios): rm '/Users/USER/.local/bin/fast-ios'
+  the fast-ios app (/Applications/fast-ios.app): Quit it, then drag /Applications/fast-ios.app to the Trash. Remove it from System Settings > General > Login Items if it is listed.
+  the fast-ios menu-bar app, still running: Quit it from its menu (the tiger icon) > Quit.

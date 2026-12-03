@@ -1,0 +1,31 @@
+fast-ios pool [--size N] [--idle 30m] [--app <app|folder>]
+
+Keep N light simulators running and free, so `run` and `lease` start instantly.
+
+Boots only while memory allows (the same admission as lease) and stops short
+with the reason. The size persists; released leases are kept warm up to it. A
+free one is shut down when memory gets short (pressure not normal, or less
+free memory than a new simulator needs), after --idle without use, or when
+more than N are free. Only simulators fast-ios created and nobody leases are
+ever shut down. --size 0 shuts down every idle pool simulator. Without --size,
+shows the settings and each pool simulator.
+
+OPTIONS
+  --size <n>                       Free booted simulators to keep (0 to 8).
+  --app <app|folder>               Built .app, DerivedData folder, Build/Products or project folder.
+  --full                           Turn off the whole catalog.
+  --runtime <id|name>              Runtime.
+  --device-type <id|name>          Device type.
+  --max-pressure <normal|warning>  Highest pressure at which a boot may start.
+  --timeout <duration>             Wait for memory per boot. Default 60s.
+  --idle <duration>                Shut down a free running one after this long unused. Default 30m. Persists.
+  --set <path>                     Use a custom CoreSimulator device set.
+  --json                           Print JSON on stdout (errors too).
+  --help                           Show help for the command.
+  --no-color                       Plain text, no colour (also NO_COLOR=1).
+
+EXAMPLES
+  $ fast-ios pool --size 1 --app ~/code/MyApp
+  $ fast-ios pool --idle 10m
+  $ fast-ios pool --size 0
+

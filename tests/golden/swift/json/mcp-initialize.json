@@ -1,0 +1,18 @@
+{
+  "id": 1,
+  "jsonrpc": "2.0",
+  "result": {
+    "capabilities": {
+      "tools": {
+        "listChanged": false
+      }
+    },
+    "instructions": "fast-ios makes iOS simulators lighter by turning off the simulator services an app does not need (about 2.8 GB to 0.8 GB per simulator). Typical flow: status to pick a simulator you created, profile to preview, slim with the built app, then build and test as usual. If a feature stops working on a slim simulator, slim again with keep=[label] (labels are in catalog), or off to restore stock. Never slim, reboot or delete a simulator you did not create: someone else may be using it.",
+    "protocolVersion": "2025-06-18",
+    "serverInfo": {
+      "name": "fast-ios",
+      "title": "fast-ios",
+      "version": "0.2.0"
+    }
+  }
+}

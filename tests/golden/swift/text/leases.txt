@@ -1,0 +1,2 @@
+109F2FBD-9D9A-4E13-83CC-938C59710A83  · claude[97736] · ready · 84 min left
+Pool: 5 · queue: 0 · 4094 MB available, pressure warning

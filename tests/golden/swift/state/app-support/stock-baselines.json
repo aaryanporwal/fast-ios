@@ -1,0 +1,19 @@
+{
+  "entries" : {
+    "90503035-3451-4241-9D3E-334F943A4329" : {
+      "bytes" : 4918921168,
+      "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+      "measuredAt" : "2026-11-24T09:08:31Z",
+      "processes" : 176,
+      "runtime" : "com.apple.CoreSimulator.SimRuntime.iOS-26-4"
+    },
+    "97303630-BC1D-4785-8E89-7587C7C04F7D" : {
+      "bytes" : 13461201936,
+      "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro",
+      "measuredAt" : "2026-11-23T12:57:25Z",
+      "processes" : 310,
+      "runtime" : "com.apple.CoreSimulator.SimRuntime.iOS-27-0"
+    }
+  },
+  "version" : 2
+}

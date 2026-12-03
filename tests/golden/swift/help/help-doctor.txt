@@ -1,0 +1,15 @@
+fast-ios doctor
+
+Check Xcode, runtimes, a conflicting simslim agent, memory and disk; print a fix for each problem.
+
+Read-only. Exit code 1 when a check fails (warnings do not fail).
+
+OPTIONS
+  --set <path>  Use a custom CoreSimulator device set.
+  --json        Print JSON on stdout (errors too).
+  --help        Show help for the command.
+  --no-color    Plain text, no colour (also NO_COLOR=1).
+
+EXAMPLES
+  $ fast-ios doctor
+
