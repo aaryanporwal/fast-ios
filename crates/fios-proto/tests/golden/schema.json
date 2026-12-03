@@ -44,6 +44,22 @@
         },
         "type" : "object"
       },
+      "BootParams" : {
+        "properties" : {
+          "deviceSet" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "simulator" : {
+            "default" : "",
+            "description" : "UDID or a unique name.",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "ClientInfo" : {
         "properties" : {
           "kind" : {
@@ -753,6 +769,23 @@
               },
               "params" : {
                 "$ref" : "#/$defs/ShutdownParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Start a simulator and wait until it is up (the menu bar's Start).",
+            "properties" : {
+              "method" : {
+                "const" : "boot",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/BootParams"
               }
             },
             "required" : [
@@ -3605,6 +3638,22 @@
             "properties" : {
               "method" : {
                 "const" : "shutdown",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/Output"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "boot",
                 "type" : "string"
               },
               "result" : {

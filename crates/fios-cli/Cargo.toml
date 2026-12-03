@@ -23,6 +23,7 @@ fios-ops.workspace = true
 fios-proto.workspace = true
 fios-daemon.workspace = true
 fios-mcp.workspace = true
+fios-engine.workspace = true
 clap = { workspace = true, features = ["string"] }
 clap_complete.workspace = true
 anstream.workspace = true
@@ -37,6 +38,7 @@ chrono.workspace = true
 terminal_size = "0.4.4"
 
 [dev-dependencies]
+fios-fake.workspace = true
 assert_cmd.workspace = true
 pretty_assertions.workspace = true
 tempfile.workspace = true

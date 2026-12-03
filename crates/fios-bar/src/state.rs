@@ -78,7 +78,7 @@ impl BarModel {
                     Connection::Unavailable(reason) if self.rows.is_empty() => {
                         self.load = LoadState::Unavailable(reason.clone());
                     }
-                    Connection::Connected | Connection::Connecting
+                    Connection::Connected | Connection::Connecting | Connection::Direct
                         if matches!(self.load, LoadState::Unavailable(_)) =>
                     {
                         self.load = LoadState::Loading;
@@ -600,6 +600,8 @@ impl KeepLight {
         match self.phase {
             HelperPhase::Working { turning_on: true } => "Turning on. Stopped simulators become light now.".into(),
             HelperPhase::Working { turning_on: false } => "Turning off. Stopped simulators become full now.".into(),
+            // Not read yet: saying "Off" here would be a guess.
+            _ if !self.is_known() => "Checking the helper.".into(),
             _ => model.keep_light_summary(self.is_on()),
         }
     }
@@ -662,8 +664,10 @@ impl ClaudeConnect {
                 self.status = *status;
                 true
             }
+            // Sources that do not look for Claude Code themselves send
+            // `Checking`; that keeps what the last look found.
             BarEvent::Snapshot(s) => {
-                if self.working.is_none() {
+                if self.working.is_none() && s.claude != ClaudeStatus::Checking {
                     self.status = s.claude;
                 }
                 true

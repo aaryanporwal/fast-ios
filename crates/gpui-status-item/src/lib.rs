@@ -95,6 +95,10 @@ pub struct TemplateImage {
     /// A template image is drawn in the menu bar's text colour (black or
     /// white, dimmed when the item is disabled), using only its alpha.
     pub is_template: bool,
+    /// An SF Symbol to draw instead, as a vector template image at the menu
+    /// bar's text size. The PNGs are the fallback when the system has no
+    /// symbol by this name.
+    pub symbol: Option<String>,
 }
 
 impl TemplateImage {
@@ -104,7 +108,14 @@ impl TemplateImage {
         I: IntoIterator<Item = B>,
         B: Into<Vec<u8>>,
     {
-        Self { representations: pngs.into_iter().map(Into::into).collect(), size, is_template: true }
+        Self { representations: pngs.into_iter().map(Into::into).collect(), size, is_template: true, symbol: None }
+    }
+
+    /// Draws the SF Symbol `name` instead of the PNGs, which stay as the
+    /// fallback.
+    pub fn with_symbol(mut self, name: impl Into<String>) -> Self {
+        self.symbol = Some(name.into());
+        self
     }
 }
 
@@ -263,6 +274,16 @@ pub fn invalidate_shadow(window: &impl HasWindowHandle) {
     macos::invalidate_shadow(window);
     #[cfg(not(target_os = "macos"))]
     let _ = window;
+}
+
+/// Clips the blur behind a window (GPUI's `WindowBackgroundAppearance::
+/// Blurred`, an `NSVisualEffectView` under the content) to rounded corners,
+/// so it matches content drawn with that corner radius.
+pub fn round_blur(window: &impl HasWindowHandle, radius: f64) {
+    #[cfg(target_os = "macos")]
+    macos::round_blur(window, radius);
+    #[cfg(not(target_os = "macos"))]
+    let _ = (window, radius);
 }
 
 /// Changes a window's height while its top edge stays where it is (AppKit

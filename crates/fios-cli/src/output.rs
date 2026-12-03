@@ -67,6 +67,20 @@ pub fn raw_err(text: impl AsRef<str>) {
     write_err(text.as_ref());
 }
 
+/// Bytes from a tool, as they arrive (an installer's output), on stdout or
+/// stderr.
+pub fn bytes(data: &[u8], to_stderr: bool) {
+    if to_stderr {
+        let mut err = std::io::stderr().lock();
+        let _ = err.write_all(data);
+        let _ = err.flush();
+    } else {
+        let mut out = std::io::stdout().lock();
+        let _ = out.write_all(data);
+        let _ = out.flush();
+    }
+}
+
 /// A progress line on stderr: "fast-ios:" dimmed, inline code accented.
 pub fn progress(text: &str) {
     let s = style::err();

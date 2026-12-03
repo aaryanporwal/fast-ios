@@ -154,7 +154,11 @@ fn mcp_initialize_and_tools_list_match() {
     let want_init = parse_json(&read(&golden.join("json/mcp-initialize.json")), "json/mcp-initialize.json");
     let diffs = json_value_diff(&normalize_value(rpc_result(&want_init)), &normalize_value(result));
     // serverInfo.version is the MCP server's own version, not the app's.
-    let diffs: Vec<_> = diffs.into_iter().filter(|d| !d.starts_with("$.serverInfo.version")).collect();
+    // The Rust server adds resources (fast-ios://simulators, logs, last shot).
+    let diffs: Vec<_> = diffs
+        .into_iter()
+        .filter(|d| !d.starts_with("$.serverInfo.version") && d != "$.capabilities.resources: not in the golden file")
+        .collect();
     assert!(diffs.is_empty(), "initialize differs:\n  {}", diffs.join("\n  "));
     mcp.notify("notifications/initialized");
 
