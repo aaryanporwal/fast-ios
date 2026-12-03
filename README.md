@@ -72,7 +72,8 @@ claude plugin install fast-ios@fast-ios
 
 Several agents, one simulator: `fast-ios lane start MyApp.app --count 4` runs
 four copies of the app at once, each with its own screen, state, taps and
-typing, at 26–30 MB per copy instead of a simulator each. No app changes.
+typing, for about 28 MB per copy (4 copies added 111 MB to the simulator) instead
+of a simulator each. No app changes.
 Caveats first: [docs/lanes.md](docs/lanes.md).
 
 Codex, `AGENTS.md` and leases: [docs/agents.md](docs/agents.md).

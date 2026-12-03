@@ -54,9 +54,10 @@ impl Lane {
     pub fn socket(&self) -> PathBuf {
         Path::new(&self.dir).join("lane.sock")
     }
+    /// The pid is running this lane's executable. After a reboot the pid
+    /// may belong to some other process, so the pid alone is not enough.
     pub fn alive(&self) -> bool {
-        // Signal 0 checks the pid without sending anything.
-        fios_host::sys::kill(self.pid, 0)
+        self.pid > 0 && fios_host::process::executable_path(self.pid).is_some_and(|p| p == self.executable)
     }
 }
 
@@ -75,7 +76,7 @@ pub fn lanes_root() -> PathBuf {
     if root.as_os_str().len() + 21 <= MAX_SOCKET_PATH {
         root
     } else {
-        PathBuf::from(format!("/tmp/fios-lanes-{}", std::process::id()))
+        PathBuf::from(format!("/tmp/fios-lanes-{}", fios_host::sys::getuid()))
     }
 }
 
@@ -324,7 +325,14 @@ pub fn find(id: Option<&str>) -> Result<Lane> {
 /// Stops a lane and removes its folder, HOME included. When it was the
 /// last lane on its simulator, puts the accessibility setting back.
 pub async fn stop(lane: &Lane) {
-    if lane.alive() {
+    // Signal only a process that answers on this lane's socket with this
+    // lane's pid.
+    let answers = call(lane, "ping")
+        .await
+        .ok()
+        .and_then(|v| v.get("pid").and_then(Value::as_i64))
+        .is_some_and(|p| p == i64::from(lane.pid));
+    if answers && lane.alive() {
         fios_host::sys::kill(lane.pid, 15);
     }
     let _ = std::fs::remove_dir_all(&lane.dir);

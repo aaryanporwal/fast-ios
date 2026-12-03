@@ -24,13 +24,17 @@ Measured on 4 December 2026: Apple M5 (Mac17,2), macOS 27.2.1, Xcode 27.2,
 iOS 27.0 runtime, a small SwiftUI app (`com.example.myapp`). Method and raw
 output: [bench/2026-12-04-lanes.md](bench/2026-12-04-lanes.md).
 
-| | A lane | A fast-ios lease (light simulator) |
+| | A lane | A fast-ios lease (Rust daemon, light simulator) |
 |---|---|---|
-| Memory | 26–30 MB per lane (`footprint`) | 732 MB idle (warm pool); 2,032 MB idle (new, just booted); 2,748 MB after `fast-ios shot` |
-| Ready | 5.6 s to first window, on a booted simulator | 7.5 s (warm pool) to 42 s (new simulator) |
-| 4 at once | 6.6 s for all four | 4 leases |
-| Screenshot | 0.09 s (`lane shot`) | 1.7 s (`simctl io screenshot`, iPad); 6.8 s (`fast-ios shot`, repeat) |
-| Tap, type, tree | in-process, no xcodebuild | `fast-ios shot` starts an XCTest session (35 s the first time) |
+| Memory | 26–30 MB per lane (`footprint`); 4 lanes added 111 MB to the simulator total | 732 MB to 2,961 MB per simulator, idle |
+| Ready | 3.3–5.6 s to first window, on a booted simulator | 1.0 s from a booted pool simulator; 7.5–42 s when one must start |
+| 4 at once | 3.4–6.6 s for all four | 4 simulators |
+| Screenshot | 0.09 s (`lane shot`) | 7.3 s (`fast-ios shot`, repeat); 1.7 s (`simctl io screenshot`, iPad) |
+| Tap, type, tree | in-process, no xcodebuild | `fast-ios shot` runs an XCTest session (10.9 s first shot on a warm simulator, 35 s on a new one) |
+
+Clean memory run, iPhone 18 Pro lease, default state folder: 2,961 MB idle
+(two readings a minute apart), 3,072 MB with 4 lanes (two readings), 2,965 MB
+a minute after `lane stop --all`.
 
 The first `lane start` for an app on a simulator also compiles the agent
 (about 6 s, once per fast-ios version) and runs one calibration launch
@@ -56,7 +60,9 @@ The first `lane start` for an app on a simulator also compiles the agent
    the point. `type` calls `insertText` on the first responder.
 5. Each lane has its own `HOME`, `CFFIXED_USER_HOME` and `TMPDIR` under
    `<state folder>/lanes/<id>/home`, so defaults and files never mix.
-   `lane stop` deletes that folder.
+   `lane stop` deletes that folder. It signals the app only if the agent
+   answers on the lane's socket with the saved pid, so a stale lane after a
+   reboot never kills an unrelated process.
 
 ## Calibration
 
@@ -89,7 +95,8 @@ Read these before you rely on lanes.
   other way leaves it on until the next `lane stop`.
 - **Calibration takes the screen.** The calibration launch brings the app
   to the front for a few seconds, with the app's real data container, and
-  then terminates it.
+  then terminates it. It uses `simctl launch --terminate-running-process`,
+  so a launched copy of the app that is already running is killed.
 - **`simctl launch` prints the wrong pid while lanes run.** It reports a
   lane's pid, not the new process's. The real launch still happens, and
   `simctl terminate` stops the launched copy, not the lanes (tested).
