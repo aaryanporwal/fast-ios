@@ -103,6 +103,26 @@ pub trait Spawner: Send + Sync + 'static {
     /// Runs `cmd` to completion. Must honour `timeout`; must not apply
     /// `check` (that is done by [`run`]).
     fn spawn(&self, cmd: Cmd) -> BoxFuture<'_, Result<ShellResult, FiosError>>;
+
+    /// Runs `cmd` and sends its stdout to `out` as it arrives, in chunks
+    /// (not split at lines). The result's `stdout` is empty. A fake that
+    /// does not override this runs [`Spawner::spawn`] and sends the whole
+    /// stdout as one chunk, so scripted output replays through the same
+    /// path. Dropping the future kills the tool.
+    fn spawn_stream(
+        &self,
+        cmd: Cmd,
+        out: tokio::sync::mpsc::Sender<Vec<u8>>,
+    ) -> BoxFuture<'_, Result<ShellResult, FiosError>> {
+        Box::pin(async move {
+            let mut result = self.spawn(cmd).await?;
+            let stdout = std::mem::take(&mut result.stdout);
+            if !stdout.is_empty() {
+                let _ = out.send(stdout).await;
+            }
+            Ok(result)
+        })
+    }
 }
 
 tokio::task_local! {
@@ -126,6 +146,27 @@ pub async fn run(cmd: Cmd) -> Result<ShellResult, FiosError> {
     let timeout = cmd.timeout;
     let display = cmd.display();
     let result = current().spawn(cmd).await?;
+    finish(result, check, timeout, display)
+}
+
+/// Runs a long-lived tool (`log stream`) through the current spawner,
+/// sending its stdout to `out` in chunks as it arrives. `check` and
+/// `timeout` apply as in [`run`]. Dropping the future kills the tool, and
+/// a closed receiver makes the real spawner stop it.
+pub async fn stream(cmd: Cmd, out: tokio::sync::mpsc::Sender<Vec<u8>>) -> Result<ShellResult, FiosError> {
+    let check = cmd.check;
+    let timeout = cmd.timeout;
+    let display = cmd.display();
+    let result = current().spawn_stream(cmd, out).await?;
+    finish(result, check, timeout, display)
+}
+
+fn finish(
+    result: ShellResult,
+    check: bool,
+    timeout: Option<Duration>,
+    display: String,
+) -> Result<ShellResult, FiosError> {
     if result.timed_out {
         if check {
             return Err(FiosError::Timeout { command: display, seconds: timeout.map(|d| d.as_secs()).unwrap_or(0) });
@@ -154,6 +195,97 @@ impl Spawner for RealSpawner {
     fn spawn(&self, cmd: Cmd) -> BoxFuture<'_, Result<ShellResult, FiosError>> {
         Box::pin(spawn_real(cmd))
     }
+
+    fn spawn_stream(
+        &self,
+        cmd: Cmd,
+        out: tokio::sync::mpsc::Sender<Vec<u8>>,
+    ) -> BoxFuture<'_, Result<ShellResult, FiosError>> {
+        Box::pin(spawn_real_stream(cmd, out))
+    }
+}
+
+/// Like [`spawn_real`], but stdout goes to `out` as it arrives. When the
+/// receiver is closed the tool's group is stopped.
+async fn spawn_real_stream(cmd: Cmd, out: tokio::sync::mpsc::Sender<Vec<u8>>) -> Result<ShellResult, FiosError> {
+    use std::process::Stdio;
+    use tokio::io::AsyncReadExt;
+
+    let mut command = tokio::process::Command::new(&cmd.program);
+    command
+        .args(&cmd.args)
+        .envs(&cmd.env)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .stdin(Stdio::null())
+        .kill_on_drop(true);
+    #[cfg(unix)]
+    command.process_group(0);
+    if let Some(dir) = &cmd.cwd {
+        command.current_dir(dir);
+    }
+    let mut child = command.spawn().map_err(|e| FiosError::CommandFailed {
+        command: cmd.display(),
+        status: -1,
+        stderr: e.to_string(),
+    })?;
+    let mut guard = GroupGuard { pgid: child.id().map(|p| p as i32) };
+    let pgid = guard.pgid;
+    let mut stdout = child.stdout.take().expect("stdout piped");
+    let mut stderr = child.stderr.take().expect("stderr piped");
+
+    let pump = async {
+        let mut buf = vec![0u8; 16 * 1024];
+        loop {
+            let n = stdout.read(&mut buf).await?;
+            if n == 0 {
+                return Ok::<_, std::io::Error>(());
+            }
+            if out.send(buf[..n].to_vec()).await.is_err() {
+                // Nobody listens any more: stop the tool.
+                if let Some(pgid) = pgid {
+                    crate::sys::kill_group(pgid, crate::sys::SIGTERM);
+                }
+                return Ok(());
+            }
+        }
+    };
+    let work = async {
+        let mut e = Vec::new();
+        let (rp, re, status) = tokio::join!(pump, stderr.read_to_end(&mut e), child.wait());
+        rp?;
+        re?;
+        Ok::<_, std::io::Error>((status?, e))
+    };
+    let (status, err, timed_out) = match cmd.timeout {
+        None => {
+            let (s, e) = work.await?;
+            (s, e, false)
+        }
+        Some(limit) => {
+            tokio::pin!(work);
+            match tokio::time::timeout(limit, &mut work).await {
+                Ok(r) => {
+                    let (s, e) = r?;
+                    (s, e, false)
+                }
+                Err(_) => {
+                    if let Some(pgid) = pgid {
+                        crate::sys::kill_group(pgid, crate::sys::SIGKILL);
+                    }
+                    let (s, e) = work.await?;
+                    (s, e, true)
+                }
+            }
+        }
+    };
+    guard.disarm();
+    Ok(ShellResult {
+        status: exit_status_code(&status),
+        stdout: Vec::new(),
+        stderr: String::from_utf8_lossy(&err).into_owned(),
+        timed_out,
+    })
 }
 
 /// Kills the child's whole process group when dropped before the child was
@@ -306,6 +438,31 @@ mod tests {
     async fn stdin_is_fed() {
         let r = run(Cmd::new("cat").stdin("abc")).await.unwrap();
         assert_eq!(r.text(), "abc");
+    }
+
+    #[tokio::test]
+    async fn streams_stdout_as_it_arrives() {
+        let (tx, mut rx) = tokio::sync::mpsc::channel(8);
+        let run = stream(Cmd::new("sh").args(["-c", "echo a; sleep 0.1; echo b"]), tx);
+        let collect = async {
+            let mut all = Vec::new();
+            while let Some(chunk) = rx.recv().await {
+                all.extend(chunk);
+            }
+            all
+        };
+        let (r, all) = tokio::join!(run, collect);
+        assert!(r.unwrap().stdout.is_empty());
+        assert_eq!(all, b"a\nb\n");
+    }
+
+    #[tokio::test]
+    async fn fake_spawner_streams_its_whole_output() {
+        let (tx, mut rx) = tokio::sync::mpsc::channel(8);
+        let r = with_spawner(Arc::new(Echo), stream(Cmd::new("log").arg("stream"), tx)).await.unwrap();
+        assert!(r.stdout.is_empty());
+        assert_eq!(rx.recv().await.unwrap(), b"log stream");
+        assert!(rx.recv().await.is_none());
     }
 
     struct Echo;
