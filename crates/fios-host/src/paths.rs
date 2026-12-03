@@ -18,11 +18,23 @@ pub fn expand_tilde(path: &str) -> PathBuf {
     }
 }
 
+static STATE_DIR_OVERRIDE: std::sync::RwLock<Option<PathBuf>> = std::sync::RwLock::new(None);
+
+/// Points [`state_dir`] at `dir` for the whole process (None goes back to
+/// `FASTIOS_STATE_DIR` and the default). Tests use it: with edition 2024
+/// and `forbid(unsafe_code)` they cannot set the environment variable.
+pub fn override_state_dir(dir: Option<PathBuf>) {
+    *STATE_DIR_OVERRIDE.write().unwrap_or_else(|e| e.into_inner()) = dir;
+}
+
 /// `~/Library/Application Support/fast-ios`, or `FASTIOS_STATE_DIR` when
 /// set (the tests and the integration script use it so they never touch
-/// real state). Holds state.json, leases.json, pool.json, heal files, the
-/// daemon socket.
+/// real state), or the folder given to [`override_state_dir`]. Holds
+/// state.json, leases.json, pool.json, heal files, the daemon socket.
 pub fn state_dir() -> PathBuf {
+    if let Some(dir) = STATE_DIR_OVERRIDE.read().unwrap_or_else(|e| e.into_inner()).clone() {
+        return dir;
+    }
     match std::env::var("FASTIOS_STATE_DIR") {
         Ok(dir) if !dir.is_empty() => expand_tilde(&dir),
         _ => home().join("Library/Application Support/fast-ios"),
