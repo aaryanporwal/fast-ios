@@ -242,9 +242,17 @@ pub struct SlimParams {
     pub simulator: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub app: Option<String>,
+    /// Turn off every catalog service when no app is given, instead of the
+    /// last derived profile (`slim --full`, the menu bar's "Everything Off").
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub full: bool,
     /// Keep only what the app declares; self-repair adds the rest.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub strict: bool,
+    /// Boot the simulator after slimming it and verify the overrides
+    /// (`slim --boot`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub boot: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub keep: Vec<String>,
     /// Restart a running simulator if a service must come back on.
@@ -258,6 +266,9 @@ pub struct SlimParams {
 #[serde(rename_all = "camelCase", default)]
 pub struct OffParams {
     pub simulator: String,
+    /// Boot the simulator after restoring it (`off <simulator> --boot`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub boot: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_set: Option<String>,
 }
@@ -308,6 +319,39 @@ pub struct RunParams {
     pub wait_seconds: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_set: Option<String>,
+    /// The app cache: what to build on a miss, and the fingerprint.
+    #[serde(skip_serializing_if = "AppCacheParams::is_empty")]
+    pub cache: AppCacheParams,
+}
+
+/// The app-cache arguments `run` and `shot` share (the MCP tools'
+/// `build`, `builtApp`, `configuration`, `variant`, `buildTimeout`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AppCacheParams {
+    /// Shell command that builds the simulator app when no stored app
+    /// matches, run in the project folder.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub build: Option<String>,
+    /// Where the build writes the .app, relative to the project folder.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub built_app: Option<String>,
+    /// Build configuration, part of the fingerprint. Default Debug.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub configuration: Option<String>,
+    /// Free text added to the fingerprint.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub variant: Option<String>,
+    /// How long to wait for another agent's build of the same app, in
+    /// seconds. Default 1200.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub build_timeout_seconds: Option<u64>,
+}
+
+impl AppCacheParams {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -329,8 +373,30 @@ pub struct ShotParams {
     /// Longest wait for the screen to settle, in seconds.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub settle_seconds: Option<f64>,
+    /// Text to wait for in a label or identifier instead of a settled
+    /// screen (default timeout 20 s).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wait_for: Option<String>,
+    /// Overrides the wait timeout, in whole seconds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timeout_seconds: Option<i64>,
+    /// Do not keep the tree runner alive after this shot.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub no_session: bool,
+    /// Shrink the PNG to at most this many pixels wide.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_width: Option<i64>,
+    /// Shrink the PNG by this factor, more than 0 and at most 1.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scale: Option<f64>,
+    /// Permissions granted before launch (`simctl privacy grant`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub grant: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_set: Option<String>,
+    /// The app cache: what to build on a miss, and the fingerprint.
+    #[serde(skip_serializing_if = "AppCacheParams::is_empty")]
+    pub cache: AppCacheParams,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -354,6 +420,9 @@ pub struct HealParams {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", default)]
 pub struct RepairsParams {
+    /// Only this simulator.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub udid: Option<String>,
     /// Only this bundle id.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub app: Option<String>,

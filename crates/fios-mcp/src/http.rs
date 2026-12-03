@@ -4,7 +4,9 @@
 //! (it answers every path; mount it at `/mcp`). [`serve_http`] runs it on a
 //! loopback address with hyper, for a daemon that has no other HTTP
 //! routes. Each HTTP session gets its own [`FastIosServer`] (its own
-//! subscriptions) over one shared backend.
+//! subscriptions) over one shared backend, or, with [`session_service`] and
+//! [`serve_sessions`], over a backend of its own (the daemon's mount binds
+//! each session to its own daemon connection that way).
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -26,11 +28,22 @@ pub type McpHttpService<B> = StreamableHttpService<FastIosServer<B>, LocalSessio
 /// need the session's event stream), loopback hosts only, stops when
 /// `cancel` is cancelled.
 pub fn service<B: Backend>(backend: Arc<B>, options: ServeOptions, cancel: CancellationToken) -> McpHttpService<B> {
+    session_service(move || backend.clone(), options, cancel)
+}
+
+/// Like [`service`], with a backend per session: `backend` is called once
+/// for each new HTTP session, and the session's server keeps what it
+/// returns until the session ends.
+pub fn session_service<B: Backend>(
+    backend: impl Fn() -> Arc<B> + Send + Sync + 'static,
+    options: ServeOptions,
+    cancel: CancellationToken,
+) -> McpHttpService<B> {
     let mut config = StreamableHttpServerConfig::default();
     config.legacy_session_mode = true;
     config.cancellation_token = cancel;
     StreamableHttpService::new(
-        move || Ok(FastIosServer::new(backend.clone()).with_device_set(options.device_set.clone())),
+        move || Ok(FastIosServer::new(backend()).with_device_set(options.device_set.clone())),
         Arc::new(LocalSessionManager::default()),
         config,
     )
@@ -43,7 +56,17 @@ pub async fn serve_listener<B: Backend>(
     listener: TcpListener,
     cancel: CancellationToken,
 ) -> Result<(), FiosError> {
-    let svc = service(backend, options, cancel.child_token());
+    serve_sessions(move || backend.clone(), options, listener, cancel).await
+}
+
+/// [`serve_listener`] with a backend per session (see [`session_service`]).
+pub async fn serve_sessions<B: Backend>(
+    backend: impl Fn() -> Arc<B> + Send + Sync + 'static,
+    options: ServeOptions,
+    listener: TcpListener,
+    cancel: CancellationToken,
+) -> Result<(), FiosError> {
+    let svc = session_service(backend, options, cancel.child_token());
     loop {
         let (stream, peer) = tokio::select! {
             () = cancel.cancelled() => return Ok(()),

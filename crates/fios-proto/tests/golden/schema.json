@@ -1,6 +1,49 @@
 {
   "client" : {
     "$defs" : {
+      "AppCacheParams" : {
+        "description" : "The app-cache arguments `run` and `shot` share (the MCP tools'\n`build`, `builtApp`, `configuration`, `variant`, `buildTimeout`).",
+        "properties" : {
+          "build" : {
+            "description" : "Shell command that builds the simulator app when no stored app\nmatches, run in the project folder.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "buildTimeoutSeconds" : {
+            "description" : "How long to wait for another agent's build of the same app, in\nseconds. Default 1200.",
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "builtApp" : {
+            "description" : "Where the build writes the .app, relative to the project folder.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "configuration" : {
+            "description" : "Build configuration, part of the fingerprint. Default Debug.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "variant" : {
+            "description" : "Free text added to the fingerprint.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type" : "object"
+      },
       "ClientInfo" : {
         "properties" : {
           "kind" : {
@@ -400,6 +443,10 @@
       },
       "OffParams" : {
         "properties" : {
+          "boot" : {
+            "description" : "Boot the simulator after restoring it (`off <simulator> --boot`).",
+            "type" : "boolean"
+          },
           "deviceSet" : {
             "type" : [
               "string",
@@ -516,6 +563,13 @@
             "minimum" : 0,
             "type" : [
               "integer",
+              "null"
+            ]
+          },
+          "udid" : {
+            "description" : "Only this simulator.",
+            "type" : [
+              "string",
               "null"
             ]
           }
@@ -878,6 +932,10 @@
             },
             "description" : "How the lease `run` takes ends."
           },
+          "cache" : {
+            "$ref" : "#/$defs/AppCacheParams",
+            "description" : "The app cache: what to build on a miss, and the fingerprint."
+          },
           "deviceSet" : {
             "type" : [
               "string",
@@ -982,11 +1040,34 @@
               "null"
             ]
           },
+          "cache" : {
+            "$ref" : "#/$defs/AppCacheParams",
+            "description" : "The app cache: what to build on a miss, and the fingerprint."
+          },
           "deviceSet" : {
             "type" : [
               "string",
               "null"
             ]
+          },
+          "grant" : {
+            "description" : "Permissions granted before launch (`simctl privacy grant`).",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "maxWidth" : {
+            "description" : "Shrink the PNG to at most this many pixels wide.",
+            "format" : "int64",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "noSession" : {
+            "description" : "Do not keep the tree runner alive after this shot.",
+            "type" : "boolean"
           },
           "noTree" : {
             "description" : "Skip the accessibility tree: screenshot only.",
@@ -999,11 +1080,27 @@
               "null"
             ]
           },
+          "scale" : {
+            "description" : "Shrink the PNG by this factor, more than 0 and at most 1.",
+            "format" : "double",
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
           "settleSeconds" : {
             "description" : "Longest wait for the screen to settle, in seconds.",
             "format" : "double",
             "type" : [
               "number",
+              "null"
+            ]
+          },
+          "timeoutSeconds" : {
+            "description" : "Overrides the wait timeout, in whole seconds.",
+            "format" : "int64",
+            "type" : [
+              "integer",
               "null"
             ]
           },
@@ -1015,6 +1112,13 @@
             ]
           },
           "url" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "waitFor" : {
+            "description" : "Text to wait for in a label or identifier instead of a settled\nscreen (default timeout 20 s).",
             "type" : [
               "string",
               "null"
@@ -1061,11 +1165,19 @@
               "null"
             ]
           },
+          "boot" : {
+            "description" : "Boot the simulator after slimming it and verify the overrides\n(`slim --boot`).",
+            "type" : "boolean"
+          },
           "deviceSet" : {
             "type" : [
               "string",
               "null"
             ]
+          },
+          "full" : {
+            "description" : "Turn off every catalog service when no app is given, instead of the\nlast derived profile (`slim --full`, the menu bar's \"Everything Off\").",
+            "type" : "boolean"
           },
           "keep" : {
             "items" : {

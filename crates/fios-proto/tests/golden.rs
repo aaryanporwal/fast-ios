@@ -116,7 +116,7 @@ fn requests() -> Vec<Request> {
             strict: true,
             ..Default::default()
         }),
-        Request::Off(OffParams { simulator: "U".into(), device_set: None }),
+        Request::Off(OffParams { simulator: "U".into(), ..Default::default() }),
         Request::Shutdown(ShutdownParams { simulator: "U".into(), device_set: None }),
         Request::Run(RunParams {
             app: Some("MyApp.app".into()),
@@ -132,7 +132,7 @@ fn requests() -> Vec<Request> {
             seconds: Some(60),
             ..Default::default()
         }),
-        Request::Repairs(RepairsParams { app: None, limit: Some(20) }),
+        Request::Repairs(RepairsParams { limit: Some(20), ..Default::default() }),
         Request::Savings(SavingsParams::default()),
         Request::Measure(MeasureParams { simulator: None, detailed: true, device_set: None }),
         Request::Subscribe(SubscribeParams {
