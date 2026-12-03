@@ -9,4 +9,4 @@ section of https://github.com/aaryanporwal/fast-ios. It does nothing on
 claude.ai or in Cowork, which have no iOS simulator.
 
 The skill here is made from `plugins/fast-ios/skills/fast-ios/SKILL.md` by
-`scripts/directory-skill.sh`; `scripts/check.sh` fails if it is out of date.
+`scripts/directory-skill.sh`; `cargo xtask check` fails if it is out of date.

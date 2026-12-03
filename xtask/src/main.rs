@@ -1,1 +1,70 @@
-fn main() {}
+//! Build tasks for fast-ios, run as `cargo xtask <task>`:
+//!
+//! - `bundle`: release binaries for Apple silicon and Intel, joined with
+//!   `lipo`, assembled into `fast-ios.app`, signed, optionally notarized,
+//!   and zipped as `dist/fast-ios-<version>.zip`.
+//! - `dmg`: `dist/fast-ios-<version>.dmg` from the bundled app.
+//! - `check`: every check that runs before a push.
+//! - `version`: print the workspace version.
+#![allow(clippy::print_stdout)]
+
+mod bundle;
+mod check;
+mod dmg;
+mod util;
+
+use std::process::ExitCode;
+
+const USAGE: &str = "\
+cargo xtask <task> [options]
+
+TASKS
+  bundle [--arch universal|arm64|x86_64|native]
+      Build fast-ios.app (target/bundle/fast-ios.app) and
+      dist/fast-ios-<version>.zip. Default: universal.
+  dmg [--build] [--save-ds-store]
+      Build dist/fast-ios-<version>.dmg from target/bundle/fast-ios.app.
+      --build runs `bundle` first. --save-ds-store copies the window layout
+      written at build time to packaging/dmg/DS_Store, to commit.
+  check [--conformance]
+      Plugin hook test, plugin versions, directory skill, cargo fmt, clippy
+      with warnings as errors, cargo test, and the conformance suite when
+      FASTIOS_BIN is set. --conformance builds the CLI and runs the suite
+      against it.
+  version
+      Print the version from Cargo.toml [workspace.package].
+
+ENVIRONMENT
+  FASTIOS_BUILD        build number (default: the git commit count); the
+                       binaries see it at compile time as FASTIOS_BUILD
+  SIGN_IDENTITY        codesign identity (default: ad hoc, \"-\")
+  NOTARY_PROFILE       notarytool keychain profile, or all three of:
+  APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD
+                       notarize the app and the DMG with these credentials
+";
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let Some((task, rest)) = args.split_first() else {
+        eprint!("{USAGE}");
+        return ExitCode::from(64);
+    };
+    let result = match task.as_str() {
+        "bundle" => bundle::run(rest),
+        "dmg" => dmg::run(rest),
+        "check" => check::run(rest),
+        "version" => util::workspace_version().map(|v| println!("{v}")),
+        "help" | "--help" | "-h" => {
+            print!("{USAGE}");
+            Ok(())
+        }
+        other => Err(util::usage(format!("no task `{other}`"))),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("xtask: {}", e.message);
+            ExitCode::from(e.code)
+        }
+    }
+}

@@ -12,9 +12,9 @@ set -euo pipefail
 
 app=${1:?usage: scripts/integration.sh <simulator .app> [fast-ios binary]}
 repo=$(cd "$(dirname "$0")/.." && pwd)
-bin=${2:-$repo/.build/debug/fast-ios}
+bin=${2:-$repo/target/debug/fast-ios}
 [[ -d $app ]] || { echo "integration: $app is not a .app folder" >&2; exit 64; }
-[[ -x $bin ]] || { echo "integration: $bin not found; run swift build first" >&2; exit 64; }
+[[ -x $bin ]] || { echo "integration: $bin not found; run: cargo build -p fios-cli" >&2; exit 64; }
 command -v jq >/dev/null || { echo "integration: needs jq" >&2; exit 64; }
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/fast-ios-integration.XXXXXX")

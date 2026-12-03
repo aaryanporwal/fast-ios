@@ -8,7 +8,7 @@
 #
 #   scripts/directory-skill.sh > plugins/fast-ios-skill/skills/fast-ios/SKILL.md
 #
-# scripts/check.sh fails when the committed copy differs from this output.
+# `cargo xtask check` fails when the committed copy differs from this output.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
