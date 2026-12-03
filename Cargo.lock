@@ -958,15 +958,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "clap_complete"
-version = "4.6.12"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6a35200383f20018d41c14d1ab19c1727c697f544492143f7d93aa39f0187848"
-dependencies = [
- "clap",
-]
-
-[[package]]
 name = "clap_derive"
 version = "4.6.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1848,7 +1839,6 @@ dependencies = [
  "assert_cmd",
  "chrono",
  "clap",
- "clap_complete",
  "fios-cache",
  "fios-core",
  "fios-daemon",
@@ -1894,7 +1884,6 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "toml 1.2.3+spec-1.1.0",
- "uuid",
 ]
 
 [[package]]
@@ -1970,13 +1959,11 @@ version = "1.0.0"
 dependencies = [
  "chrono",
  "fios-core",
- "futures",
  "libc",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
- "tracing",
 ]
 
 [[package]]
@@ -1995,7 +1982,6 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
- "tracing",
  "walkdir",
 ]
 
@@ -2022,13 +2008,8 @@ name = "fios-mcp"
 version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
- "fios-cache",
  "fios-core",
  "fios-host",
- "fios-lease",
- "fios-proto",
- "fios-shot",
- "fios-sim",
  "hyper",
  "hyper-util",
  "pretty_assertions",
@@ -2115,7 +2096,6 @@ dependencies = [
  "fios-core",
  "fios-host",
  "fios-inspect",
- "futures",
  "plist",
  "serde",
  "serde_json",

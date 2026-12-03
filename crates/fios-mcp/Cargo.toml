@@ -14,14 +14,6 @@ http = ["rmcp/transport-streamable-http-server", "dep:hyper", "dep:hyper-util"]
 
 [dependencies]
 fios-core.workspace = true
-fios-host.workspace = true
-fios-sim.workspace = true
-fios-lease.workspace = true
-fios-cache.workspace = true
-fios-shot.workspace = true
-# fios-ops joins when run and heal are wired in. It pulls ureq and rustls,
-# whose C code (ring) cannot be cross-checked for macOS without its SDK.
-fios-proto.workspace = true
 rmcp.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
@@ -34,6 +26,7 @@ hyper = { version = "1.9.0", features = ["server", "http1"], optional = true }
 hyper-util = { version = "0.1.21", features = ["tokio", "service"], optional = true }
 
 [dev-dependencies]
+fios-host.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "test-util"] }
 pretty_assertions.workspace = true
 

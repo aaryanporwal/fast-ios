@@ -17,7 +17,6 @@ serde_json.workspace = true
 plist.workspace = true
 chrono.workspace = true
 tracing.workspace = true
-futures.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
