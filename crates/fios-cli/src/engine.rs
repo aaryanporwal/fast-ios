@@ -3,9 +3,9 @@
 //! The command handlers (`commands::*`) are complete: they parse, validate,
 //! print and choose the exit code. Each engine step they need is one async
 //! function here, over the engine crates (fios-sim, fios-lease, fios-cache,
-//! fios-shot, fios-ops). The MCP tools, the MCP server, the daemon and its
-//! event stream are wired separately and still answer `not implemented yet:
-//! <step>` (exit 1, never a panic).
+//! fios-shot, fios-ops). MCP tools run through fios-engine's
+//! `DirectBackend`; `daemon` serves fios-engine's `FiosEngine`; `events`
+//! subscribes to a running daemon.
 //!
 //! Each function takes the [`Ctx`]: `ctx.device_set` is `--set`, applied to
 //! every simctl call inside with fios-sim's task-local device set (no
@@ -40,10 +40,6 @@ pub type Log<'a> = fios_sim::Log<'a>;
 
 /// Where streamed JSON events go (`heal`, `watch --heal`).
 pub type Emit<'a> = &'a (dyn Fn(&Value) + Send + Sync);
-
-fn not_ready<T>(step: &str) -> Result<T> {
-    Err(FiosError::internal(format!("not implemented yet: {step}")))
-}
 
 /// Runs `fut` on the command's device set (`--set`).
 async fn scoped<F: Future>(ctx: &Ctx, fut: F) -> F::Output {
@@ -1239,14 +1235,44 @@ pub async fn build_bench(ctx: &Ctx, options: &BuildBenchOptions, log: Log<'_>) -
 
 /// `fast-ios daemon`: serves the socket until cancelled.
 pub async fn daemon(ctx: &Ctx, socket: Option<&str>) -> Result<()> {
-    let _ = (ctx, socket);
-    not_ready("daemon")
+    let set = ctx.device_set_str();
+    let mut config = fios_engine::daemon::config(set.as_deref());
+    if let Some(socket) = socket {
+        config.socket = PathBuf::from(socket);
+    }
+    let exit = fios_daemon::run(config, fios_engine::daemon::FiosEngine::new(set)).await?;
+    if exit.code() != 0 {
+        // A restart was asked for: a non-zero status makes launchd start a
+        // fresh daemon (`KeepAlive { SuccessfulExit = false }`).
+        std::process::exit(exit.code());
+    }
+    Ok(())
 }
 
 /// `fast-ios events`: the daemon's events, each as JSON, until cancelled.
 pub async fn events(ctx: &Ctx, emit: &dyn Fn(&Value)) -> Result<()> {
-    let _ = (ctx, emit);
-    not_ready("events")
+    let _ = ctx;
+    let opts = fios_daemon::client::ClientOptions::cli();
+    let client = fios_daemon::client::Client::connect(&opts).await.map_err(|e| e.into_error())?;
+    let mut events = client.subscribe(Default::default()).await?;
+    while let Some(envelope) = events.next().await {
+        emit(&event_value(&envelope)?);
+    }
+    Ok(())
+}
+
+/// An event as `fast-ios events` prints it: `time`, `event` (its type),
+/// `seq`, then the event's own fields.
+fn event_value(envelope: &fios_proto::event::EventEnvelope) -> Result<Value> {
+    let mut fields = match fios_core::json::to_value(&envelope.event)? {
+        Value::Object(map) => map,
+        other => Map::from_iter([("value".to_string(), other)]),
+    };
+    let kind = fields.remove("type").unwrap_or(Value::Null);
+    fields.insert("event".into(), kind);
+    fields.insert("time".into(), Value::String(fios_core::json::date::format_millis(&envelope.at)));
+    fields.insert("seq".into(), Value::from(envelope.seq));
+    Ok(Value::Object(fields))
 }
 
 #[cfg(test)]
