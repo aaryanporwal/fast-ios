@@ -78,7 +78,7 @@ impl BarModel {
                     Connection::Unavailable(reason) if self.rows.is_empty() => {
                         self.load = LoadState::Unavailable(reason.clone());
                     }
-                    Connection::Connected | Connection::Connecting
+                    Connection::Connected | Connection::Connecting | Connection::Direct
                         if matches!(self.load, LoadState::Unavailable(_)) =>
                     {
                         self.load = LoadState::Loading;
@@ -662,8 +662,10 @@ impl ClaudeConnect {
                 self.status = *status;
                 true
             }
+            // Sources that do not look for Claude Code themselves send
+            // `Checking`; that keeps what the last look found.
             BarEvent::Snapshot(s) => {
-                if self.working.is_none() {
+                if self.working.is_none() && s.claude != ClaudeStatus::Checking {
                     self.status = s.claude;
                 }
                 true

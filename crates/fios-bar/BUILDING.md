@@ -29,10 +29,23 @@ in a normal window.
 cargo +1.100.1 run -p fios-bar -- --fixture sample --open-menu
 ```
 
-The app reads `fiosd` over its socket (`FASTIOS_SOCKET`, else
-`fiosd.sock` in `FASTIOS_STATE_DIR`, else
-`~/Library/Application Support/fast-ios`). Without a daemon it shows
-"fast-ios is not running" and keeps retrying. Fixtures need no daemon.
+Where the data comes from (`src/source/`):
+
+- `--fixture <name>`: canned states, no daemon, no simulators touched.
+- Otherwise `fiosd` over its socket (`FASTIOS_SOCKET`, else `fiosd.sock` in
+  `FASTIOS_STATE_DIR`, else `~/Library/Application Support/fast-ios`) when it
+  answers: handshake as `kind: bar`, one subscription to every event, and
+  requests for the actions.
+- Without a daemon, direct mode: the engine crates in this process, reading
+  the simulators every 5 seconds as the Swift app did. Each poll also tries
+  the socket, and the app moves to the daemon as soon as it answers (and
+  back to direct mode when it goes away). `FASTIOS_DAEMON=off` stays direct.
+
+The helper switch runs `fast-ios on` / `off` (the command line tool beside
+the app binary, else `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`,
+PATH); the Mac check runs `fast-ios doctor --json` plus the Xcode licence
+check; Connect Claude Code runs `claude plugin …`. These are the same in
+every mode.
 
 Logging goes to stderr: `FASTIOSBAR_LOG=debug`.
 

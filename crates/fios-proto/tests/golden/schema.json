@@ -1,6 +1,22 @@
 {
   "client" : {
     "$defs" : {
+      "BootParams" : {
+        "properties" : {
+          "deviceSet" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "simulator" : {
+            "default" : "",
+            "description" : "UDID or a unique name.",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "ClientInfo" : {
         "properties" : {
           "kind" : {
@@ -708,6 +724,23 @@
             "type" : "object"
           },
           {
+            "description" : "Start a simulator and wait until it is up (the menu bar's Start).",
+            "properties" : {
+              "method" : {
+                "const" : "boot",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/BootParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
             "description" : "Build if needed, lease, install, launch: `fast-ios run`.",
             "properties" : {
               "method" : {
@@ -1066,6 +1099,10 @@
               "string",
               "null"
             ]
+          },
+          "full" : {
+            "description" : "Turn off every catalog service when no app is given, instead of the\nlast derived profile (`slim --full`, the menu bar's \"Everything Off\").",
+            "type" : "boolean"
           },
           "keep" : {
             "items" : {
@@ -3487,6 +3524,22 @@
             "properties" : {
               "method" : {
                 "const" : "shutdown",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/Output"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "boot",
                 "type" : "string"
               },
               "result" : {

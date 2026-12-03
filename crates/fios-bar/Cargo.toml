@@ -14,6 +14,12 @@ path = "src/main.rs"
 
 [dependencies]
 fios-core.workspace = true
+fios-host.workspace = true
+fios-sim.workspace = true
+fios-proto.workspace = true
+# Only the client (`fios_daemon::client`) is used; the crate holds no engine
+# crates, so the server code it brings along is small and builds everywhere.
+fios-daemon.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
@@ -35,6 +41,9 @@ gpui-kit-assets = { version = "=0.12.0" }
 # app shows its panel in a normal window, so the same code builds on Linux.
 gpui-status-item = { workspace = true, features = ["gpui", "login-item"] }
 png.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

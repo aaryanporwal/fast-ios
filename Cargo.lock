@@ -1800,6 +1800,10 @@ version = "1.0.0"
 dependencies = [
  "chrono",
  "fios-core",
+ "fios-daemon",
+ "fios-host",
+ "fios-proto",
+ "fios-sim",
  "futures",
  "gpui-component",
  "gpui-kit-assets",
@@ -1809,6 +1813,7 @@ dependencies = [
  "png",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "tracing",
  "tracing-subscriber",

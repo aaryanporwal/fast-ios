@@ -269,6 +269,12 @@ pub trait Engine: 'static {
         let _ = (cx, p);
         Err(unsupported("shut simulators down"))
     }
+    /// Start a simulator and wait until it is up. The world model reports
+    /// the boot from its next scan.
+    async fn boot(&self, cx: &Cx, p: BootParams) -> Result<Output> {
+        let _ = (cx, p);
+        Err(unsupported("start simulators"))
+    }
     async fn run(&self, cx: &Cx, p: RunParams) -> Result<Output> {
         let _ = (cx, p);
         Err(unsupported("run apps"))
@@ -383,6 +389,7 @@ pub(crate) async fn dispatch<E: Engine>(engine: &E, cx: &Cx, request: Request) -
         Request::Slim(p) => Response::Slim(engine.slim(cx, p).await?),
         Request::Off(p) => Response::Off(engine.off(cx, p).await?),
         Request::Shutdown(p) => Response::Shutdown(engine.shutdown_simulator(cx, p).await?),
+        Request::Boot(p) => Response::Boot(engine.boot(cx, p).await?),
         Request::Run(p) => Response::Run(engine.run(cx, p).await?),
         Request::Shot(p) => Response::Shot(engine.shot(cx, p).await?),
         Request::Heal(p) => Response::Heal(engine.heal(cx, p).await?),

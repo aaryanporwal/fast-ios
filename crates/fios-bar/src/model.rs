@@ -3,8 +3,8 @@
 //! These structs mirror what the Swift `BarModel` showed. The daemon (or a
 //! fixture) computes everything that needs the Mac: memory, light state,
 //! savings, the service catalog's groups. The bar only formats and lays out.
-//! When `fios-proto` lands, its messages convert into these types in one
-//! place (`source::daemon`), and nothing else in the bar changes.
+//! Protocol messages and engine data convert into these types in
+//! `source::rows`, `source::daemon` and `source::direct`.
 
 use std::path::PathBuf;
 
