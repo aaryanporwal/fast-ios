@@ -62,7 +62,8 @@ pub fn content(running_light: usize, savings: Option<&Savings>, mode: LabelMode)
         LabelMode::Count => (running_light > 0).then(|| running_light.to_string()),
         LabelMode::Icon => None,
     };
-    let sims = if running_light == 1 { "1 light simulator".to_string() } else { format!("{running_light} light simulators") };
+    let sims =
+        if running_light == 1 { "1 light simulator".to_string() } else { format!("{running_light} light simulators") };
     let description = if running_light == 0 {
         "fast-ios, no light simulators running".to_string()
     } else if let Some(s) = savings {

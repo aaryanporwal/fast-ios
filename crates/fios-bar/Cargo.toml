@@ -14,7 +14,6 @@ path = "src/main.rs"
 
 [dependencies]
 fios-core.workspace = true
-fios-proto.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
@@ -34,12 +33,8 @@ gpui-component = { version = "=0.12.0" }
 gpui-kit-assets = { version = "=0.12.0" }
 # The menu bar item. Off macOS its constructors return `Unsupported` and the
 # app shows its panel in a normal window, so the same code builds on Linux.
-gpui-status-item = { workspace = true, features = ["gpui"] }
+gpui-status-item = { workspace = true, features = ["gpui", "login-item"] }
 png.workspace = true
-
-[target.'cfg(target_os = "macos")'.dependencies]
-objc2-service-management = { version = "0.3.2", default-features = false, features = ["std", "SMAppService"] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSError", "NSString"] }
 
 [lints]
 workspace = true

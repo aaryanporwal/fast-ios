@@ -28,6 +28,9 @@
 //!   another app, keeps the item highlighted while open, and resizes the
 //!   window to its content while keeping the top edge under the menu bar.
 //!
+//! - [`login_item`] (feature `login-item`) turns "Open at login" on and off
+//!   for the running app bundle, which most menu bar apps offer.
+//!
 //! On platforms other than macOS every constructor returns
 //! [`Error::Unsupported`], so an app can fall back to a normal window with
 //! one code path.
@@ -41,6 +44,8 @@
 #![warn(missing_docs)]
 
 pub mod geometry;
+#[cfg(feature = "login-item")]
+pub mod login_item;
 #[cfg(feature = "gpui")]
 mod popup;
 

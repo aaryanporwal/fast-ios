@@ -163,11 +163,7 @@ enum SessionEnd {
     Disconnected(String),
 }
 
-async fn session(
-    stream: UnixStream,
-    sink: &EventSink,
-    commands: &mut mpsc::UnboundedReceiver<Command>,
-) -> SessionEnd {
+async fn session(stream: UnixStream, sink: &EventSink, commands: &mut mpsc::UnboundedReceiver<Command>) -> SessionEnd {
     let (read, _write) = stream.into_split();
     let mut lines = BufReader::new(read).lines();
     loop {

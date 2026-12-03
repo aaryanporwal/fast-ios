@@ -1,0 +1,340 @@
+//! Startup, the shared [`Bar`] handle, and the event pump.
+//!
+//! GPUI owns the main thread. The [`BarSource`] works on threads of its own
+//! and pushes [`BarEvent`]s into a channel; one `cx.spawn` task drains it on
+//! the main thread and applies each event to the entities in [`Bar`]. Views
+//! call [`Bar`]'s methods for actions, which mark the entity busy and hand
+//! the action to the source. Nothing here blocks GPUI.
+
+use std::cell::Cell;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use futures::StreamExt as _;
+use gpui::{App, AppContext as _, ClipboardItem, Entity, Global, PathPromptOptions, QuitMode};
+
+use crate::model::{SetupCheck, Simulator};
+use crate::options::{Appearance, LaunchOptions};
+use crate::settings::{self, Settings};
+use crate::source::daemon::DaemonSource;
+use crate::source::fixture::FixtureSource;
+use crate::source::{ActionId, BarAction, BarEvent, BarSource, ProfileChoice, channel};
+use crate::state::{Banner, BarModel, ClaudeConnect, KeepLight, Prefs};
+use crate::{assets, onboarding, status, theme};
+
+/// The Mac check's rows, for the onboarding.
+#[derive(Debug, Clone, Default)]
+pub struct Checks(pub Vec<SetupCheck>);
+
+/// Everything the views share: the state entities and the source. Cheap to
+/// clone; read it with [`Bar::get`].
+#[derive(Clone)]
+pub struct Bar {
+    /// Simulators, savings, actions in flight.
+    pub model: Entity<BarModel>,
+    /// The helper switch.
+    pub keep_light: Entity<KeepLight>,
+    /// Connect Claude Code.
+    pub claude: Entity<ClaudeConnect>,
+    /// Stored settings.
+    pub prefs: Entity<Prefs>,
+    /// The Mac check.
+    pub checks: Entity<Checks>,
+    /// Launch flags.
+    pub options: Rc<LaunchOptions>,
+    source: Arc<dyn BarSource>,
+    next_id: Rc<Cell<u64>>,
+}
+
+impl Global for Bar {}
+
+impl Bar {
+    /// The app's handle.
+    pub fn get(cx: &App) -> Bar {
+        cx.global::<Bar>().clone()
+    }
+
+    fn next_id(&self) -> ActionId {
+        let id = self.next_id.get() + 1;
+        self.next_id.set(id);
+        ActionId(id)
+    }
+
+    fn perform(&self, id: ActionId, action: BarAction) {
+        tracing::debug!(source = self.source.name(), ?id, ?action, "action");
+        self.source.perform(id, action);
+    }
+
+    /// Runs a row action unless the row is busy.
+    fn row_action(&self, cx: &mut App, udid: &str, note: String, failure: String, action: BarAction) {
+        let id = self.next_id();
+        let started = self.model.update(cx, |m, cx| {
+            let ok = m.begin(id, udid, note, failure);
+            cx.notify();
+            ok
+        });
+        if started {
+            self.perform(id, action);
+        }
+    }
+
+    fn with_row<R>(&self, cx: &App, udid: &str, f: impl FnOnce(&BarModel, &Simulator) -> R) -> Option<R> {
+        let model = self.model.read(cx);
+        model.row(udid).map(|row| f(model, row))
+    }
+
+    /// Make Light with `choice`.
+    pub fn make_light(&self, cx: &mut App, udid: &str, choice: ProfileChoice) {
+        let Some((note, name)) = self.with_row(cx, udid, |m, row| (m.make_light_note(row, &choice), row.name.clone()))
+        else {
+            return;
+        };
+        let failure = if matches!(choice, ProfileChoice::ForApp(_)) {
+            format!("Could not make {name} light for that app")
+        } else {
+            format!("Could not make {name} light")
+        };
+        self.row_action(cx, udid, note, failure, BarAction::MakeLight { udid: udid.into(), profile: choice });
+    }
+
+    /// "Light for an App…": asks for an app or folder, then makes the row
+    /// light for it. The popup stays open while the file dialog is in front.
+    pub fn make_light_for_chosen_app(&self, cx: &mut App, udid: &str) {
+        let picked = std::env::var("FASTIOSBAR_PICK").ok().filter(|p| !p.is_empty());
+        if let Some(path) = picked {
+            // Scripts and screenshots: skip the dialog.
+            self.make_light(cx, udid, ProfileChoice::ForApp(PathBuf::from(path)));
+            return;
+        }
+        status::hold_open(cx, true);
+        let receiver = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: true,
+            multiple: false,
+            prompt: Some("Make Light".into()),
+        });
+        let bar = self.clone();
+        let udid = udid.to_string();
+        cx.spawn(async move |cx| {
+            let result = receiver.await;
+            cx.update(|cx| {
+                status::hold_open(cx, false);
+                if let Ok(Ok(Some(paths))) = result
+                    && let Some(path) = paths.into_iter().next()
+                {
+                    bar.make_light(cx, &udid, ProfileChoice::ForApp(path));
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Make Full.
+    pub fn make_full(&self, cx: &mut App, udid: &str) {
+        let Some((note, name)) = self.with_row(cx, udid, |_, row| (BarModel::make_full_note(row), row.name.clone()))
+        else {
+            return;
+        };
+        self.row_action(
+            cx,
+            udid,
+            note,
+            format!("Could not make {name} full"),
+            BarAction::MakeFull { udid: udid.into() },
+        );
+    }
+
+    /// Start.
+    pub fn boot(&self, cx: &mut App, udid: &str) {
+        let Some((note, name)) = self.with_row(cx, udid, |_, row| (BarModel::boot_note(row), row.name.clone())) else {
+            return;
+        };
+        self.row_action(cx, udid, note, format!("Could not start {name}"), BarAction::Boot { udid: udid.into() });
+    }
+
+    /// Stop.
+    pub fn shut_down(&self, cx: &mut App, udid: &str) {
+        let Some(name) = self.with_row(cx, udid, |_, row| row.name.clone()) else { return };
+        self.row_action(
+            cx,
+            udid,
+            "Stopping.".into(),
+            format!("Could not stop {name}"),
+            BarAction::ShutDown { udid: udid.into() },
+        );
+    }
+
+    /// Copy Simulator ID.
+    pub fn copy_udid(&self, cx: &mut App, udid: &str) {
+        cx.write_to_clipboard(ClipboardItem::new_string(udid.to_string()));
+    }
+
+    /// The helper switch.
+    pub fn set_helper(&self, cx: &mut App, on: bool) {
+        let id = self.next_id();
+        let started = self.keep_light.update(cx, |k, cx| {
+            let ok = k.begin(id, on);
+            cx.notify();
+            ok
+        });
+        if started {
+            self.perform(id, BarAction::SetHelper { on });
+        }
+    }
+
+    /// Connect Claude Code.
+    pub fn connect_claude(&self, cx: &mut App) {
+        let id = self.next_id();
+        let started = self.claude.update(cx, |c, cx| {
+            let ok = c.begin(id);
+            cx.notify();
+            ok
+        });
+        if started {
+            self.perform(id, BarAction::ConnectClaude);
+        }
+    }
+
+    /// Reads Claude Code's state again (each time the panel opens).
+    pub fn refresh_claude(&self, cx: &App) {
+        if self.claude.read(cx).can_refresh() {
+            self.perform(self.next_id(), BarAction::RefreshClaude);
+        }
+    }
+
+    /// Runs the Mac check (onboarding).
+    pub fn run_checks(&self) {
+        self.perform(self.next_id(), BarAction::RunChecks);
+    }
+
+    /// Reads everything again ("Try Again", and after the switch changes).
+    pub fn refresh(&self) {
+        self.perform(self.next_id(), BarAction::Refresh);
+    }
+
+    /// Dismisses the failed-action banner.
+    pub fn dismiss_banner(&self, cx: &mut App) {
+        self.model.update(cx, |m, cx| {
+            m.banner = None;
+            cx.notify();
+        });
+    }
+
+    /// Quits, stopping the source first.
+    pub fn quit(&self, cx: &mut App) {
+        self.source.stop();
+        cx.quit();
+    }
+}
+
+/// Applies one event to every entity that cares.
+fn dispatch(bar: &Bar, event: BarEvent, cx: &mut App) {
+    if let BarEvent::Checks(checks) = &event {
+        let checks = checks.clone();
+        bar.checks.update(cx, |c, cx| {
+            c.0 = checks;
+            cx.notify();
+        });
+        return;
+    }
+    bar.model.update(cx, |m, cx| {
+        if m.apply(&event) {
+            cx.notify();
+        }
+    });
+    let was_working = bar.keep_light.read(cx).is_working();
+    bar.keep_light.update(cx, |k, cx| {
+        if k.apply(&event) {
+            cx.notify();
+        }
+    });
+    if was_working && !bar.keep_light.read(cx).is_working() {
+        // The switch changed simulators; read them again.
+        bar.refresh();
+    }
+    bar.claude.update(cx, |c, cx| {
+        if c.apply(&event) {
+            cx.notify();
+        }
+    });
+}
+
+/// Runs the app. Returns when it quits.
+pub fn run(options: LaunchOptions) {
+    let application = gpui_platform::application().with_assets(assets::BarAssets).with_quit_mode(QuitMode::Explicit);
+    application.on_reopen(|cx| {
+        if onboarding::bring_to_front(cx) {
+            return;
+        }
+        status::open_anywhere(cx);
+    });
+    application.run(move |cx| start(options, cx));
+}
+
+fn start(options: LaunchOptions, cx: &mut App) {
+    gpui_component::init(cx);
+    cx.set_activation_policy(gpui::ActivationPolicy::Accessory);
+
+    if let Some(appearance) = options.appearance {
+        theme::force(cx, appearance == Appearance::Dark);
+    } else {
+        theme::apply(cx, cx.window_appearance(), Some(theme::Accent::read_system()));
+    }
+
+    let (sink, mut events) = channel();
+    let source: Arc<dyn BarSource> = match options.fixture {
+        Some(fixture) => Arc::new(FixtureSource::new(fixture)),
+        None => Arc::new(DaemonSource::new()),
+    };
+    tracing::info!(source = source.name(), "data source");
+
+    let prefs = if options.fixture.is_some() {
+        // Fixtures never write the real settings.
+        Prefs { settings: Settings::default(), path: None }
+    } else {
+        let path = settings::default_path();
+        Prefs { settings: Settings::load(&path, Settings::from_swift_defaults), path: Some(path) }
+    };
+    let mut model = BarModel::default();
+    if let Some((title, detail)) = options.fixture.and_then(|f| f.banner()) {
+        model.banner = Some(Banner { title, detail });
+    }
+    let mut claude = ClaudeConnect::default();
+    if options.claude_working {
+        claude.show_working_fixture();
+    }
+    let bar = Bar {
+        model: cx.new(|_| model),
+        keep_light: cx.new(|_| KeepLight::default()),
+        claude: cx.new(|_| claude),
+        prefs: cx.new(|_| prefs),
+        checks: cx.new(|_| Checks::default()),
+        options: Rc::new(options.clone()),
+        source: source.clone(),
+        next_id: Rc::new(Cell::new(0)),
+    };
+    cx.set_global(bar.clone());
+
+    // The pump: source events, applied on the main thread.
+    let pump_bar = bar.clone();
+    cx.spawn(async move |cx| {
+        while let Some(event) = events.next().await {
+            cx.update(|cx| dispatch(&pump_bar, event, cx));
+        }
+        tracing::debug!("event stream ended");
+    })
+    .detach();
+    source.start(sink);
+    bar.refresh_claude(cx);
+
+    status::init(cx);
+
+    let onboarding_done = bar.prefs.read(cx).settings.onboarding_done;
+    if options.show_onboarding
+        || options.fixture.is_some_and(|f| f.is_onboarding())
+        || (!onboarding_done && !options.is_debug_launch())
+    {
+        onboarding::show(cx);
+    }
+}

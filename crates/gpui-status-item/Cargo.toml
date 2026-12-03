@@ -17,6 +17,9 @@ default = []
 # window under the item. Without it the crate is AppKit only and needs no
 # GPUI build (so it type-checks for macOS from any host).
 gpui = ["dep:gpui"]
+# `login_item`: "Open at login" for the running app, through
+# `SMAppService.mainApp` (macOS 13 and later).
+login-item = ["dep:objc2-service-management"]
 
 [dependencies]
 gpui = { package = "gpui-pre", version = "0.3.15", optional = true }
@@ -33,6 +36,7 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
     "NSData",
     "NSDate",
     "NSDictionary",
+    "NSError",
     "NSGeometry",
     "NSObject",
     "NSString",
@@ -69,6 +73,7 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "NSWindow",
 ] }
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFCGTypes"] }
+objc2-service-management = { version = "0.3.2", default-features = false, features = ["std", "objc2", "objc2-foundation", "SMAppService"], optional = true }
 
 [lints.rust]
 # AppKit is reached through objc2, which needs `unsafe` for message sends and

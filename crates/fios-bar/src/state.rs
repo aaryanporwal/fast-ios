@@ -15,8 +15,8 @@ use fios_core::Date;
 
 use crate::bytes;
 use crate::model::{
-    BaselineSource, ClaudeStatus, ConflictingAgent, HelperStatus, LightStatus, LoadState, ProfileInfo, Savings,
-    Simulator, Snapshot, ESTIMATE_DESCRIPTION,
+    BaselineSource, ClaudeStatus, ConflictingAgent, ESTIMATE_DESCRIPTION, HelperStatus, LightStatus, LoadState,
+    ProfileInfo, Savings, Simulator, Snapshot,
 };
 use crate::source::{ActionError, ActionId, BarEvent, Connection, ProfileChoice};
 
@@ -367,7 +367,11 @@ impl BarModel {
 
     /// "2 light simulators running."
     pub fn savings_summary(s: &Savings) -> String {
-        if s.count == 1 { "1 light simulator running.".into() } else { format!("{} light simulators running.", s.count) }
+        if s.count == 1 {
+            "1 light simulator running.".into()
+        } else {
+            format!("{} light simulators running.", s.count)
+        }
     }
 
     /// Running simulators whose state changes at their next start.
@@ -885,10 +889,16 @@ mod tests {
         let running_light = m.rows[0].clone();
         let stopped_full = m.rows[3].clone();
         assert_eq!(m.make_light_note(&stopped_full, &ProfileChoice::Last), "Making it light.");
-        assert_eq!(m.make_light_note(&running_light, &ProfileChoice::Last), "Making it light while it runs. No restart.");
+        assert_eq!(
+            m.make_light_note(&running_light, &ProfileChoice::Last),
+            "Making it light while it runs. No restart."
+        );
         let pad = m.rows[1].clone(); // light with the general set; last set is the app's
         assert_eq!(m.make_light_note(&pad, &ProfileChoice::Last), "Making it light. The simulator restarts.");
-        assert_eq!(m.make_light_note(&pad, &ProfileChoice::EverythingOff), "Making it light while it runs. No restart.");
+        assert_eq!(
+            m.make_light_note(&pad, &ProfileChoice::EverythingOff),
+            "Making it light while it runs. No restart."
+        );
         assert_eq!(m.make_light_note(&pad, &ProfileChoice::ForApp("/x.app".into())), "Reading the app.");
         assert_eq!(BarModel::make_full_note(&running_light), "Making it full. The simulator restarts.");
         assert_eq!(BarModel::make_full_note(&stopped_full), "Making it full.");
@@ -913,7 +923,12 @@ mod tests {
             outcome: Err(ActionError { message: "No.".into(), next_step: Some("Stop it.".into()) }),
         });
         assert_eq!(k.phase, HelperPhase::Failed { message: "No.".into(), next_step: "Stop it.".into() });
-        k.apply(&BarEvent::Helper(HelperStatus { is_on: true, agent_installed: true, agent_loaded: false, conflict: None }));
+        k.apply(&BarEvent::Helper(HelperStatus {
+            is_on: true,
+            agent_installed: true,
+            agent_loaded: false,
+            conflict: None,
+        }));
         assert!(k.is_on());
         assert!(k.helper_paused());
         assert!(k.conflict().is_none());

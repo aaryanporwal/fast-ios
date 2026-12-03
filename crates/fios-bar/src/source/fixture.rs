@@ -134,7 +134,12 @@ impl Fixture {
         let mut s = sample(now);
         match self {
             Fixture::Loading => {
-                return Snapshot { load: LoadState::Loading, helper: None, slimmable_total: SLIMMABLE_TOTAL, ..Default::default() };
+                return Snapshot {
+                    load: LoadState::Loading,
+                    helper: None,
+                    slimmable_total: SLIMMABLE_TOTAL,
+                    ..Default::default()
+                };
             }
             Fixture::Empty => {
                 s.simulators.clear();
@@ -168,7 +173,8 @@ impl Fixture {
                 s.savings = savings_for(&s.simulators, BaselineSource::Estimated);
             }
             Fixture::TurningFull => {
-                s.helper = Some(HelperStatus { is_on: false, agent_installed: false, agent_loaded: false, conflict: None });
+                s.helper =
+                    Some(HelperStatus { is_on: false, agent_installed: false, agent_loaded: false, conflict: None });
                 for sim in &mut s.simulators {
                     if sim.is_booted() && sim.light.is_light_now() {
                         sim.light = LightStatus::LightUntilRestart;
@@ -204,7 +210,8 @@ impl Fixture {
                 });
             }
             Fixture::Paused => {
-                s.helper = Some(HelperStatus { is_on: true, agent_installed: true, agent_loaded: false, conflict: None });
+                s.helper =
+                    Some(HelperStatus { is_on: true, agent_installed: true, agent_loaded: false, conflict: None });
             }
             Fixture::Measuring => {
                 for sim in s.simulators.iter_mut().filter(|s| s.is_booted()) {
@@ -244,16 +251,76 @@ fn group(id: &str, name: &str, downside: &str, off: u32, total: u32) -> OffGroup
 /// What a light simulator made for an app has off.
 fn app_groups() -> Vec<OffGroup> {
     let mut groups = vec![
-        group("widgets", "Widgets & Wallpaper", "Home and Lock Screen widgets, wallpaper posters, and Live Activities stop updating.", 4, 4),
-        group("siri", "Siri & Intelligence", "Siri, speech features, and Apple Intelligence services are unavailable.", 28, 28),
-        group("search", "Spotlight & Search", "Spotlight and Settings search return no results, and Recents in Files and the document picker fails to load.", 11, 11),
-        group("icloud", "iCloud & Apple Account", "iCloud sync, Apple Account, Keychain, and backup workflows will not work.", 24, 24),
-        group("store", "App Store, Push & Media", "Remote push notifications and StoreKit or App Store testing will not work.", 17, 19),
-        group("photos", "Photos & Media Analysis", "Photo picker, Photos-library workflows, and media analysis may fail.", 11, 14),
-        group("telemetry", "Ads, Diagnostics & Telemetry", "DeviceCheck plus analytics, diagnostics, and feedback services are unavailable.", 16, 16),
-        group("messaging", "Messaging & FaceTime", "iMessage, FaceTime, and related identity services will not work.", 12, 12),
-        group("connectivity", "Sharing & Device Connectivity", "AirDrop, Continuity, CarPlay, Watch, and Find My connectivity will not work.", 15, 15),
-        group("other", "Other Background Services", "Wallet, App Clips, accessibility asset downloads, merchant, business, and miscellaneous background services are unavailable.", 29, 30),
+        group(
+            "widgets",
+            "Widgets & Wallpaper",
+            "Home and Lock Screen widgets, wallpaper posters, and Live Activities stop updating.",
+            4,
+            4,
+        ),
+        group(
+            "siri",
+            "Siri & Intelligence",
+            "Siri, speech features, and Apple Intelligence services are unavailable.",
+            28,
+            28,
+        ),
+        group(
+            "search",
+            "Spotlight & Search",
+            "Spotlight and Settings search return no results, and Recents in Files and the document picker fails to load.",
+            11,
+            11,
+        ),
+        group(
+            "icloud",
+            "iCloud & Apple Account",
+            "iCloud sync, Apple Account, Keychain, and backup workflows will not work.",
+            24,
+            24,
+        ),
+        group(
+            "store",
+            "App Store, Push & Media",
+            "Remote push notifications and StoreKit or App Store testing will not work.",
+            17,
+            19,
+        ),
+        group(
+            "photos",
+            "Photos & Media Analysis",
+            "Photo picker, Photos-library workflows, and media analysis may fail.",
+            11,
+            14,
+        ),
+        group(
+            "telemetry",
+            "Ads, Diagnostics & Telemetry",
+            "DeviceCheck plus analytics, diagnostics, and feedback services are unavailable.",
+            16,
+            16,
+        ),
+        group(
+            "messaging",
+            "Messaging & FaceTime",
+            "iMessage, FaceTime, and related identity services will not work.",
+            12,
+            12,
+        ),
+        group(
+            "connectivity",
+            "Sharing & Device Connectivity",
+            "AirDrop, Continuity, CarPlay, Watch, and Find My connectivity will not work.",
+            15,
+            15,
+        ),
+        group(
+            "other",
+            "Other Background Services",
+            "Wallet, App Clips, accessibility asset downloads, merchant, business, and miscellaneous background services are unavailable.",
+            29,
+            30,
+        ),
     ];
     OffGroup::sort(&mut groups);
     groups
@@ -326,7 +393,13 @@ fn base_sim(udid: &str, name: &str, runtime: &str, kind: DeviceKind, state: SimS
 
 /// The sample Mac.
 fn sample(now: fios_core::Date) -> Snapshot {
-    let mut phone = base_sim("5C2D1F0A-7A3B-4E21-9C55-2B4F8D3E1A01", "iPhone 18 Pro", "iOS 27.0", DeviceKind::Phone, SimState::Booted);
+    let mut phone = base_sim(
+        "5C2D1F0A-7A3B-4E21-9C55-2B4F8D3E1A01",
+        "iPhone 18 Pro",
+        "iOS 27.0",
+        DeviceKind::Phone,
+        SimState::Booted,
+    );
     make_light(&mut phone, app_profile());
     phone.memory = Some(Memory { bytes: LIGHT_BYTES, processes: 93 });
     phone.boot_age_secs = Some(1260);
@@ -341,17 +414,34 @@ fn sample(now: fios_core::Date) -> Snapshot {
     });
     phone.repair_still_on = true;
 
-    let mut pad =
-        base_sim("9E0B7C44-1D2E-4F3A-8B6C-7D5E4F3A2B10", "iPad Pro 13-inch (M5)", "iOS 27.0", DeviceKind::Tablet, SimState::Booted);
+    let mut pad = base_sim(
+        "9E0B7C44-1D2E-4F3A-8B6C-7D5E4F3A2B10",
+        "iPad Pro 13-inch (M5)",
+        "iOS 27.0",
+        DeviceKind::Tablet,
+        SimState::Booted,
+    );
     make_light(&mut pad, general_profile());
     pad.memory = Some(Memory { bytes: 912 * MB, processes: 101 });
     pad.boot_age_secs = Some(3480);
     pad.lease = Some(LeaseInfo { owner: "claude".into(), expires_at: now + ChronoDuration::minutes(38) });
 
-    let mut small = base_sim("2A7F3C19-6B4D-4E8A-9F01-3C2B1A0D9E22", "iPhone 17e", "iOS 26.2", DeviceKind::Phone, SimState::Shutdown);
+    let mut small = base_sim(
+        "2A7F3C19-6B4D-4E8A-9F01-3C2B1A0D9E22",
+        "iPhone 17e",
+        "iOS 26.2",
+        DeviceKind::Phone,
+        SimState::Shutdown,
+    );
     make_light(&mut small, general_profile());
 
-    let air = base_sim("D41E8B2C-3F5A-4C7D-8E9F-0A1B2C3D4E33", "iPhone Air", "iOS 27.0", DeviceKind::Phone, SimState::Shutdown);
+    let air = base_sim(
+        "D41E8B2C-3F5A-4C7D-8E9F-0A1B2C3D4E33",
+        "iPhone Air",
+        "iOS 27.0",
+        DeviceKind::Phone,
+        SimState::Shutdown,
+    );
 
     let simulators = vec![phone, pad, small, air];
     let savings = savings_for(&simulators, BaselineSource::Measured(now - ChronoDuration::days(2)));
@@ -403,7 +493,12 @@ pub fn checking_checks() -> Vec<SetupCheck> {
 fn passing_checks() -> Vec<SetupCheck> {
     vec![
         check("xcode", "Xcode 27.1 is ready", "Simulators come from Xcode, and it is installed.", CheckStatus::Ok),
-        check("xcode-license", "Xcode is set up", "Its licence is accepted and its parts are installed.", CheckStatus::Ok),
+        check(
+            "xcode-license",
+            "Xcode is set up",
+            "Its licence is accepted and its parts are installed.",
+            CheckStatus::Ok,
+        ),
         check("runtimes", "iOS runtimes are installed", "iOS 26.2, iOS 27.0", CheckStatus::Ok),
         check("simulators", "4 simulators found", "3 iPhones, 1 iPad.", CheckStatus::Ok),
     ]
@@ -496,10 +591,7 @@ impl BarSource for FixtureSource {
         world.sink = Some(sink.clone());
         if world.fixture == Fixture::Demo {
             let shared = self.world.clone();
-            thread::Builder::new()
-                .name("fixture-demo".into())
-                .spawn(move || demo_ticks(shared))
-                .ok();
+            thread::Builder::new().name("fixture-demo".into()).spawn(move || demo_ticks(shared)).ok();
         }
     }
 
@@ -512,7 +604,10 @@ impl BarSource for FixtureSource {
         if spawned.is_err() {
             let sink = Self::lock(&self.world).sink.clone();
             if let Some(sink) = sink {
-                sink.send(BarEvent::ActionFinished { id, outcome: Err(ActionError::new("Could not start the action.")) });
+                sink.send(BarEvent::ActionFinished {
+                    id,
+                    outcome: Err(ActionError::new("Could not start the action.")),
+                });
             }
         }
     }
@@ -585,7 +680,8 @@ fn simulate(world: &Mutex<World>, id: ActionId, action: BarAction, delay: Durati
             send(BarEvent::ActionFinished { id, outcome: Ok(()) });
         }
         BarAction::ConnectClaude => {
-            for note in ["Looking for Claude Code", "Adding the fast-ios marketplace", "Installing the fast-ios plugin"] {
+            for note in ["Looking for Claude Code", "Adding the fast-ios marketplace", "Installing the fast-ios plugin"]
+            {
                 send(BarEvent::ActionProgress { id, note: note.into() });
                 pause(delay / 2);
             }

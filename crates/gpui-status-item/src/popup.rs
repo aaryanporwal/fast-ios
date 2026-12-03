@@ -174,7 +174,9 @@ impl<V: Render> StatusItemPopup<V> {
             ..WindowOptions::default()
         };
         let build = self.build.clone();
-        let handle = cx.open_window(window_options, move |window, cx| build(window, cx)).map_err(|e| OpenError::Gpui(e.to_string()))?;
+        let handle = cx
+            .open_window(window_options, move |window, cx| build(window, cx))
+            .map_err(|e| OpenError::Gpui(e.to_string()))?;
         cx.activate(true);
         self.window = Some(handle);
         self.closed_at = None;

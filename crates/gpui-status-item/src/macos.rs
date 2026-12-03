@@ -9,14 +9,14 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSBitmapImageFileType, NSBitmapImageRep, NSBox,
-    NSBoxType, NSButton, NSCellImagePosition, NSColor, NSEvent, NSEventMask, NSFont, NSFontAttributeName,
-    NSFontWeightRegular, NSForegroundColorAttributeName, NSImage, NSScreen, NSStatusBar, NSStatusBarButton,
-    NSStatusItem, NSStatusItemBehavior, NSVariableStatusItemLength, NSView, NSWindow, NSWindowOcclusionState,
+    NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSBitmapImageFileType,
+    NSBitmapImageRep, NSBox, NSBoxType, NSButton, NSCellImagePosition, NSColor, NSEvent, NSEventMask, NSFont,
+    NSFontAttributeName, NSFontWeightRegular, NSForegroundColorAttributeName, NSImage, NSScreen, NSStatusBar,
+    NSStatusBarButton, NSStatusItem, NSStatusItemBehavior, NSVariableStatusItemLength, NSView, NSWindow,
+    NSWindowOcclusionState,
 };
 use objc2_foundation::{
-    NSAttributedString, NSData, NSDictionary, NSNumber, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize,
-    NSString,
+    NSAttributedString, NSData, NSDictionary, NSNumber, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
 };
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
@@ -284,7 +284,10 @@ fn render_label_png(mtm: MainThreadMarker, label: &Label, dark: bool) -> Option<
     button.sizeToFit();
     let size = button.frame().size;
     let strip_height = 24.0;
-    let strip = NSBox::initWithFrame(NSBox::alloc(mtm), NSRect::new(NSPoint::ZERO, NSSize::new(size.width + 24.0, strip_height)));
+    let strip = NSBox::initWithFrame(
+        NSBox::alloc(mtm),
+        NSRect::new(NSPoint::ZERO, NSSize::new(size.width + 24.0, strip_height)),
+    );
     strip.setBoxType(NSBoxType::Custom);
     strip.setBorderWidth(0.0);
     strip.setTitlePosition(objc2_app_kit::NSTitlePosition::NoTitle);
