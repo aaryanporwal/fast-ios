@@ -160,7 +160,15 @@ agent_plist="$HOME/Library/LaunchAgents/$AGENT_LABEL.plist"
 if [ -f "$agent_plist" ]; then
   program=$(plutil -extract ProgramArguments.0 raw -o - "$agent_plist" 2>/dev/null || true)
   running=$("$program" --version 2>/dev/null || true)
-  if [ -n "$program" ] && [ "$running" = "$version" ]; then
+  first_arg=$(plutil -extract ProgramArguments.1 raw -o - "$agent_plist" 2>/dev/null || true)
+  if [ -n "$program" ] && [ "$running" = "$version" ] && [ "$first_arg" = "_agent" ]; then
+    # A 0.4 helper (`fast-ios _agent`): `on` rewrites it to run the daemon.
+    if "$cli" on >/dev/null 2>&1; then
+      say "moved the background helper to the fast-ios daemon"
+    else
+      say "the background helper still runs the 0.4 helper; run \`$cli on\` to move it to the daemon"
+    fi
+  elif [ -n "$program" ] && [ "$running" = "$version" ]; then
     # macOS keeps a launch constraint with the helper's old code signature,
     # so the first start of a new (ad hoc signed) binary is refused
     # ("Launch Constraint Violation"). launchd then updates the constraint
