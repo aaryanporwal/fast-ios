@@ -52,7 +52,9 @@ impl LaunchctlRunner for SystemLaunchctl {
     fn run(&self, arguments: Vec<String>) -> BoxFuture<'_, LaunchctlResult> {
         Box::pin(async move {
             match shell::run(Cmd::new("/bin/launchctl").args(arguments).unchecked()).await {
-                Ok(r) => LaunchctlResult { status: r.status, output: format!("{}{}", r.text(), r.stderr).trim().to_string() },
+                Ok(r) => {
+                    LaunchctlResult { status: r.status, output: format!("{}{}", r.text(), r.stderr).trim().to_string() }
+                }
                 Err(_) => LaunchctlResult { status: -1, output: "launchctl could not be started".into() },
             }
         })
@@ -452,7 +454,8 @@ pub async fn other_fast_ios_agents(
         let Some(label) = dict.get("Label").and_then(plist::Value::as_string) else { continue };
         let Some(args) = string_array(&dict, "ProgramArguments") else { continue };
         let Some(exe) = args.first() else { continue };
-        let is_helper = args.iter().skip(1).any(|a| a == LEGACY_AGENT_ARGUMENT || DAEMON_ARGUMENTS.contains(&a.as_str()));
+        let is_helper =
+            args.iter().skip(1).any(|a| a == LEGACY_AGENT_ARGUMENT || DAEMON_ARGUMENTS.contains(&a.as_str()));
         let is_fast_ios = Path::new(exe).file_name().is_some_and(|n| n.to_string_lossy().starts_with("fast-ios"));
         if !is_helper || !is_fast_ios {
             continue;
@@ -571,8 +574,8 @@ pub async fn turn_on(
     let service = config.service();
     // Already on with the same program and set: the helper stays as it is,
     // but every simulator that went back to full is made light again.
-    let already_on = is_installed_as_configured(config)
-        && launchctl(launchctl_runner, &["print", &service]).await.status == 0;
+    let already_on =
+        is_installed_as_configured(config) && launchctl(launchctl_runner, &["print", &service]).await.status == 0;
     if already_on {
         if !apply_to_simulators {
             return Ok(AutoModeOnResult { agent_label: config.label.clone(), already_on: true, ..Default::default() });
@@ -638,10 +641,7 @@ pub async fn turn_off(
     if existed && let Err(e) = std::fs::remove_file(&path) {
         return Err(AutoModeError::new(
             AutoModeErrorKind::FileSystem,
-            format!(
-                "The fast-ios helper is stopped, but its file {} could not be removed ({e}).",
-                path.display()
-            ),
+            format!("The fast-ios helper is stopped, but its file {} could not be removed ({e}).", path.display()),
             "Delete that file yourself so the helper does not start again at login.",
         ));
     }
@@ -947,7 +947,7 @@ pub enum HelperEvent {
     /// (`<udid>: what happened` for actions on one simulator).
     Log(String),
     /// An event from the healer of a running simulator.
-    Heal { udid: String, event: HealEvent },
+    Heal { udid: String, event: Box<HealEvent> },
 }
 
 impl HelperEvent {
@@ -956,7 +956,9 @@ impl HelperEvent {
     pub fn log_line(&self) -> Option<String> {
         match self {
             Self::Log(line) => Some(line.clone()),
-            Self::Heal { udid, event: e } if matches!(e.event.as_str(), "repaired" | "repair-failed" | "cap-reached") => {
+            Self::Heal { udid, event: e }
+                if matches!(e.event.as_str(), "repaired" | "repair-failed" | "cap-reached") =>
+            {
                 Some(format!(
                     "{udid}: {} {} for {}: {}",
                     e.event,
@@ -1094,7 +1096,7 @@ impl Helper {
             while tasks.try_join_next().is_some() {}
             fios_sim::spawn_scoped(&mut tasks, async move {
                 let udid = d.udid.clone();
-                let emit = |event: HealEvent| events(HelperEvent::Heal { udid: udid.clone(), event });
+                let emit = |event: HealEvent| events(HelperEvent::Heal { udid: udid.clone(), event: Box::new(event) });
                 let _ = healer::run_for_user_apps(&d, &options, &emit).await;
                 healing.remove(&d.udid).await;
             });

@@ -541,7 +541,9 @@ async fn new_simulators_are_made_light() {
     let udid = fake_udid();
     let off = helper.on_new_device(&NewDevice { udid: udid.clone(), folder: PathBuf::new(), is_shutdown: true });
     assert!(off.unwrap() > 0);
-    assert!(helper.on_new_device(&NewDevice { udid: fake_udid(), folder: PathBuf::new(), is_shutdown: false }).is_none());
+    assert!(
+        helper.on_new_device(&NewDevice { udid: fake_udid(), folder: PathBuf::new(), is_shutdown: false }).is_none()
+    );
     let lines: Vec<String> = events.lock().unwrap().iter().filter_map(HelperEvent::log_line).collect();
     assert_eq!(lines.len(), 1);
     assert!(lines[0].starts_with(&format!("{udid}: new simulator made light before its first start (")));
@@ -556,10 +558,10 @@ fn heal_events_in_the_log() {
     let mut e = HealEvent::new("repaired", "U", "com.example.myapp");
     e.label = Some("com.apple.assetsd".into());
     e.why = Some("why".into());
-    let ev = HelperEvent::Heal { udid: "U".into(), event: e.clone() };
+    let ev = HelperEvent::Heal { udid: "U".into(), event: Box::new(e.clone()) };
     assert_eq!(ev.log_line().as_deref(), Some("U: repaired com.apple.assetsd for com.example.myapp: why"));
     e.event = "healing".into();
-    assert_eq!(HelperEvent::Heal { udid: "U".into(), event: e }.log_line(), None);
+    assert_eq!(HelperEvent::Heal { udid: "U".into(), event: Box::new(e) }.log_line(), None);
     assert!(timestamped("x").ends_with("Z x"));
 }
 
@@ -599,7 +601,7 @@ async fn heals_running_light_simulators_once() {
     let sink = events.clone();
     let helper = Helper::new(Arc::new(move |e| sink.lock().unwrap().push(e)));
     let started = mac.run(helper.heal_running()).await;
-    assert_eq!(started, [udid.clone()]);
+    assert_eq!(started, std::slice::from_ref(&udid));
     for _ in 0..100 {
         if !helper.healing(&udid).await {
             break;

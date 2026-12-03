@@ -180,10 +180,9 @@ mod tests {
     /// The Swift repairs.jsonl reads back event for event, and re-encodes byte for byte.
     #[test]
     fn reads_swift_repairs_log() {
-        let text = std::fs::read_to_string(crate::testutil::repo_file(
-            "tests/golden/swift/state/app-support/repairs.jsonl",
-        ))
-        .unwrap();
+        let text =
+            std::fs::read_to_string(crate::testutil::repo_file("tests/golden/swift/state/app-support/repairs.jsonl"))
+                .unwrap();
         for line in text.lines() {
             let e: HealEvent = serde_json::from_str(line).unwrap();
             assert_eq!(fios_core::json::to_string(&e).unwrap(), line);

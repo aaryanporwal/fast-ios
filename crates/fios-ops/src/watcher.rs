@@ -158,7 +158,9 @@ pub fn common_ancestor(a: &Path, b: &Path) -> PathBuf {
 /// Folder-level change events under `root`, delivered as batches of paths.
 /// The watch lasts as long as the returned watcher is kept. When `root`
 /// does not exist yet, the nearest folder above it is watched.
-pub fn folder_events(root: &Path) -> Result<(notify::RecommendedWatcher, mpsc::UnboundedReceiver<Vec<PathBuf>>), FiosError> {
+pub fn folder_events(
+    root: &Path,
+) -> Result<(notify::RecommendedWatcher, mpsc::UnboundedReceiver<Vec<PathBuf>>), FiosError> {
     let (tx, rx) = mpsc::unbounded_channel();
     let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
         if let Ok(event) = res
@@ -194,7 +196,10 @@ mod tests {
 
     #[test]
     fn watch_root_is_the_common_folder() {
-        let w = DeviceSetWatcher::new(vec!["/u/Library/Developer/CoreSimulator/Devices".into(), "/u/Library/Developer/XCTestDevices".into()]);
+        let w = DeviceSetWatcher::new(vec![
+            "/u/Library/Developer/CoreSimulator/Devices".into(),
+            "/u/Library/Developer/XCTestDevices".into(),
+        ]);
         assert_eq!(w.watch_root(), PathBuf::from("/u/Library/Developer"));
         let one = DeviceSetWatcher::for_device_set(Some("/tmp/sets/a"));
         assert_eq!(one.watch_root(), PathBuf::from("/tmp/sets"));
@@ -225,7 +230,7 @@ mod tests {
                 NewDevice { udid: booting.into(), folder: set.join(booting), is_shutdown: false },
             ]
         );
-        assert!(scan.handle(&[set.clone()]).await.is_empty(), "reported once");
+        assert!(scan.handle(std::slice::from_ref(&set)).await.is_empty(), "reported once");
     }
 
     /// The real file-system watch delivers the change.

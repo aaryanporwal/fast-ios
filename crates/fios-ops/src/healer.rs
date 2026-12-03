@@ -559,8 +559,7 @@ async fn handle(
     let detected = Instant::now();
     // launchd_sim rewrites the store on every enable and disable, so it is
     // current, and reading it costs no simctl spawn.
-    let decision =
-        decider.decide(f, map, || disabled_store::disabled_labels(&device.udid), fios_host::clock::now());
+    let decision = decider.decide(f, map, || disabled_store::disabled_labels(&device.udid), fios_host::clock::now());
     let label = match decision {
         Decision::Silent => return,
         Decision::Ignore { label, why } => {
@@ -659,10 +658,7 @@ pub fn identity_of(app: &Path) -> Result<(String, String), FiosError> {
     let info = plist::Value::from_file(app.join("Info.plist")).ok();
     let dict = info.as_ref().and_then(plist::Value::as_dictionary);
     let Some(bundle_id) = dict.and_then(|d| d.get("CFBundleIdentifier")).and_then(plist::Value::as_string) else {
-        return Err(FiosError::app(format!(
-            "{} has no readable Info.plist with a bundle identifier.",
-            app.display()
-        )));
+        return Err(FiosError::app(format!("{} has no readable Info.plist with a bundle identifier.", app.display())));
     };
     let executable = dict
         .and_then(|d| d.get("CFBundleExecutable"))

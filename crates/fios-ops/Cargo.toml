@@ -12,7 +12,6 @@ fios-core.workspace = true
 fios-host.workspace = true
 fios-inspect.workspace = true
 fios-sim.workspace = true
-fios-shot.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -24,7 +23,6 @@ memchr.workspace = true
 uuid.workspace = true
 plist.workspace = true
 schemars.workspace = true
-futures.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

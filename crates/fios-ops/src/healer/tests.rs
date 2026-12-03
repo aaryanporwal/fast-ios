@@ -181,9 +181,7 @@ fn cap() {
 fn not_disabled() {
     let mut d = HealDecider::new(Duration::from_secs(30), 10);
     let f = fail("com.apple.contactsd");
-    let Decision::Ignore { label, why } = d.decide(&f, &map(), BTreeSet::new, now()) else {
-        panic!("expected ignore")
-    };
+    let Decision::Ignore { label, why } = d.decide(&f, &map(), BTreeSet::new, now()) else { panic!("expected ignore") };
     assert_eq!(label.as_deref(), Some("com.apple.contactsd"));
     assert!(why.contains("not disabled"));
     assert_eq!(d.decide(&f, &map(), BTreeSet::new, now()), Decision::Silent);
@@ -296,11 +294,9 @@ async fn replays_the_recorded_log_for_one_app() {
     let mac = healing_mac(root.path(), log, 0);
     let events = Mutex::new(Vec::new());
     let options = HealOptions::default();
-    mac.run(run(&device(&udid, "Booted"), "dev.fastios.probe", "Probe", &options, &|e| {
-        events.lock().unwrap().push(e)
-    }))
-    .await
-    .unwrap();
+    mac.run(run(&device(&udid, "Booted"), "dev.fastios.probe", "Probe", &options, &|e| events.lock().unwrap().push(e)))
+        .await
+        .unwrap();
     let events = events.into_inner().unwrap();
     assert_eq!(
         summary(&events),
@@ -311,10 +307,7 @@ async fn replays_the_recorded_log_for_one_app() {
             "stopped - dev.fastios.probe",
         ]
     );
-    assert_eq!(
-        events[0].why.as_deref(),
-        Some("following the log of Probe; cool-down 30 s, at most 10 repairs")
-    );
+    assert_eq!(events[0].why.as_deref(), Some("following the log of Probe; cool-down 30 s, at most 10 repairs"));
     let repaired = &events[1];
     assert_eq!(repaired.mach_service.as_deref(), Some("com.apple.photos.service"));
     assert_eq!(repaired.process.as_deref(), Some("Probe"));
@@ -333,10 +326,8 @@ async fn replays_the_recorded_log_for_one_app() {
     let calls = mac.calls();
     let stream = calls.iter().find(|c| c.contains(&"stream".to_string())).unwrap();
     assert_eq!(stream.last().map(String::as_str), Some("process == \"Probe\""));
-    let launchctl: Vec<String> = calls
-        .iter()
-        .filter_map(|c| c.iter().position(|a| a == "launchctl").map(|i| c[i + 1..].join(" ")))
-        .collect();
+    let launchctl: Vec<String> =
+        calls.iter().filter_map(|c| c.iter().position(|a| a == "launchctl").map(|i| c[i + 1..].join(" "))).collect();
     let plist = root.path().join("System/Library/LaunchDaemons/com.apple.assetsd.plist");
     assert_eq!(launchctl[0], "enable system/com.apple.assetsd");
     assert_eq!(launchctl[1], format!("bootstrap system {}", plist.display()));
@@ -367,9 +358,7 @@ async fn replays_twice_for_user_apps_with_a_cap() {
     let mac = healing_mac(root.path(), format!("{once}{once}"), 0);
     let events = Mutex::new(Vec::new());
     let options = HealOptions { max_repairs: 1, ..Default::default() };
-    mac.run(run_for_user_apps(&device(&udid, "Booted"), &options, &|e| events.lock().unwrap().push(e)))
-        .await
-        .unwrap();
+    mac.run(run_for_user_apps(&device(&udid, "Booted"), &options, &|e| events.lock().unwrap().push(e))).await.unwrap();
     let events = events.into_inner().unwrap();
     assert_eq!(
         summary(&events),
@@ -418,10 +407,7 @@ async fn a_job_that_does_not_load_is_a_failed_repair() {
 #[tokio::test]
 async fn refuses_a_stopped_simulator() {
     let mac = FakeMac::new(|_| (0, String::new()));
-    let e = mac
-        .run(run(&device("X", "Shutdown"), "b", "P", &HealOptions::default(), &|_| {}))
-        .await
-        .unwrap_err();
+    let e = mac.run(run(&device("X", "Shutdown"), "b", "P", &HealOptions::default(), &|_| {})).await.unwrap_err();
     assert_eq!(e.to_string(), "Test iPhone is not running. Start it first, then run heal again.");
     assert!(mac.calls().is_empty());
 }
@@ -448,10 +434,8 @@ async fn repairs_output_matches_the_swift_golden() {
     let _g = state_lock().await;
     let state = ready();
     let golden = repo_file("tests/golden/swift/state/app-support");
-    let saved: Vec<(PathBuf, Option<Vec<u8>>)> = ["learned.json", "repairs.jsonl"]
-        .iter()
-        .map(|f| (state.join(f), std::fs::read(state.join(f)).ok()))
-        .collect();
+    let saved: Vec<(PathBuf, Option<Vec<u8>>)> =
+        ["learned.json", "repairs.jsonl"].iter().map(|f| (state.join(f), std::fs::read(state.join(f)).ok())).collect();
     std::fs::create_dir_all(&state).unwrap();
     for f in ["learned.json", "repairs.jsonl"] {
         std::fs::copy(golden.join(f), state.join(f)).unwrap();
