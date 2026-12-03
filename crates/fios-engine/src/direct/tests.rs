@@ -75,8 +75,12 @@ fn golden(name: &str) -> Value {
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
+/// Sorted, so the check holds whether or not serde_json keeps insertion
+/// order (GPUI turns on `preserve_order` in a whole-workspace build).
 fn keys(v: &Value) -> Vec<String> {
-    v.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default()
+    let mut k: Vec<String> = v.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
+    k.sort();
+    k
 }
 
 /// Same keys at the top and in the first row of each named list.

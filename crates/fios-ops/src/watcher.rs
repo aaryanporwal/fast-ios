@@ -105,9 +105,16 @@ impl Scan {
     /// read again; each new device folder whose device.plist appears is
     /// returned.
     pub async fn handle(&mut self, touched: &[PathBuf]) -> Vec<NewDevice> {
-        let touched: BTreeSet<PathBuf> = touched.iter().map(|p| fios_host::paths::standardize(p)).collect();
-        let affected: Vec<PathBuf> =
-            self.set_folders.iter().filter(|f| touched.iter().any(|t| f.starts_with(t))).cloned().collect();
+        let touched: BTreeSet<PathBuf> = touched.iter().map(|p| comparable(p)).collect();
+        let affected: Vec<PathBuf> = self
+            .set_folders
+            .iter()
+            .filter(|f| {
+                let f = comparable(f);
+                touched.iter().any(|t| f.starts_with(t) || t.starts_with(&f))
+            })
+            .cloned()
+            .collect();
         let mut out = Vec::new();
         for folder in affected {
             let now = device_folders(&folder);
@@ -122,6 +129,19 @@ impl Scan {
         }
         out
     }
+}
+
+/// A path as FSEvents and our own folders can both be compared:
+/// standardized, and without macOS's `/private` in front of `/var` and
+/// `/tmp` (FSEvents reports the real path, temp folders come as the link).
+fn comparable(p: &Path) -> PathBuf {
+    let p = fios_host::paths::standardize(p);
+    for linked in ["/private/var", "/private/tmp", "/private/etc"] {
+        if let Ok(rest) = p.strip_prefix(linked) {
+            return Path::new(&linked["/private".len()..]).join(rest);
+        }
+    }
+    p
 }
 
 /// The names in `folder` that are UUIDs.
@@ -187,6 +207,26 @@ pub fn folder_events(
 mod tests {
     use super::*;
 
+    #[test]
+    fn private_prefix_and_paths_inside_a_set_compare() {
+        assert_eq!(comparable(Path::new("/private/var/folders/x/Devices")), PathBuf::from("/var/folders/x/Devices"));
+        assert_eq!(comparable(Path::new("/private/tmp/a")), PathBuf::from("/tmp/a"));
+        assert_eq!(comparable(Path::new("/Users/u/Devices")), PathBuf::from("/Users/u/Devices"));
+    }
+
+    #[tokio::test]
+    async fn a_change_inside_the_set_reported_by_its_real_path_is_seen() {
+        let tmp = tempfile::tempdir().unwrap();
+        let set = tmp.path().join("Devices");
+        std::fs::create_dir_all(&set).unwrap();
+        let mut scan = DeviceSetWatcher::new(vec![set.clone()]).scan();
+        let udid = "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEF";
+        write_device(&set.join(udid), 1);
+        let real = std::fs::canonicalize(&set).unwrap().join(udid).join("device.plist");
+        let found = scan.handle(&[real]).await;
+        assert_eq!(found.iter().map(|d| d.udid.as_str()).collect::<Vec<_>>(), [udid]);
+    }
+
     fn write_device(folder: &Path, state: i64) {
         std::fs::create_dir_all(folder).unwrap();
         let mut d = plist::Dictionary::new();
@@ -249,7 +289,8 @@ mod tests {
         let make = async {
             tokio::time::sleep(Duration::from_millis(100)).await;
             write_device(&set.join(udid), 1);
-            for _ in 0..200 {
+            // FSEvents delivers in batches; give it up to 10 s.
+            for _ in 0..1000 {
                 if !seen.lock().unwrap().is_empty() {
                     break;
                 }

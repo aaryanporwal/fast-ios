@@ -479,7 +479,12 @@ mod tests {
         let golden: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(repo_file("tests/golden/swift/json/doctor.json")).unwrap())
                 .unwrap();
-        let keys = |v: &serde_json::Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+        // Sorted: a whole-workspace build turns on serde_json's preserve_order.
+        let keys = |v: &serde_json::Value| {
+            let mut k = v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+            k.sort();
+            k
+        };
         assert_eq!(keys(&ours), keys(&golden));
         assert_eq!(keys(&ours["checks"][0]), keys(&golden["checks"][0]));
         assert!(ours["checks"][0]["fix"].is_null());

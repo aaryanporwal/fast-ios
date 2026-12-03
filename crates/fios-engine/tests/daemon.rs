@@ -472,8 +472,11 @@ async fn leases_whose_time_or_owner_is_gone_are_reaped() {
         s.leases.insert(expired.clone(), lease_on(&expired, None, -60));
         s.leases.insert(orphaned.clone(), lease_on(&orphaned, Some(dead), 3600));
         // Another process that keeps running (the daemon's own process would
-        // count as the daemon's lease).
-        s.leases.insert(alive.clone(), lease_on(&alive, fios_host::process::of(1), 3600));
+        // count as the daemon's lease): the test runner's parent. Not pid 1:
+        // macOS does not let a user process read launchd's info.
+        let parent = fios_host::process::of(fios_host::sys::getppid());
+        assert!(parent.is_some(), "the parent process is readable");
+        s.leases.insert(alive.clone(), lease_on(&alive, parent, 3600));
     })
     .unwrap();
     let d = TestDaemon::start(&sim, FiosEngine::new(None).with_memory(roomy()), |c| {

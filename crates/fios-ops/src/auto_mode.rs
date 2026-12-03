@@ -738,6 +738,16 @@ pub fn agent_plist(config: &AutoModeConfig) -> plist::Dictionary {
     d
 }
 
+/// The helper's plist as the XML file [`install_agent`] writes.
+pub fn agent_plist_xml(config: &AutoModeConfig) -> Result<Vec<u8>, FiosError> {
+    let mut bytes = Vec::new();
+    plist::Value::Dictionary(agent_plist(config))
+        .to_writer_xml(&mut bytes)
+        .map_err(|e| FiosError::internal(e.to_string()))?;
+    bytes.push(b'\n');
+    Ok(bytes)
+}
+
 /// Writes the helper's plist (XML, atomically).
 pub fn install_agent(config: &AutoModeConfig) -> Result<(), AutoModeError> {
     let path = config.plist_path();
@@ -746,12 +756,7 @@ pub fn install_agent(config: &AutoModeConfig) -> Result<(), AutoModeError> {
         if let Some(dir) = config.log_file.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        let mut bytes = Vec::new();
-        plist::Value::Dictionary(agent_plist(config))
-            .to_writer_xml(&mut bytes)
-            .map_err(|e| FiosError::internal(e.to_string()))?;
-        bytes.push(b'\n');
-        fios_host::fsx::write_atomic(&path, &bytes)
+        fios_host::fsx::write_atomic(&path, &agent_plist_xml(config)?)
     };
     write().map_err(|e| {
         AutoModeError::new(

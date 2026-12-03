@@ -290,7 +290,12 @@ async fn dry_run_json_matches_the_golden_shape() {
     for name in ["on-dry-run.json", "off-dry-run.json"] {
         let text = std::fs::read_to_string(repo_file(&format!("tests/golden/swift/json/{name}"))).unwrap();
         let golden: serde_json::Value = serde_json::from_str(&text).unwrap();
-        let keys = |v: &serde_json::Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+        // Sorted: a whole-workspace build turns on serde_json's preserve_order.
+        let keys = |v: &serde_json::Value| {
+            let mut k = v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+            k.sort();
+            k
+        };
         assert_eq!(keys(&ours), keys(&golden));
         assert!(golden["blockedBy"].is_null() && ours["blockedBy"].is_null());
     }
@@ -349,11 +354,10 @@ async fn upgrades_a_swift_helper() {
 #[test]
 fn plist_matches_the_swift_file() {
     let mut c = AutoModeConfig::new("/Users/USER/.local/bin/fast-ios", DEFAULT_LABEL_FOR_TEST, None);
+    // Rendered, not installed: a Mac refuses to create /Users/USER.
     c.log_file = PathBuf::from("/Users/USER/Library/Logs/fast-ios.log");
-    c.launch_agents_folder = tempfile::tempdir().unwrap().keep();
     c.helper_arguments = vec![LEGACY_AGENT_ARGUMENT.into()];
-    install_agent(&c).unwrap();
-    let ours = std::fs::read_to_string(c.plist_path()).unwrap();
+    let ours = String::from_utf8(agent_plist_xml(&c).unwrap()).unwrap();
     let golden = std::fs::read_to_string(repo_file("tests/golden/swift/state/extra/dev.fast-ios.auto.plist")).unwrap();
     assert_eq!(ours, golden);
 
@@ -365,7 +369,6 @@ fn plist_matches_the_swift_file() {
     let args: Vec<&str> =
         d.get("ProgramArguments").unwrap().as_array().unwrap().iter().map(|v| v.as_string().unwrap()).collect();
     assert_eq!(args, ["/Users/USER/.local/bin/fast-ios", "daemon"]);
-    let _ = std::fs::remove_dir_all(&c.launch_agents_folder);
 }
 
 const DEFAULT_LABEL_FOR_TEST: &str = agent_ids::DEFAULT_LABEL;
