@@ -1912,6 +1912,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "fios-engine"
+version = "1.0.0"
+dependencies = [
+ "fios-cache",
+ "fios-core",
+ "fios-daemon",
+ "fios-fake",
+ "fios-host",
+ "fios-inspect",
+ "fios-lease",
+ "fios-mcp",
+ "fios-ops",
+ "fios-proto",
+ "fios-shot",
+ "fios-sim",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
 name = "fios-fake"
 version = "1.0.0"
 dependencies = [
