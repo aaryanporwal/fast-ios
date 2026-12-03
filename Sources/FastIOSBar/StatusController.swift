@@ -15,6 +15,11 @@ final class StatusController: NSObject, NSWindowDelegate {
     private var panel: NSPanel?
     private var hosting: NSView?
     private var outsideClick: Any?
+    /// When the panel last closed. A click on the icon while the panel is
+    /// open makes the panel resign key first, which closes it; the click's
+    /// action then arrives with the panel already hidden and must not open
+    /// it again.
+    private var closedAt: Date?
     /// `--keep-open`: clicks elsewhere do not close the window (for tests).
     var keepOpen = false
 
@@ -55,7 +60,7 @@ final class StatusController: NSObject, NSWindowDelegate {
 
     private func render(_ content: MenuBarLabel.Content) {
         guard let button = item.button else { return }
-        button.image = AppBundle.menuBarImage(filled: content.symbol == "hare.fill")
+        button.image = AppBundle.menuBarImage(filled: content.filled)
         if let text = content.text {
             let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
             button.attributedTitle = NSAttributedString(string: " " + text, attributes: [.font: font])
@@ -74,7 +79,7 @@ final class StatusController: NSObject, NSWindowDelegate {
         let button = NSButton(title: "", target: nil, action: nil)
         button.isBordered = false
         button.imagePosition = .imageLeading
-        button.image = AppBundle.menuBarImage(filled: content.symbol == "hare.fill")
+        button.image = AppBundle.menuBarImage(filled: content.filled)
         button.contentTintColor = dark ? .white : .black
         let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
         button.attributedTitle = NSAttributedString(string: content.text.map { " " + $0 } ?? "",
@@ -94,7 +99,14 @@ final class StatusController: NSObject, NSWindowDelegate {
     // MARK: Panel
 
     @objc func toggle() {
-        if panel?.isVisible == true { close() } else { open() }
+        if panel?.isVisible == true {
+            close()
+        } else if let closedAt, Date().timeIntervalSince(closedAt) < 0.3 {
+            // This click already closed the panel (see `closedAt`).
+            self.closedAt = nil
+        } else {
+            open()
+        }
     }
 
     func open() {
@@ -124,6 +136,7 @@ final class StatusController: NSObject, NSWindowDelegate {
 
     func close() {
         let wasOpen = panel?.isVisible == true
+        if wasOpen { closedAt = Date() }
         panel?.orderOut(nil)
         item.button?.highlight(false)
         if let outsideClick { NSEvent.removeMonitor(outsideClick) }

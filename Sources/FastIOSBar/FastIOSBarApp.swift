@@ -77,7 +77,8 @@ enum MenuBarLabel {
     }
 
     struct Content: Equatable {
-        var symbol: String
+        /// Filled while a light simulator runs, outlined otherwise.
+        var filled: Bool
         var text: String?
         var accessibility: String
     }
@@ -103,7 +104,7 @@ enum MenuBarLabel {
         if slim == 0 { spoken = "fast-ios, no light simulators running" }
         else if let savings { spoken = "fast-ios, about \(Bytes.short(savings.saved)) saved by \(sims)" }
         else { spoken = "fast-ios, \(sims) running" }
-        return Content(symbol: slim > 0 ? "hare.fill" : "hare", text: text, accessibility: spoken)
+        return Content(filled: slim > 0, text: text, accessibility: spoken)
     }
 }
 

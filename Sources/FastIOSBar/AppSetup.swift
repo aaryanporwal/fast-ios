@@ -15,15 +15,22 @@ enum AppBundle {
         return FileManager.default.isExecutableFile(atPath: url.path) ? url : nil
     }
 
-    /// The tiger template for the menu bar; the hare symbol in builds that
-    /// are not bundled.
+    /// The tiger's line work (the menu-bar template image), nil in builds
+    /// that are not bundled.
+    static var tiger: NSImage? {
+        guard let image = Bundle.main.image(forResource: "MenuBarIcon") else { return nil }
+        image.isTemplate = true
+        return image
+    }
+
+    /// The tiger template for the menu bar; a paw print in builds that are
+    /// not bundled.
     static func menuBarImage(filled: Bool) -> NSImage? {
-        if let image = Bundle.main.image(forResource: "MenuBarIcon") {
-            image.isTemplate = true
+        if let image = tiger {
             image.size = NSSize(width: 18, height: 18)
             return image
         }
-        let image = NSImage(systemSymbolName: filled ? "hare.fill" : "hare", accessibilityDescription: nil)
+        let image = NSImage(systemSymbolName: filled ? "pawprint.fill" : "pawprint", accessibilityDescription: nil)
         image?.isTemplate = true
         return image
     }
