@@ -119,7 +119,7 @@ impl FiosError {
     }
 
     /// `{"schemaVersion": 1, "error": {...}}`, what `--json` prints and
-    /// what an MCP tool returns as `structuredContent` with `isError`.
+    /// what an MCP tool returns as its text content with `isError`.
     pub fn to_json(&self) -> Value {
         let mut top = Map::new();
         top.insert("schemaVersion".into(), Value::from(SCHEMA_VERSION));
