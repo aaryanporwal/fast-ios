@@ -10,7 +10,7 @@ use fios_fake::FakeSim;
 use super::*;
 
 fn fixture() -> PathBuf {
-    PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/FastIOSCoreTests/Fixtures/Sample.app"))
+    PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures/Sample.app"))
 }
 
 /// A private state folder, disabled-store root and empty app cache for the

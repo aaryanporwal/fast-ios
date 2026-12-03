@@ -485,7 +485,7 @@ mod tests {
 
     #[test]
     fn otool_fixture_lines_yield_system_frameworks_only() {
-        let text = include_str!("../../../tests/FastIOSCoreTests/Fixtures/otool-L.txt");
+        let text = include_str!("../../../tests/fixtures/otool-L.txt");
         let names: BTreeSet<String> = text.lines().filter_map(system_framework).collect();
         assert_eq!(names, ["Foundation", "PhotosUI", "StoreKit"].map(String::from).into());
     }

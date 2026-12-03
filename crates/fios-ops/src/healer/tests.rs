@@ -20,7 +20,7 @@ fn map() -> ServiceMap {
 }
 
 fn lines() -> Vec<String> {
-    std::fs::read_to_string(repo_file("tests/FastIOSCoreTests/Fixtures/heal-log.txt"))
+    std::fs::read_to_string(repo_file("tests/fixtures/heal-log.txt"))
         .unwrap()
         .lines()
         .map(str::to_string)

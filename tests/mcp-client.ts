@@ -3,7 +3,7 @@
 // envelope, each tool listing, and each structuredContent against the tool's
 // outputSchema. Prints a transcript; exits 1 on the first failed check.
 //
-//   bun run tests/mcp-client.ts --bin .build/debug/fast-ios --set <device set> \
+//   bun run tests/mcp-client.ts --bin target/debug/fast-ios --set <device set> \
 //     --simulator <UDID in that set> --app <built .app>
 //
 // The simulator must be one you created: the script slims it, boots it,

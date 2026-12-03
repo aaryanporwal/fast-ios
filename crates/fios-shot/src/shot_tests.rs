@@ -7,7 +7,7 @@ use fios_fake::FakeSim;
 use std::sync::{Arc, OnceLock};
 
 fn fixture() -> PathBuf {
-    PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/FastIOSCoreTests/Fixtures/Sample.app"))
+    PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures/Sample.app"))
 }
 
 /// Copies a folder tree, keeping modification dates (like `simctl install`).
