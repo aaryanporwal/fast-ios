@@ -424,7 +424,7 @@ pub async fn run(ctx: &Ctx, words: &[String]) -> Result<i32> {
             output::progress(l);
         }
     };
-    let log: &dyn Fn(&str) = if ctx.verbose { &output::progress } else { &plain };
+    let log: engine::Log<'_> = if ctx.verbose { &output::progress } else { &plain };
     let out = engine::run_app(ctx, &r, log).await?;
     let app_path = s(&out, "app");
     let app = std::path::Path::new(app_path)

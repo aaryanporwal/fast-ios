@@ -200,7 +200,7 @@ fn flags_that_need_a_value_say_so() {
 }
 
 #[test]
-#[ignore = "needs the lease engine (wave 2)"]
+#[ignore = "needs the release tool (fios-mcp wiring)"]
 fn release_of_a_simulator_that_is_not_leased() {
     let r = run(&["release", "ABC"]);
     assert_eq!(r.status, 1);
@@ -208,7 +208,6 @@ fn release_of_a_simulator_that_is_not_leased() {
 }
 
 #[test]
-#[ignore = "needs the service catalog for --keep names (wave 2)"]
 fn unknown_keep_lists_the_categories() {
     let r = run(&["profile", "/nonexistent.app", "--keep", "widgetz"]);
     assert_eq!(r.status, 64);
@@ -216,7 +215,6 @@ fn unknown_keep_lists_the_categories() {
 }
 
 #[test]
-#[ignore = "needs auto mode's plan (wave 2)"]
 fn on_dry_run_from_path_finds_its_own_program() {
     let dir = temp();
     let r = run_in(&["on", "--dry-run", "--set", dir.path().to_str().unwrap()], &dir.path().join("state"), &[]);
@@ -226,7 +224,6 @@ fn on_dry_run_from_path_finds_its_own_program() {
 }
 
 #[test]
-#[ignore = "needs the uninstall leftovers (wave 2)"]
 fn uninstall_dry_run_lists_and_changes_nothing() {
     let dir = temp();
     let state = dir.path().join("state");
@@ -238,7 +235,7 @@ fn uninstall_dry_run_lists_and_changes_nothing() {
 }
 
 #[test]
-#[ignore = "needs leases and memory admission (wave 2)"]
+#[ignore = "needs the lease tool (fios-mcp wiring)"]
 fn lease_and_run_stop_within_seconds_when_memory_is_short() {
     let dir = temp();
     let env = [("FASTIOS_RESERVE_MB", "99999999")];
