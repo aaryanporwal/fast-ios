@@ -1,3 +1,5 @@
-//! The fast-ios menu bar app, drawn with GPUI.
+//! The `FastIOSBar` binary: see the `fios_bar` library.
 
-fn main() {}
+fn main() {
+    fios_bar::main();
+}

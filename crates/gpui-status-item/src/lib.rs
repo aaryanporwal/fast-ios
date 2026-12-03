@@ -1,1 +1,281 @@
-//! A macOS menu bar status item for GPUI apps.
+//! A macOS menu bar status item for [GPUI](https://www.gpui.rs) apps.
+//!
+//! GPUI draws windows; it has no API for the menu bar's status items
+//! ("menu bar extras"). This crate adds one, and (with the `gpui` feature)
+//! the usual behaviour around it: a click on the item opens a borderless
+//! GPUI popup anchored under it, a second click or a click anywhere else
+//! closes it, and the popup window is dropped when it closes so a menu bar
+//! app keeps nothing but the item resident.
+//!
+//! ```toml
+//! [dependencies]
+//! gpui-status-item = { version = "0.1", features = ["gpui"] }
+//! ```
+//!
+//! # Layers
+//!
+//! - [`StatusItem`] is the `NSStatusItem` itself: a template image, an
+//!   optional live text label in the menu bar font with monospaced digits,
+//!   a tooltip, a click callback, the highlight, and where the item is on
+//!   screen ([`StatusItem::anchor`]). It has no GPUI dependency, so it builds
+//!   and type-checks without GPUI's Metal toolchain.
+//! - [`geometry`] is plain math: where a popup of a given size goes under an
+//!   [`Anchor`], on any display, notched or not. It is shared by both layers
+//!   and tested on every platform.
+//! - `StatusItemPopup` (feature `gpui`) owns the GPUI side: it opens a
+//!   `WindowKind::PopUp` window at the right display and position, toggles on
+//!   clicks, closes on Escape, when the window loses focus, or on a click in
+//!   another app, keeps the item highlighted while open, and resizes the
+//!   window to its content while keeping the top edge under the menu bar.
+//!
+//! - [`login_item`] (feature `login-item`) turns "Open at login" on and off
+//!   for the running app bundle, which most menu bar apps offer.
+//!
+//! On platforms other than macOS every constructor returns
+//! [`Error::Unsupported`], so an app can fall back to a normal window with
+//! one code path.
+//!
+//! # Threading
+//!
+//! AppKit objects live on the main thread. [`StatusItem::new`] returns
+//! [`Error::NotMainThread`] elsewhere. GPUI runs its app on the main thread,
+//! so calling it from GPUI code is always fine.
+
+#![warn(missing_docs)]
+
+pub mod geometry;
+#[cfg(feature = "login-item")]
+pub mod login_item;
+#[cfg(feature = "gpui")]
+mod popup;
+
+#[cfg(target_os = "macos")]
+mod macos;
+
+use raw_window_handle::HasWindowHandle;
+
+pub use geometry::{Anchor, Placement, Point, Rect, Size};
+#[cfg(feature = "gpui")]
+pub use popup::{OpenError, PopupEvent, PopupOptions, StatusItemPopup, content_height_probe, fit_window_height};
+
+/// Why a status item could not be made.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Error {
+    /// Status items exist on macOS only.
+    Unsupported,
+    /// AppKit objects must be created on the main thread.
+    NotMainThread,
+    /// The status bar returned an item without a button (it never does on
+    /// supported macOS versions).
+    NoButton,
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Error::Unsupported => write!(f, "menu bar status items exist on macOS only"),
+            Error::NotMainThread => write!(f, "a status item must be created on the main thread"),
+            Error::NoButton => write!(f, "the status bar returned an item without a button"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// An image for the menu bar, from PNG data.
+///
+/// Give one PNG per scale (for example an 18×18 and a 36×36 file for a
+/// 18 pt icon); AppKit picks the one that matches the display.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TemplateImage {
+    /// PNG files, any order.
+    pub representations: Vec<Vec<u8>>,
+    /// The size the image is drawn at, in points.
+    pub size: (f64, f64),
+    /// A template image is drawn in the menu bar's text colour (black or
+    /// white, dimmed when the item is disabled), using only its alpha.
+    pub is_template: bool,
+}
+
+impl TemplateImage {
+    /// A template image of `size` points from PNG data at one or more scales.
+    pub fn from_pngs<I, B>(pngs: I, size: (f64, f64)) -> Self
+    where
+        I: IntoIterator<Item = B>,
+        B: Into<Vec<u8>>,
+    {
+        Self { representations: pngs.into_iter().map(Into::into).collect(), size, is_template: true }
+    }
+}
+
+/// What the item shows.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Label {
+    /// The icon.
+    pub image: Option<TemplateImage>,
+    /// Text after the icon, in the menu bar font with monospaced digits so a
+    /// live figure does not jitter as it changes.
+    pub text: Option<String>,
+    /// Hover text.
+    pub tooltip: Option<String>,
+}
+
+/// A status item in the system menu bar. Removed from the menu bar when
+/// dropped.
+pub struct StatusItem {
+    #[cfg(target_os = "macos")]
+    inner: macos::StatusItem,
+    #[cfg(not(target_os = "macos"))]
+    _never: std::convert::Infallible,
+}
+
+impl StatusItem {
+    /// Adds an item to the right end of the menu bar. `on_click` runs on the
+    /// main thread when the item is pressed (on mouse down, like the
+    /// system's own items).
+    ///
+    /// Keep `on_click` cheap and non-reentrant: it runs inside AppKit's event
+    /// handling. Forwarding to a channel, as `StatusItemPopup` does, is the
+    /// pattern for GPUI apps.
+    pub fn new(on_click: impl Fn() + 'static) -> Result<Self, Error> {
+        #[cfg(target_os = "macos")]
+        {
+            Ok(Self { inner: macos::StatusItem::new(Box::new(on_click))? })
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = on_click;
+            Err(Error::Unsupported)
+        }
+    }
+
+    /// Replaces the icon, the text and the tooltip.
+    pub fn set_label(&self, label: &Label) {
+        #[cfg(target_os = "macos")]
+        self.inner.set_label(label);
+        #[cfg(not(target_os = "macos"))]
+        let _ = label;
+    }
+
+    /// Draws the button pressed, as the system does while an item's menu is
+    /// open.
+    pub fn set_highlighted(&self, highlighted: bool) {
+        #[cfg(target_os = "macos")]
+        self.inner.set_highlighted(highlighted);
+        #[cfg(not(target_os = "macos"))]
+        let _ = highlighted;
+    }
+
+    /// Shows or hides the item without removing it.
+    pub fn set_visible(&self, visible: bool) {
+        #[cfg(target_os = "macos")]
+        self.inner.set_visible(visible);
+        #[cfg(not(target_os = "macos"))]
+        let _ = visible;
+    }
+
+    /// Where the item is: its display, the display's visible frame, the
+    /// button's frame and the notch, in display-local top-left points.
+    /// `None` while the menu bar has not placed the item yet.
+    pub fn anchor(&self) -> Option<Anchor> {
+        #[cfg(target_os = "macos")]
+        {
+            self.inner.anchor()
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            None
+        }
+    }
+
+    /// The item can be seen: it is on a display, not under the camera
+    /// notch, and the menu bar it is in is not covered. A full menu bar on a
+    /// notched Mac puts new items under the notch, and menu bar managers move
+    /// hidden items off screen; an app can then show its UI another way.
+    pub fn is_visible(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        {
+            self.inner.is_visible()
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            false
+        }
+    }
+
+    /// The button's frame in global top-left points (from the top-left of
+    /// the primary display), the space `screencapture -R` takes.
+    pub fn rect_in_global_top_left(&self) -> Option<Rect> {
+        #[cfg(target_os = "macos")]
+        {
+            self.inner.rect_in_global_top_left()
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            None
+        }
+    }
+
+    /// Calls `handler` on every mouse down in *other* apps, or stops when
+    /// `None`. Popups use it to close on a click elsewhere even when their
+    /// window never became key.
+    pub fn set_outside_click_handler(&self, handler: Option<Box<dyn Fn()>>) {
+        #[cfg(target_os = "macos")]
+        self.inner.set_outside_click_handler(handler);
+        #[cfg(not(target_os = "macos"))]
+        let _ = handler;
+    }
+
+    /// `label` drawn as this item would draw it, on a 24 pt strip in the
+    /// light or dark menu bar colour, as PNG data. For documentation
+    /// screenshots: the real item may be hidden under the notch.
+    pub fn render_label_png(&self, label: &Label, dark: bool) -> Option<Vec<u8>> {
+        #[cfg(target_os = "macos")]
+        {
+            self.inner.render_label_png(label, dark)
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = (label, dark);
+            None
+        }
+    }
+}
+
+/// The platform window number (`NSWindow.windowNumber`) of a window, for
+/// tools such as `screencapture -l`. `None` off macOS.
+pub fn window_number(window: &impl HasWindowHandle) -> Option<isize> {
+    #[cfg(target_os = "macos")]
+    {
+        macos::window_number(window)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = window;
+        None
+    }
+}
+
+/// Recomputes a transparent window's shadow from what it has drawn, so the
+/// shadow follows rounded corners. Call after the first frame.
+pub fn invalidate_shadow(window: &impl HasWindowHandle) {
+    #[cfg(target_os = "macos")]
+    macos::invalidate_shadow(window);
+    #[cfg(not(target_os = "macos"))]
+    let _ = window;
+}
+
+/// Changes a window's height while its top edge stays where it is (AppKit
+/// keeps the bottom edge otherwise). Returns false when the platform cannot
+/// do it, so the caller can fall back to GPUI's `Window::resize`.
+pub fn set_height_keeping_top(window: &impl HasWindowHandle, height: f64) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        macos::set_height_keeping_top(window, height)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (window, height);
+        false
+    }
+}
