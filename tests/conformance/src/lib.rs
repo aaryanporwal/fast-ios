@@ -23,6 +23,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+pub mod cases;
+pub use cases::{Case, cases};
+
 /// The binary under test, from `FASTIOS_BIN`.
 pub fn binary() -> Option<PathBuf> {
     let raw = std::env::var_os("FASTIOS_BIN").filter(|v| !v.is_empty())?;

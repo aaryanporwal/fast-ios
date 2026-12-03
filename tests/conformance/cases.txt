@@ -1,0 +1,11 @@
+# The command line behind each golden file in tests/golden/swift/, for files
+# the naming convention does not cover (see src/cases.rs):
+#
+#   help/<command>.txt   <command> --help   (help/main.txt: help)
+#   json/<command>.json  <command> --json --set {set}
+#   text/<command>.txt   <command> --set {set}
+#
+# One line per file: <path without extension> | <arguments>
+# {set} is replaced by an empty CoreSimulator device set. Every command runs
+# with a new, empty FASTIOS_STATE_DIR and FASTIOS_CACHE_DIR, as in
+# tests/golden/swift/CAPTURE-NOTES.txt.
