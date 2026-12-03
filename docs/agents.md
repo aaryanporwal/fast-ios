@@ -163,6 +163,28 @@ For one project only, put this in `.mcp.json` in the project folder
 }
 ```
 
+When the fast-ios daemon runs (after `fast-ios on`), `fast-ios mcp` passes
+the calls to it over one connection, held for the server's life: the
+leases the agent takes end the moment its MCP server exits, even after a
+crash. Without the daemon it does the work itself. The answers are the
+same either way.
+
+### MCP over HTTP
+
+The daemon also serves the same tools and resources over MCP Streamable
+HTTP at `http://127.0.0.1:47823/mcp`, for agents that connect to a URL
+instead of starting a command. It is there whenever the daemon runs.
+Each HTTP session is its own connection to the daemon, so its leases end
+when the session ends. `FASTIOS_MCP_PORT=<port>` in the daemon's
+environment changes the port; `FASTIOS_MCP_PORT=off` (or `0`) turns it
+off. For Claude Code:
+
+```bash
+claude mcp add --scope user --transport http fast-ios http://127.0.0.1:47823/mcp
+```
+
+Use either this or the `fast-ios mcp` command, not both.
+
 Add `"--set", "<path>"` to `args`, or pass `deviceSet` in a tool call, to use
 a separate set of simulators. Test the server with the scripted client in
 [`tests/mcp-client.ts`](../tests/mcp-client.ts) (needs `bun` and a simulator you
@@ -213,9 +235,11 @@ fast-ios leases --json        # who holds what, the pool, the queue, memory
 - **Safe for parallel callers:** state is in
   `~/Library/Application Support/fast-ios/leases.json`, changed only under
   `flock(2)` on `leases.lock`. The lock is never held across a start. The
-  commands work the same with or without the fast-ios daemon running: it
-  uses the same file and lock, frees leases whose owner is gone, and
-  reports each lease as an event (`fast-ios events`).
+  commands work the same with or without the fast-ios daemon running: when
+  it runs, `lease` and `run` ask it, it uses the same file and lock, frees
+  leases whose owner is gone, and reports each lease as an event
+  (`fast-ios events`). The owner rule above holds either way; the MCP
+  server binds its leases to its connection instead.
 - **Only its own simulators:** `lease` uses only simulators it created.
   `--allow-existing` adds stopped simulators that already exist; running
   ones are never taken, since a person may be using them.

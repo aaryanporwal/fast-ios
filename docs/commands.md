@@ -226,10 +226,15 @@ running daemon; without one it stops with exit code 1 and error code
 `daemon_unavailable`. `daemon` takes `--socket <path>` (default
 `fiosd.sock` in the state folder, or `FASTIOS_SOCKET`) and `--set`.
 
-Every other command works the same whether the daemon runs or not: the
-state files and the lease pool are shared. `FASTIOS_DAEMON=off` keeps the
-menu-bar app from using the daemon: it reads the simulators itself, as it
-does when there is no daemon. How the pieces fit: [architecture.md](architecture.md#the-daemon-and-direct-mode).
+Every other command works the same whether the daemon runs or not, with
+the same output. The commands that are also MCP tools (`status`, `lease`,
+`run`, `shot` and the others) ask the daemon when it runs and do the work
+themselves when it does not; the state files and the lease pool are
+shared either way. `FASTIOS_DAEMON=off` makes them, `fast-ios mcp` and the
+menu-bar app work without the daemon; `FASTIOS_DAEMON=require` makes the
+commands and `fast-ios mcp` fail with error code `daemon_unavailable`
+when it does not answer. The daemon also serves the MCP server over HTTP
+([agents.md](agents.md#mcp-over-http)). How the pieces fit: [architecture.md](architecture.md#the-daemon-and-direct-mode).
 
 ## Keep a service on
 

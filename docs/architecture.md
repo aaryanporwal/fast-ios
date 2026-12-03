@@ -2,10 +2,12 @@
 
 fast-ios is written in Rust. One daemon, `fiosd` (`fast-ios daemon`), owns
 every simulator on the Mac: leases, the warm pool, slimming, repairs and the
-event stream. Its clients speak `fios-proto` over a Unix socket. Without a
-daemon, or beside it, the same engine crates run in-process ("direct
-mode"). Today the menu bar app and `fast-ios events` are the daemon's
-clients; the other CLI commands and `fast-ios mcp` run in direct mode.
+event stream. The CLI's tool commands (`status`, `lease`, `run`, `shot`
+and the others that are also MCP tools), `fast-ios mcp`, `fast-ios events`
+and the menu bar app are its clients, over a Unix socket speaking
+`fios-proto`; MCP clients can also reach it over Streamable HTTP. Without
+the daemon (`fast-ios on` never ran), the CLI, the MCP server and the menu
+bar app run the same engine crates in-process ("direct mode").
 
 The only Swift left is the XCTest screen reader in
 `crates/fios-shot/runner/`, which `xcodebuild` compiles on the user's Mac at
@@ -29,7 +31,7 @@ Dependencies point one way, top to bottom:
 | `fios-fake` | A deterministic fake Mac for tests: scripted simctl, launchctl, xcodebuild, clock. |
 | `fios-daemon` | `fiosd`: the world in memory, socket server, connection-scoped leases, event bus, new-device watching, the LaunchAgent, the client side with direct-mode fallback, and the mount hook for extra servers (MCP over HTTP). The simulator work is behind its `Engine` trait. |
 | `fios-mcp` | The MCP server (rmcp): 16 tools, resources, progress notifications, stdio, and a Streamable HTTP service (feature `http`) for the daemon to mount. |
-| `fios-engine` | The engine behind every front end: `DirectBackend`, the MCP tools and resources over the engine crates in this process (`fast-ios mcp`, the CLI's `--json` tool commands), and `FiosEngine`, the daemon's `Engine` over the same crates. |
+| `fios-engine` | The engine behind every front end: `DirectBackend`, the MCP tools and resources over the engine crates in this process (direct mode); `DaemonBackend` (`remote`), the same tools as requests to the daemon (`fast-ios mcp` and the CLI's tool commands when it runs); `FiosEngine`, the daemon's `Engine` over the engine crates; and `McpHttp` (`mount`), MCP over Streamable HTTP inside the daemon. |
 | `fios-cli` | The `fast-ios` binary. |
 | `fios-bar` | The menu bar app, drawn with GPUI ([BUILDING.md](../crates/fios-bar/BUILDING.md)). |
 | `gpui-status-item` | A macOS menu bar status item for GPUI apps. |
@@ -57,29 +59,42 @@ Dependencies point one way, top to bottom:
   `direct`) never uses it, `require` (`required`, `on`, `1`, `true`,
   `yes`) makes `connect_or_direct` fail with error code
   `daemon_unavailable` when it does not answer. Unknown values mean
-  `auto`. The menu bar app honours `off` and otherwise treats every value
-  as `auto`: it starts in direct mode when there is no daemon, tries the
+  `auto`. The CLI's tool commands and `fast-ios mcp` follow it. The menu
+  bar app honours `off` and otherwise treats every value as `auto`: it starts in direct mode when there is no daemon, tries the
   socket again on each 5-second poll, and drops back to direct mode when
   the daemon goes away. `fast-ios events` needs the daemon whatever the
   policy.
 - **Shared leases.** Leases stay in `leases.json` under its lock in both
   modes, so direct-mode processes and the daemon see the same pool. A
   daemon client can bind a lease to its connection: it ends when the
-  connection closes, as do the client's subscriptions. A lease bound to a
-  process ends when that process exits.
+  connection closes, as do the client's subscriptions. `fast-ios mcp`
+  holds one connection for its life, so an agent's leases end the moment
+  its MCP server exits, even after a crash. The CLI exits right after each
+  call, so `fast-ios lease` and `run` through the daemon bind the lease to
+  the calling agent process instead (`--pid`, or the first ancestor that is
+  not a shell), as in direct mode. If the daemon restarts, the leases bound
+  to its connections are gone; `fast-ios mcp` reconnects on the next call
+  and fails with `daemon_unavailable` while it cannot.
 - **Events.** The daemon numbers every event (simulators appearing,
   booting, made light or full, repairs, leases, the pool, memory samples,
   log lines) and keeps recent ones for subscribers that reconnect.
   `fast-ios events` prints them.
-- **MCP.** `fast-ios mcp` serves the 16 tools over stdio with
-  `DirectBackend`, plus resources (`fast-ios://simulators`,
-  `fast-ios://logs`, `fast-ios://simulators/{udid}/log`,
-  `fast-ios://screenshots/last`, with subscriptions) and progress
-  notifications when the caller sends a progress token. `fios-mcp` also
-  has a Streamable HTTP service (one server per session, meant for a
-  loopback address), and `fios-daemon` has the mount hook to serve it, where each
-  MCP session would be one daemon connection; `fast-ios daemon` does not
-  mount it yet.
+- **MCP.** `fast-ios mcp` serves the 16 tools over stdio. With a daemon,
+  the tools the protocol has a request for (`status`, `slim`, `off`,
+  `measure`, `lease`, `release`, `leases`, `pool`, `heal`, `repairs`,
+  `shot`, `run`) go to it over one connection, and `profile`, `catalog`,
+  `apps` and `doctor` run in-process; without one, `DirectBackend` serves
+  them all. The `structuredContent` is the same JSON either way. It also
+  serves resources (`fast-ios://simulators`, `fast-ios://logs`,
+  `fast-ios://simulators/{udid}/log`, `fast-ios://screenshots/last`, with
+  subscriptions) and progress notifications when the caller sends a
+  progress token.
+- **MCP over HTTP.** The daemon also serves MCP over Streamable HTTP at
+  `http://127.0.0.1:47823/mcp`. `FASTIOS_MCP_PORT=<port>` (in the daemon's
+  environment) changes the port, and `FASTIOS_MCP_PORT=off` or `0` turns
+  it off. Each HTTP session gets its own daemon connection, opened at its
+  first tool call, so the leases a session takes end when the session
+  does.
 
 ## Rules
 

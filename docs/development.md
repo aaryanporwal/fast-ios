@@ -61,7 +61,12 @@ cargo run -p fios-cli -- events --json                        # in another termi
 ```
 
 `FASTIOS_SOCKET` moves the socket instead (both commands read it), and
-`fast-ios daemon --socket <path>` sets it for the daemon alone.
+`fast-ios daemon --socket <path>` sets it for the daemon alone. The
+daemon also serves MCP over HTTP on port 47823, which the installed
+daemon already uses: give the second one `FASTIOS_MCP_PORT=<another port>`
+or `FASTIOS_MCP_PORT=off`. With the same `FASTIOS_STATE_DIR`, the CLI's
+tool commands and `fast-ios mcp` use this daemon; `FASTIOS_DAEMON=off`
+makes them work without it.
 
 ### The conformance suite
 

@@ -7,7 +7,8 @@ unknown are `null`, never missing. Errors are JSON on stdout with exit code 1;
 `error.code` is one of `usage`, `invalid_arguments`, `simulator`, `app`,
 `command_failed`, `memory_pressure` (no simulator started: the Mac is short
 of memory), `queue_timeout` (other agents' simulators were still starting),
-`daemon_unavailable` (`events` found no running daemon), `internal`.
+`daemon_unavailable` (no daemon answered: `events` without one, or
+`FASTIOS_DAEMON=require`), `internal`.
 `memory_pressure` and `queue_timeout` exit 2. A refused `lease` is an answer, not an error:
 `"status": "refused"` with exit code 2.
 
