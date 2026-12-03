@@ -9,10 +9,10 @@
 #   Swift release's golden files.
 name: CI
 
+# Manual only for now, to save Actions minutes: run it from the Actions tab
+# (Run workflow) when needed. Checks run locally on the Mac meanwhile.
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
