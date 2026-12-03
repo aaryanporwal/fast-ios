@@ -121,6 +121,18 @@ mod imp {
         Some(String::from_utf8_lossy(&buf).into_owned())
     }
 
+    /// proc_pidpath: the executable's full path.
+    pub fn executable_path(pid: i32) -> Option<String> {
+        let mut buf = vec![0u8; 4096];
+        // SAFETY: the buffer is 4096 bytes (PROC_PIDPATHINFO_MAXSIZE) and we pass its size.
+        let n = unsafe { libc::proc_pidpath(pid, buf.as_mut_ptr() as *mut c_void, buf.len() as u32) };
+        if n <= 0 {
+            return None;
+        }
+        buf.truncate(n as usize);
+        Some(String::from_utf8_lossy(&buf).into_owned())
+    }
+
     /// phys_footprint: `top`'s MEM column, Activity Monitor's Memory.
     pub fn footprint(pid: i32) -> Option<i64> {
         let mut info = MaybeUninit::<libc::rusage_info_v4>::zeroed();
@@ -217,6 +229,10 @@ mod imp {
         std::fs::read(format!("/proc/{pid}/cmdline")).ok().map(|b| String::from_utf8_lossy(&b).replace('\0', " "))
     }
 
+    pub fn executable_path(pid: i32) -> Option<String> {
+        std::fs::read_link(format!("/proc/{pid}/exe")).ok().map(|p| p.to_string_lossy().into_owned())
+    }
+
     pub fn footprint(pid: i32) -> Option<i64> {
         let status = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
         let line = status.lines().find(|l| l.starts_with("VmRSS:"))?;
@@ -236,4 +252,4 @@ mod imp {
     }
 }
 
-pub use imp::{all_pids, arguments, footprint, memory, proc_info};
+pub use imp::{all_pids, arguments, executable_path, footprint, memory, proc_info};

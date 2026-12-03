@@ -41,6 +41,12 @@ pub enum FiosError {
     #[error("{command} did not finish within {seconds} s")]
     Timeout { command: String, seconds: u64 },
 
+    /// A simulator did not boot or answer (`sim_health::BootFailure`).
+    /// Code `internal`, like the Swift version; the lease pool matches on
+    /// it to retire the simulator and try another.
+    #[error("{0}")]
+    Boot(crate::sim_health::BootFailure),
+
     /// The work was cancelled (Ctrl-C, MCP `notifications/cancelled`).
     /// Code `cancelled`.
     #[error("cancelled")]
@@ -91,6 +97,14 @@ impl FiosError {
         Self::Coded { code: code.into(), message: message.into(), fields }
     }
 
+    /// The boot failure inside, if this is one.
+    pub fn boot_failure(&self) -> Option<&crate::sim_health::BootFailure> {
+        match self {
+            Self::Boot(f) => Some(f),
+            _ => None,
+        }
+    }
+
     /// The stable error code.
     pub fn code(&self) -> &str {
         match self {
@@ -101,7 +115,7 @@ impl FiosError {
             Self::CommandFailed { .. } | Self::Timeout { .. } => "command_failed",
             Self::Cancelled => "cancelled",
             Self::Coded { code, .. } => code,
-            Self::Io(_) | Self::Json(_) | Self::Internal(_) => "internal",
+            Self::Boot(_) | Self::Io(_) | Self::Json(_) | Self::Internal(_) => "internal",
         }
     }
 

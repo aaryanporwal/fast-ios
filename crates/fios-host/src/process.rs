@@ -91,6 +91,11 @@ pub fn arguments(pid: i32) -> Option<String> {
     sys::arguments(pid)
 }
 
+/// The process's executable, as a full path (proc_pidpath).
+pub fn executable_path(pid: i32) -> Option<String> {
+    sys::executable_path(pid)
+}
+
 /// phys_footprint in bytes.
 pub fn footprint(pid: i32) -> Option<i64> {
     sys::footprint(pid)
@@ -155,6 +160,7 @@ mod tests {
         let me = std::process::id() as i32;
         assert!(all().iter().any(|e| e.pid == me));
         assert!(footprint(me).unwrap_or(0) > 0);
+        assert!(executable_path(me).is_some_and(|p| p.starts_with('/')));
     }
 
     #[test]
