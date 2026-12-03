@@ -33,7 +33,7 @@ impl ScreenPixels {
         let h = (bitmap.height as usize * w / bitmap.width as usize).max(1);
         let small = png_io::resize(&bitmap, w as u32, h as u32, png_io::FAST)?;
         let mut pixels = small.to_rgba();
-        for px in pixels.chunks_exact_mut(4) {
+        for px in pixels.as_chunks_mut::<4>().0 {
             let a = px[3] as u32;
             if a != 255 {
                 for c in &mut px[..3] {
@@ -59,8 +59,10 @@ impl ScreenPixels {
         }
         let changed = self
             .pixels
-            .chunks_exact(4)
-            .zip(other.pixels.chunks_exact(4))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(other.pixels.as_chunks::<4>().0.iter())
             .filter(|(a, b)| {
                 let d = (a[0] as i32 - b[0] as i32).abs()
                     + (a[1] as i32 - b[1] as i32).abs()

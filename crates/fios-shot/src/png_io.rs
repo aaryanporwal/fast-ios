@@ -26,7 +26,7 @@ impl Bitmap {
             return self.data.clone();
         }
         let mut out = Vec::with_capacity(self.data.len() / 3 * 4);
-        for px in self.data.chunks_exact(3) {
+        for px in self.data.as_chunks::<3>().0 {
             out.extend_from_slice(&[px[0], px[1], px[2], 255]);
         }
         out
@@ -57,7 +57,9 @@ pub fn decode(bytes: &[u8]) -> Option<Bitmap> {
         png::ColorType::Rgb => (3, buf),
         png::ColorType::Rgba => (4, buf),
         png::ColorType::Grayscale => (3, buf.iter().flat_map(|&g| [g, g, g]).collect()),
-        png::ColorType::GrayscaleAlpha => (4, buf.chunks_exact(2).flat_map(|p| [p[0], p[0], p[0], p[1]]).collect()),
+        png::ColorType::GrayscaleAlpha => {
+            (4, buf.as_chunks::<2>().0.iter().flat_map(|p| [p[0], p[0], p[0], p[1]]).collect())
+        }
         png::ColorType::Indexed => return None, // EXPAND turns palettes into RGB(A)
     };
     if data.len() != w as usize * h as usize * channels as usize {
