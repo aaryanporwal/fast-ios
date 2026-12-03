@@ -85,14 +85,14 @@ test app on a simulator with every optional service off:
    `UIBackgroundModes`), the entitlements (from the code signature, and for
    simulator builds from the binary's `__TEXT,__entitlements` section, where
    Xcode puts them), and the system frameworks every binary in the bundle
-   links (`otool -L`).
-2. **Map to services.** [`CapabilityMap.swift`](../Sources/FastIOSCore/CapabilityMap.swift)
+   links (read from the Mach-O load commands, in-process).
+2. **Map to services.** [`data/capabilities.toml`](../data/capabilities.toml)
    is a data table. Each row is a trigger, the launchd labels it keeps, and a
    reason. For example: `NSPhotoLibraryUsageDescription` keeps `assetsd` and
    `assetsd.nebulad`; `aps-environment` or `remote-notification` keeps
    `apsd`; associated domains keep `swcd`; linking `StoreKit` keeps
    `storekitd` and Apple Media Services. Every other service in the
-   [catalog](../Sources/FastIOSCore/ServiceCatalog+Data.swift) is turned off.
+   [catalog](../data/catalog.toml) is turned off.
 3. **Write the launchd overrides.** `launchd_sim`, the simulator's first
    process, reads
    `/private/var/tmp/com.apple.CoreSimulator.SimDevice.<UDID>/disabled.plist`
@@ -110,7 +110,7 @@ test app on a simulator with every optional service off:
    launchd_sim also writes to `disabled.plist`, so the next start is light
    too, then `launchctl bootout system/<label>`, which stops it now. A
    disabled job does not come back. Eight at a time, about 15 s for the
-   general set ([LiveSlimmer.swift](../Sources/FastIOSCore/LiveSlimmer.swift)).
+   general set ([`live_slimmer.rs`](../crates/fios-sim/src/live_slimmer.rs)).
 6. **Repair.** macOS empties `/private/var/tmp` when the Mac restarts, so
    the overrides are lost. Every 30 s the background helper writes them again
    for each stopped simulator fast-ios recorded as light, and makes a
@@ -123,12 +123,20 @@ test app on a simulator with every optional service off:
 No private frameworks: only `xcrun simctl`, `launchctl` inside the
 simulator, `xcodebuild` for the `shot` tree, and files on disk.
 
+The background helper is the fast-ios daemon (`fast-ios daemon`), which
+`fast-ios on` installs as the LaunchAgent `dev.fast-ios.auto` and
+`fast-ios off` removes. Steps 6 and 7 and self-repair are its background
+work; it also shuts down idle pool simulators, frees leases whose owner
+is gone, and announces each change as an event
+(`fast-ios events` follows them). The crates and the socket:
+[architecture.md](architecture.md).
+
 ### Never turned off
 
 `backboardd`, `SpringBoard`, `sharingd`, `assistantd`, `gamed`, `locationd`,
 `securityd`, `trustd`, `runningboardd`, `lsd`, `installd`,
 `containermanagerd`, `tccd`, `mediaserverd`, `dasd`, and the other labels in
-[`NeverDisable.swift`](../Sources/FastIOSCore/NeverDisable.swift). Turning
+[`data/never-disable.toml`](../data/never-disable.toml). Turning
 them off stops the simulator from starting, hangs app launch, or breaks
 basic system UI. fast-ios leaves them out of every light set, and `off`
 turns them back on if another tool turned them off. `assistantd` and

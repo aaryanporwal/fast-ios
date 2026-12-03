@@ -14,7 +14,7 @@ background helper removed), then deletes fast-ios's settings folder, its
 cache and its log. It then lists what only you can remove, and how: the
 app and its login item, and the `fast-ios` command link (steps 2, 4 and 5
 below). It never deletes simulators, so the pool simulators (step 3) stay,
-and so do the app's settings (step 7).
+and so do the settings an older menu-bar app saved (step 7).
 
 ## By hand, step by step
 
@@ -26,9 +26,9 @@ You do every step. Run each command in any folder.
    fast-ios off
    ```
 
-   Every simulator goes back to full, and the background helper
-   (`~/Library/LaunchAgents/dev.fast-ios.auto.plist`) is stopped and
-   deleted. If you skip this, the helper keeps making new simulators light
+   Every simulator goes back to full, and the background helper (the
+   LaunchAgent `~/Library/LaunchAgents/dev.fast-ios.auto.plist`, which runs
+   `fast-ios daemon`) is stopped and deleted. If you skip this, the helper keeps making new simulators light
    after the app is gone.
 2. In the menu-bar app, turn off "Open at login", then click Quit. If the
    app is already gone, remove "fast-ios" in System Settings > General >
@@ -47,6 +47,7 @@ You do every step. Run each command in any folder.
 
    ```bash
    brew uninstall fast-ios
+   brew uninstall --cask fast-ios-app   # if you installed the app with Homebrew too
    ```
 
    Otherwise, remove the link the script or the app made:
@@ -64,16 +65,18 @@ You do every step. Run each command in any folder.
    rm -rf ~/Library/Application\ Support/fast-ios ~/Library/Caches/fast-ios ~/Library/Logs/fast-ios.log
    ```
 
-   That is the state folder (light sets, leases, what self-repair learned),
-   the compiled screen-tree reader and the app cache, and the helper's log. Do this after
-   step 1: the helper writes to the log while it runs.
-7. Delete the app's settings:
+   That is the state folder (light sets, leases, what self-repair learned,
+   the menu-bar app's settings in `bar.json`, the daemon's socket), the
+   compiled screen-tree reader and the app cache, and the helper's log. Do
+   this after step 1: the helper writes to the log while it runs.
+7. Delete the settings a menu-bar app from fast-ios 0.4 or earlier saved
+   (the current app reads them once, then keeps its own in `bar.json`):
 
    ```bash
    defaults delete dev.fast-ios.app
    ```
 
-   It answers "Domain 'dev.fast-ios.app' not found" if the app never saved
+   It answers "Domain 'dev.fast-ios.app' not found" if no such app saved
    any; that is fine.
 
 Left behind on purpose: each simulator's

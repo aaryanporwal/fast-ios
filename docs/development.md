@@ -4,9 +4,10 @@ Back to the [README](../README.md).
 
 ## Getting started
 
-You need [Rust](https://rustup.rs) (the toolchain version is in
-`Cargo.toml`, `rust-version`) and, on a Mac, Xcode with an iOS simulator
-runtime. Then, from the repository root, one command runs every check:
+You need [Rust](https://rustup.rs) (`rust-toolchain.toml` pins the
+toolchain, and rustup installs it on the first build) and, on a Mac, Xcode
+with an iOS simulator runtime. Then, from the repository root, one command
+runs every check:
 
 ```bash
 cargo xtask check
@@ -47,6 +48,26 @@ did not create, and deletes everything at the end. It uses
 `target/debug/fast-ios` unless you pass another binary (`cargo build -p
 fios-cli` first). Neither `cargo xtask check` nor CI runs it.
 
+### The daemon by hand
+
+To try the daemon without touching the one `fast-ios on` installed, give
+it a state folder and a set of simulators of its own, and point the other
+commands at the same state folder:
+
+```bash
+export FASTIOS_STATE_DIR=/tmp/fios-dev
+cargo run -p fios-cli -- daemon --set /tmp/fios-dev/devices   # serves /tmp/fios-dev/fiosd.sock until Ctrl-C
+cargo run -p fios-cli -- events --json                        # in another terminal, same FASTIOS_STATE_DIR
+```
+
+`FASTIOS_SOCKET` moves the socket instead (both commands read it), and
+`fast-ios daemon --socket <path>` sets it for the daemon alone. The
+daemon also serves MCP over HTTP on port 47823, which the installed
+daemon already uses: give the second one `FASTIOS_MCP_PORT=<another port>`
+or `FASTIOS_MCP_PORT=off`. With the same `FASTIOS_STATE_DIR`, the CLI's
+tool commands and `fast-ios mcp` use this daemon; `FASTIOS_DAEMON=off`
+makes them work without it.
+
 ### The conformance suite
 
 `tests/conformance` (crate `fios-conformance`) runs any `fast-ios` binary
@@ -79,13 +100,16 @@ need something from your Mac and are skipped without it:
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every pull request and every push to
-`main`: a Linux job (`cargo fmt`, `cargo clippy`, `cargo test` on the
-default members) and a macOS job (`cargo xtask check`).
+`.github/workflows/ci.yml` has a Linux job (`cargo fmt`, `cargo clippy`,
+`cargo test` on the default members) and a macOS job (`cargo xtask check`).
+For now it runs only when started by hand (Actions tab, Run workflow), not
+on pull requests or pushes, so `cargo xtask check` before each push (the
+pre-push hook) is the check that counts.
 
 ## Building the app and a release
 
 ```bash
+cargo build --release               # target/release/fast-ios, the command alone (no menu bar app)
 cargo xtask bundle                  # target/bundle/fast-ios.app and dist/fast-ios-<version>.zip (universal)
 cargo xtask bundle --arch native    # this Mac's architecture only, faster
 cargo xtask dmg                     # dist/fast-ios-<version>.dmg from the bundled app
@@ -93,8 +117,8 @@ cargo xtask version                 # the version, from Cargo.toml [workspace.pa
 ```
 
 `bundle` builds `fios-cli` and `fios-bar` for `aarch64-apple-darwin` and
-`x86_64-apple-darwin` (add them once with `rustup target add
-aarch64-apple-darwin x86_64-apple-darwin`), joins each pair with `lipo`, and
+`x86_64-apple-darwin` (`rust-toolchain.toml` lists both targets, so rustup
+adds them), joins each pair with `lipo`, and
 assembles `fast-ios.app`: the menu bar app is `Contents/MacOS/FastIOSBar`
 and the `fast-ios` command is `Contents/MacOS/fast-ios`. It signs the
 command first, then the app. The zip holds `fast-ios.app` at its top level,
@@ -107,6 +131,12 @@ which is what `packaging/install.sh` downloads.
 | `NOTARY_PROFILE` | A `notarytool` keychain profile. With it (or the next three), `bundle` notarizes and staples the app, and `dmg` the DMG. Needs `SIGN_IDENTITY`. |
 | `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` | Notarization credentials, instead of a keychain profile. |
 | `ARCHS` | Old name for `--arch`, such as `arm64`. |
+
+The menu bar app is `crates/fios-bar` (GPUI);
+[its BUILDING.md](../crates/fios-bar/BUILDING.md) covers running it on its
+own, with canned data or against a daemon. Building it compiles Metal
+shaders with `xcrun metal`, so full Xcode must be selected, not only the
+Command Line Tools.
 
 The DMG window's background (`packaging/dmg/background.tiff`) and the app
 icon (`packaging/app/AppIcon.icns`) are committed images. The window layout

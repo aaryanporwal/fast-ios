@@ -26,8 +26,8 @@ cleanup() {
 trap cleanup EXIT
 
 rm -rf "$work"; mkdir -p "$work/bin" "$work/sims" "$work/state"
-(cd "$repo" && swift build -c release >/dev/null)
-cp "$repo/.build/release/fast-ios" "$work/bin/fast-ios"
+(cd "$repo" && cargo build --release --locked -p fios-cli >/dev/null)
+cp "$repo/target/release/fast-ios" "$work/bin/fast-ios"
 touch "$work/state/welcomed"
 udid=$(xcrun simctl --set "$work/sims" create "iPhone 18 Pro" \
   com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro com.apple.CoreSimulator.SimRuntime.iOS-27-0)

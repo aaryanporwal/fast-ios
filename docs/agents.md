@@ -105,9 +105,16 @@ files are in [`plugins/fast-ios`](../plugins/fast-ios).
 
 The MCP server offers the same commands as tools: `run`, `doctor`, `lease`,
 `release`, `leases`, `heal`, `repairs`, `status`, `profile`, `slim`, `off`,
-`measure`, `catalog`, `shot` and `pool`, each with a JSON Schema for input
-and output (`structuredContent`). It speaks MCP over stdio (JSON-RPC 2.0,
-one message per line). The skill,
+`measure`, `catalog`, `shot`, `apps` and `pool`, each with a JSON Schema for
+input and output (`structuredContent`). It speaks MCP over stdio (JSON-RPC
+2.0, one message per line). It also offers resources an agent can read or
+subscribe to without a tool call: `fast-ios://simulators` (the `status`
+JSON), `fast-ios://logs` (what fast-ios did: leases, light sets, repairs,
+starts; newest last), `fast-ios://simulators/{udid}/log` (one simulator's
+part of it) and `fast-ios://screenshots/last` (the last `shot`: its JSON,
+then the PNG). A tool call that carries a progress token gets progress
+notifications (waiting for memory, building, starting, installing, and so
+on), and `notifications/cancelled` stops the call and the tools it runs. The skill,
 [`plugins/fast-ios/skills/fast-ios/SKILL.md`](../plugins/fast-ios/skills/fast-ios/SKILL.md),
 is the same file the plugin uses. Install fast-ios first. You do all of
 these steps. Steps 1 to 3 are for Claude Code without the plugin.
@@ -155,6 +162,28 @@ For one project only, put this in `.mcp.json` in the project folder
   }
 }
 ```
+
+When the fast-ios daemon runs (after `fast-ios on`), `fast-ios mcp` passes
+the calls to it over one connection, held for the server's life: the
+leases the agent takes end the moment its MCP server exits, even after a
+crash. Without the daemon it does the work itself. The answers are the
+same either way.
+
+### MCP over HTTP
+
+The daemon also serves the same tools and resources over MCP Streamable
+HTTP at `http://127.0.0.1:47823/mcp`, for agents that connect to a URL
+instead of starting a command. It is there whenever the daemon runs.
+Each HTTP session is its own connection to the daemon, so its leases end
+when the session ends. `FASTIOS_MCP_PORT=<port>` in the daemon's
+environment changes the port; `FASTIOS_MCP_PORT=off` (or `0`) turns it
+off. For Claude Code:
+
+```bash
+claude mcp add --scope user --transport http fast-ios http://127.0.0.1:47823/mcp
+```
+
+Use either this or the `fast-ios mcp` command, not both.
 
 Add `"--set", "<path>"` to `args`, or pass `deviceSet` in a tool call, to use
 a separate set of simulators. Test the server with the scripted client in
@@ -205,8 +234,12 @@ fast-ios leases --json        # who holds what, the pool, the queue, memory
   pool simulators beyond `FASTIOS_MAX_IDLE` (1) are shut down.
 - **Safe for parallel callers:** state is in
   `~/Library/Application Support/fast-ios/leases.json`, changed only under
-  `flock(2)` on `leases.lock`. The lock is never held across a start. No
-  daemon.
+  `flock(2)` on `leases.lock`. The lock is never held across a start. The
+  commands work the same with or without the fast-ios daemon running: when
+  it runs, `lease` and `run` ask it, it uses the same file and lock, frees
+  leases whose owner is gone, and reports each lease as an event
+  (`fast-ios events`). The owner rule above holds either way; the MCP
+  server binds its leases to its connection instead.
 - **Only its own simulators:** `lease` uses only simulators it created.
   `--allow-existing` adds stopped simulators that already exist; running
   ones are never taken, since a person may be using them.
