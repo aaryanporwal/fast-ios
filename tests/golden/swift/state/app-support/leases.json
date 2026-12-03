@@ -1,0 +1,80 @@
+{
+  "leases" : {
+    "109F2FBD-9D9A-4E13-83CC-938C59710A83" : {
+      "deviceSet" : "",
+      "expiresAt" : "2026-12-03T06:38:35Z",
+      "leasedAt" : "2026-12-03T04:37:39Z",
+      "owner" : "claude[97736]",
+      "ownerProcess" : {
+        "name" : "claude",
+        "pid" : 97736,
+        "startTime" : 1796271637.2196
+      },
+      "preparer" : {
+        "name" : "fast-ios",
+        "pid" : 21746,
+        "startTime" : 1796272659.262019
+      },
+      "profileName" : "auto: OtherApp.app",
+      "status" : "ready",
+      "udid" : "109F2FBD-9D9A-4E13-83CC-938C59710A83"
+    }
+  },
+  "pool" : {
+    "102182C2-DFA7-421F-BF80-58BC54F593C9" : {
+      "adopted" : false,
+      "createdAt" : "2026-11-15T14:05:24Z",
+      "deviceSet" : "\/private\/tmp\/claude-501\/-Users-USER-code-project\/af47e892-85a1-4d1f-a418-768da588b154\/scratchpad\/mcpset",
+      "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo",
+      "draining" : false,
+      "name" : "fast-ios-lease-4093ce84",
+      "runtime" : "com.apple.CoreSimulator.SimRuntime.iOS-27-1",
+      "udid" : "102182C2-DFA7-421F-BF80-58BC54F593C9"
+    },
+    "109F2FBD-9D9A-4E13-83CC-938C59710A83" : {
+      "adopted" : false,
+      "createdAt" : "2026-12-03T04:37:39Z",
+      "deviceSet" : "",
+      "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+      "draining" : false,
+      "name" : "fast-ios-lease-980f9a89",
+      "runtime" : "com.apple.CoreSimulator.SimRuntime.iOS-26-5",
+      "udid" : "109F2FBD-9D9A-4E13-83CC-938C59710A83"
+    },
+    "2D69AB5F-B08B-455E-A43B-935D06A821D0" : {
+      "adopted" : false,
+      "createdAt" : "2026-11-24T11:26:56Z",
+      "deviceSet" : "",
+      "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation",
+      "draining" : false,
+      "idleSince" : "2026-11-24T11:38:35Z",
+      "name" : "fast-ios-lease-ebce41af",
+      "runtime" : "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+      "udid" : "2D69AB5F-B08B-455E-A43B-935D06A821D0"
+    },
+    "30AFA81B-9657-41E3-93C7-691DCAA358F6" : {
+      "adopted" : false,
+      "createdAt" : "2026-11-15T15:33:46Z",
+      "deviceSet" : "\/tmp\/claude-501\/-Users-USER-code-project\/af47e892-85a1-4d1f-a418-768da588b154\/scratchpad\/mcpset2",
+      "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro",
+      "draining" : false,
+      "name" : "fast-ios-lease-9f499b3b",
+      "runtime" : "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+      "udid" : "30AFA81B-9657-41E3-93C7-691DCAA358F6"
+    },
+    "DBB7F803-7B3B-4D00-9F56-8FB80FB9742E" : {
+      "adopted" : false,
+      "createdAt" : "2026-11-24T11:18:19Z",
+      "deviceSet" : "",
+      "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-14-Pro-Max",
+      "draining" : false,
+      "idleSince" : "2026-11-24T11:38:32Z",
+      "name" : "fast-ios-lease-685eadd0",
+      "runtime" : "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+      "udid" : "DBB7F803-7B3B-4D00-9F56-8FB80FB9742E"
+    }
+  },
+  "queue" : [
+
+  ]
+}

@@ -1,0 +1,20 @@
+fast-ios uninstall [--dry-run]
+
+Remove every trace of fast-ios: turn it off, delete its files, and say what is left for you.
+
+Runs `fast-ios off` (every simulator back to full, the background helper
+removed), then deletes fast-ios's settings folder, its cache and its log. It
+lists what only you can remove: the app and the `fast-ios` command link.
+Simulators are never deleted.
+
+OPTIONS
+  --dry-run     List what would be removed, and change nothing.
+  --set <path>  Use a custom CoreSimulator device set.
+  --json        Print JSON on stdout (errors too).
+  --help        Show help for the command.
+  --no-color    Plain text, no colour (also NO_COLOR=1).
+
+EXAMPLES
+  $ fast-ios uninstall --dry-run
+  $ fast-ios uninstall
+

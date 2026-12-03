@@ -1,0 +1,15 @@
+fast-ios completions <zsh|fish|bash>
+
+Print a shell completion script.
+
+OPTIONS
+  --set <path>  Use a custom CoreSimulator device set.
+  --json        Print JSON on stdout (errors too).
+  --help        Show help for the command.
+  --no-color    Plain text, no colour (also NO_COLOR=1).
+
+EXAMPLES
+  $ fast-ios completions zsh > ~/.zfunc/_fast-ios
+  $ fast-ios completions fish > ~/.config/fish/completions/fast-ios.fish
+  $ fast-ios completions bash > /opt/homebrew/etc/bash_completion.d/fast-ios
+
