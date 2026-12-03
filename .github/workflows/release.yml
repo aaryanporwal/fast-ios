@@ -47,13 +47,6 @@ jobs:
         with:
           ref: ${{ inputs.tag || github.ref }}
 
-      - name: Tag matches the version in Cargo.toml
-        run: |
-          version=$(scripts/version.sh)
-          [ "v$version" = "$TAG" ] || { echo "Tag $TAG does not match version $version in Cargo.toml [workspace.package]."; exit 1; }
-          [ -s "docs/releases/$version.md" ] || { echo "No release notes: write docs/releases/$version.md before tagging."; exit 1; }
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin, x86_64-apple-darwin
@@ -61,6 +54,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: release
+
+      - name: Tag matches the version in Cargo.toml
+        run: |
+          version=$(cargo xtask version)
+          [ "v$version" = "$TAG" ] || { echo "Tag $TAG does not match version $version in Cargo.toml [workspace.package]."; exit 1; }
+          [ -s "docs/releases/$version.md" ] || { echo "No release notes: write docs/releases/$version.md before tagging."; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
 
       # A temporary keychain with the Developer ID certificate, when the
       # secrets are set. It is deleted with the runner.

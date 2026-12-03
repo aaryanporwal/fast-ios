@@ -23,7 +23,7 @@ fn roomy() -> MemoryStatus {
 }
 
 fn fixture() -> PathBuf {
-    PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/FastIOSCoreTests/Fixtures/Sample.app"))
+    PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures/Sample.app"))
 }
 
 fn sample(first: f64, cold: f64, slim: Option<f64>, before: &str, after: &str) -> Sample {

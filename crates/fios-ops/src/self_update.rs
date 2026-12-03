@@ -354,8 +354,11 @@ mod tests {
             method("/Users/me/Applications/fast-ios.app/Contents/MacOS/fast-ios"),
             Method::App { folder: "/Users/me/Applications".into() }
         );
-        assert_eq!(method("/Users/me/code/fast-ios/.build/debug/fast-ios"), Method::Other);
-        assert_eq!(method("/Users/me/.build/fast-ios.app/Contents/MacOS/FastIOSBar"), Method::Other);
+        assert_eq!(method("/Users/me/code/fast-ios/target/debug/fast-ios"), Method::Other);
+        assert_eq!(
+            method("/Users/me/code/fast-ios/target/bundle/fast-ios.app/Contents/MacOS/FastIOSBar"),
+            Method::Other
+        );
     }
 
     /// Compares versions by number, with or without a leading v.

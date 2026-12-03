@@ -1,8 +1,9 @@
 # Building and checking FastIOSBar
 
 `fios-bar` is the fast-ios menu bar app, drawn with GPUI
-(`gpui-pre` 0.3.15) and gpui-component 0.12.0. It replaces the SwiftUI app in
-`Sources/FastIOSBar`.
+(`gpui-pre` 0.3.15) and gpui-component 0.12.0. It replaces the SwiftUI app
+of fast-ios 0.4.2 and below; where this file compares with "the Swift app",
+it means the menu bar app of the 0.4.2 release.
 
 ## Toolchain
 
@@ -23,6 +24,16 @@ On Linux, install the X11/Wayland and font development packages GPUI needs
 libxcb1-dev` and friends). There is no menu bar item on Linux: the panel opens
 in a normal window.
 
+## The app bundle
+
+`cargo run` starts the bare binary. The real app, `fast-ios.app` with
+`Contents/MacOS/FastIOSBar`, the `fast-ios` command beside it, the icons
+from `packaging/app/` and its Info.plist (`LSUIElement`, bundle id
+`dev.fast-ios.app`), comes from `cargo xtask bundle --arch native`
+(`target/bundle/fast-ios.app`; see `docs/development.md`). The Homebrew
+formula (`packaging/homebrew/fast-ios.rb`) assembles the same bundle in its
+prefix.
+
 ## Running
 
 ```sh
@@ -40,6 +51,11 @@ Where the data comes from (`src/source/`):
   the simulators every 5 seconds as the Swift app did. Each poll also tries
   the socket, and the app moves to the daemon as soon as it answers (and
   back to direct mode when it goes away). `FASTIOS_DAEMON=off` stays direct.
+- `FASTIOS_DAEMON=require`: the daemon alone, as for the CLI. While it does
+  not answer, the list area says why ("fiosd is not running, …"), simulator
+  actions are refused with the next step `fast-ios on`, and the app keeps
+  trying the socket (backing off up to 10 seconds) and connects when it
+  answers. It never reads the simulators itself.
 
 The helper switch runs `fast-ios on` / `off` (the command line tool beside
 the app binary, else `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`,
@@ -98,7 +114,7 @@ Status item and popup:
    follows it in the menu bar font with steady digits. A `cargo run` build
    (no app bundle) shows the SF Symbol `pawprint` instead, filled while a
    light simulator runs, and the same paw in the panel's switch row, as the
-   Swift app did under `swift run`.
+   Swift app did when run outside its bundle.
 2. Clicking the tiger opens the panel directly under it, centred, 6 pt below
    the bottom of the menu bar (not of the shorter button), with rounded
    corners, a hairline border and a shadow that follows the corners. Behind
@@ -147,9 +163,10 @@ App and system:
     System Settings at Login Items & Extensions.
 16. Quit with the helper on asks once (in the footer) and remembers the answer;
     "Turn Off and Quit" quits after the helper is off.
-17. Side by side with the Swift app: the empty panel and the error panel are
-    the same height (244 and 330 pt with the Swift app's texts), titles are
-    as heavy, and the loading placeholders are visible grey bars.
+17. Side by side with the Swift app (the fast-ios 0.4.2 release from
+    GitHub): the empty panel and the error panel are the same height (244
+    and 330 pt with the Swift app's texts), titles are as heavy, and the
+    loading placeholders are visible grey bars.
 18. `--label-snapshots /tmp/labels` writes six PNGs that look like the real
     item.
 19. `--open-menu` prints a `panel-window` number that `screencapture -l` can

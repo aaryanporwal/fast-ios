@@ -380,3 +380,43 @@ fn the_daemon_only_source_reports_a_missing_daemon_and_refuses_actions() {
     });
     source.stop();
 }
+
+#[test]
+fn require_policy_reports_a_missing_daemon_instead_of_working_directly() {
+    let dir = hermetic().join("require-absent");
+    let source = AutoSource::with_spawner(dir.join("absent.sock"), DaemonPolicy::Require, Some(Arc::new(FakeMac)));
+    let (sink, mut rx) = channel();
+    source.start(sink);
+    futures::executor::block_on(async {
+        assert_eq!(rx.next().await, Some(BarEvent::Connection(Connection::Connecting)));
+        match rx.next().await {
+            Some(BarEvent::Connection(Connection::Unavailable(reason))) => assert!(reason.contains("fiosd")),
+            other => panic!("unexpected {other:?}"),
+        }
+    });
+    source.perform(ActionId(4), BarAction::MakeFull { udid: "U".into() });
+    futures::executor::block_on(async {
+        match rx.next().await {
+            Some(BarEvent::ActionFinished { id, outcome: Err(e) }) => {
+                assert_eq!(id, ActionId(4));
+                assert!(e.next_step.unwrap().contains("fast-ios on"));
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+    });
+    source.stop();
+}
+
+#[tokio::test]
+async fn require_policy_uses_the_daemon_when_it_answers() {
+    let dir = hermetic().join("require-present");
+    std::fs::create_dir_all(&dir).unwrap();
+    let socket = dir.join("fiosd.sock");
+    let _daemon = TestDaemon::start(&socket, BarEngine::default());
+    let source = AutoSource::with_spawner(socket, DaemonPolicy::Require, Some(Arc::new(FakeMac)));
+    let (sink, mut rx) = channel();
+    source.start(sink);
+    assert_eq!(next_event(&mut rx).await, BarEvent::Connection(Connection::Connecting));
+    assert_eq!(next_event(&mut rx).await, BarEvent::Connection(Connection::Connected));
+    source.stop();
+}

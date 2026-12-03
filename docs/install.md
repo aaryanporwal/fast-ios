@@ -33,25 +33,31 @@ with Rust (`cargo xtask bundle --arch native`, which needs Xcode too)
 instead of downloading it; `FASTIOS_SRC=<folder>` builds a checkout you
 already have.
 
-**Homebrew, for developers.** The formula builds the `fast-ios` command
-from source with Rust on your Mac, so there is no warning:
+**Homebrew, for developers.** Builds fast-ios from source with Rust on
+your Mac, also with no warning, and installs both the command and the
+menu-bar app. The build needs full Xcode selected (the menu-bar app's Metal
+shaders are compiled with `xcrun metal`); Homebrew installs Rust for it:
 
 ```bash
 brew install aaryanporwal/fast-ios/fast-ios
 ```
 
-The menu-bar app is a separate cask, the DMG from the release, installed
-into Applications:
+Homebrew cannot put apps in `/Applications` or open them, so the menu-bar app
+stays at `$(brew --prefix)/opt/fast-ios/fast-ios.app` and there is no tiger in
+the menu bar until you open it once:
 
 ```bash
-brew install --cask aaryanporwal/fast-ios/fast-ios-app
+open "$(brew --prefix)/opt/fast-ios/fast-ios.app"
 ```
 
-The app carries its own copy of the command
-(`fast-ios.app/Contents/MacOS/fast-ios`), so the cask alone is enough if you
-link that copy into your `PATH`; the cask's message says how.
-`brew upgrade fast-ios` updates the command, `brew upgrade --cask
-fast-ios-app` the app.
+`fast-ios` reminds you while it is not open. To find it in Spotlight and
+Launchpad, add an alias to Applications (it survives upgrades):
+
+```bash
+osascript -e "tell application \"Finder\" to make alias file to POSIX file \"$(brew --prefix)/opt/fast-ios/fast-ios.app\" at POSIX file \"/Applications\""
+```
+
+`brew upgrade fast-ios` updates both the command and the app.
 
 **Or download the app.** Open the DMG from the
 [latest release](https://github.com/aaryanporwal/fast-ios/releases/latest) and
@@ -86,9 +92,9 @@ fast-ios was installed:
   the app by rename, restarts the background helper on the new version, and
   reopens the menu-bar app if it was open.
 - **Homebrew:** runs `brew upgrade aaryanporwal/fast-ios/fast-ios` (the
-  command), then moves the background helper to the new version (Homebrew
-  deletes the old version's folder, which the helper ran from). The cask
-  is updated by `brew upgrade --cask fast-ios-app`.
+  command and the menu-bar app), then moves the background helper to the
+  new version (Homebrew deletes the old version's folder, which the helper
+  ran from). If the menu-bar app is open, quit it and open it again.
 - **Built from a checkout:** it cannot update itself and says so; `git pull`
   and build again (see below), or use the one-line install.
 

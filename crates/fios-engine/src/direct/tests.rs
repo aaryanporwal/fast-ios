@@ -91,7 +91,7 @@ fn assert_keys_like_golden(name: &str, out: &Value, lists: &[&str]) {
 }
 
 fn sample_app() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/FastIOSCoreTests/Fixtures/Sample.app")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/Sample.app")
 }
 
 fn recorder() -> (Arc<Mutex<Vec<ProgressUpdate>>>, Progress) {

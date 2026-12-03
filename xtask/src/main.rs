@@ -35,8 +35,8 @@ TASKS
       Print the version from Cargo.toml [workspace.package].
 
 ENVIRONMENT
-  FASTIOS_BUILD        build number (default: the git commit count); the
-                       binaries see it at compile time as FASTIOS_BUILD
+  FASTIOS_BUILD        build number, the app's CFBundleVersion (default:
+                       the git commit count)
   SIGN_IDENTITY        codesign identity (default: ad hoc, \"-\")
   NOTARY_PROFILE       notarytool keychain profile, or all three of:
   APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD

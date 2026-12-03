@@ -14,8 +14,9 @@
 //! `status`, debounced, which arrives as a new `Snapshot`.
 //!
 //! [`DaemonSource`] is the daemon alone (it shows "not running" while there
-//! is none, as `FASTIOS_DAEMON=require` asks); the app normally uses
-//! [`super::auto::AutoSource`], which falls back to direct mode.
+//! is none); the app uses [`super::auto::AutoSource`], which falls back to
+//! direct mode, except under `FASTIOS_DAEMON=require`, where it behaves as
+//! [`DaemonSource`].
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
@@ -89,8 +90,10 @@ impl BarSource for DaemonSource {
     }
 }
 
-/// Connect, run a session, and reconnect with backoff, forever.
-async fn run(opts: ClientOptions, mut commands: Commands) {
+/// Connect, run a session, and reconnect with backoff, forever. Never
+/// works without the daemon: while it is away the list area says why and
+/// simulator actions are refused.
+pub(crate) async fn run(opts: ClientOptions, mut commands: Commands) {
     let Some(sink) = wait_for_start(&mut commands).await else { return };
     sink.send(BarEvent::Connection(Connection::Connecting));
     let mut backoff = Backoff::new(Duration::from_millis(500), Duration::from_secs(10));

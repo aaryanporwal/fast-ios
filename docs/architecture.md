@@ -9,9 +9,12 @@ and the menu bar app are its clients, over a Unix socket speaking
 the daemon (`fast-ios on` never ran), the CLI, the MCP server and the menu
 bar app run the same engine crates in-process ("direct mode").
 
-The only Swift left is the XCTest screen reader in
+The only Swift that ships is the XCTest screen reader in
 `crates/fios-shot/runner/`, which `xcodebuild` compiles on the user's Mac at
-run time. Cargo never builds it.
+run time. Cargo never builds it. A few maintainer tools run by hand on a
+Mac are Swift scripts too: `scripts/write-ds-store.swift` (the DMG window
+layout, until `packaging/dmg/DS_Store` is committed), `scripts/privacy-probe`
+and the demo's captions in `docs/demo`.
 
 ## Crates
 
@@ -59,11 +62,13 @@ Dependencies point one way, top to bottom:
   `direct`) never uses it, `require` (`required`, `on`, `1`, `true`,
   `yes`) makes `connect_or_direct` fail with error code
   `daemon_unavailable` when it does not answer. Unknown values mean
-  `auto`. The CLI's tool commands and `fast-ios mcp` follow it. The menu
-  bar app honours `off` and otherwise treats every value as `auto`: it starts in direct mode when there is no daemon, tries the
-  socket again on each 5-second poll, and drops back to direct mode when
-  the daemon goes away. `fast-ios events` needs the daemon whatever the
-  policy.
+  `auto`. The CLI's tool commands and `fast-ios mcp` follow it. So does
+  the menu bar app: under `auto` it starts in direct mode when there is no
+  daemon, tries the socket again on each 5-second poll, and drops back to
+  direct mode when the daemon goes away; under `require` it never works
+  directly, says why the daemon cannot be reached, refuses simulator
+  actions and reconnects when the daemon answers. `fast-ios events` needs
+  the daemon whatever the policy.
 - **Shared leases.** Leases stay in `leases.json` under its lock in both
   modes, so direct-mode processes and the daemon see the same pool. A
   daemon client can bind a lease to its connection: it ends when the

@@ -126,7 +126,7 @@ which is what `packaging/install.sh` downloads.
 
 | Variable | What it does |
 | --- | --- |
-| `FASTIOS_BUILD` | The build number (`CFBundleVersion`). Default: the git commit count. The release workflow uses a UTC time stamp. The binaries see it at compile time: `option_env!("FASTIOS_BUILD")`. |
+| `FASTIOS_BUILD` | The build number (`CFBundleVersion`). Default: the git commit count. The release workflow uses a UTC time stamp. |
 | `SIGN_IDENTITY` | The codesign identity, such as `Developer ID Application: ...`. Default: ad hoc (`-`), which runs on this Mac only. |
 | `NOTARY_PROFILE` | A `notarytool` keychain profile. With it (or the next three), `bundle` notarizes and staples the app, and `dmg` the DMG. Needs `SIGN_IDENTITY`. |
 | `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` | Notarization credentials, instead of a keychain profile. |
@@ -155,9 +155,13 @@ dmg`, and attaches the zip and the DMG to the release. It signs and
 notarizes when the repository secrets listed at the top of that file are
 set.
 
-`packaging/homebrew/fast-ios.rb` (formula, the command, built from source
-with cargo) and `packaging/homebrew/fast-ios-app.rb` (cask, the menu bar app
-from the DMG) are drafts for the tap repository.
+`packaging/homebrew/fast-ios.rb` is the draft formula for the tap
+repository. It builds `fios-cli` and `fios-bar` with cargo on the user's Mac
+(so nothing is quarantined), installs `bin/fast-ios`, and assembles
+`fast-ios.app` in the formula's prefix with the same layout, Info.plist and
+resources as `cargo xtask bundle`; an xtask test fails when the two drift
+apart. `fast-ios` finds that app (`fios_ops::homebrew_app`) to remind the
+user to open it, and `fast-ios update` upgrades it with the formula.
 
 ## The demo recording
 

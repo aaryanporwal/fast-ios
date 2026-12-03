@@ -188,7 +188,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     fn fixture(name: &str) -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/FastIOSCoreTests/Fixtures").join(name)
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures").join(name)
     }
 
     fn copy_dir(from: &Path, to: &Path) {
