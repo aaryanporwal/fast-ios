@@ -140,11 +140,8 @@ Command Line Tools.
 
 The DMG window's background (`packaging/dmg/background.tiff`) and the app
 icon (`packaging/app/AppIcon.icns`) are committed images. The window layout
-is a `.DS_Store` file: `dmg` copies `packaging/dmg/DS_Store` into the image
-when it is committed; until then it writes one with
-`scripts/write-ds-store.swift` (which needs `swift`). To commit the layout,
-run `cargo xtask dmg --save-ds-store` once on a Mac, check the DMG window,
-commit `packaging/dmg/DS_Store`, and remove `scripts/write-ds-store.swift`.
+is the committed `.DS_Store` file `packaging/dmg/DS_Store`, which `dmg`
+copies into the image.
 
 To release: set the version in `Cargo.toml` (`[workspace.package]`) and in
 both `plugins/*/.claude-plugin/plugin.json` (`cargo xtask check` fails until

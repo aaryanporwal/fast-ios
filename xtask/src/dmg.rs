@@ -3,11 +3,7 @@
 //!
 //! The background (packaging/dmg/background.tiff) is committed. The window
 //! layout (icon places, background, size) is a `.DS_Store` at the volume
-//! root. When packaging/dmg/DS_Store is committed, it is copied in as is.
-//! Until then, scripts/write-ds-store.swift writes one at build time when
-//! `swift` is on PATH; `--save-ds-store` keeps that file in
-//! packaging/dmg/DS_Store so it can be committed and the Swift script
-//! removed.
+//! root, committed as packaging/dmg/DS_Store and copied in as is.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -17,14 +13,12 @@ use crate::util::{self, Result, fail, usage};
 
 const VOLUME: &str = "fast-ios";
 const DS_STORE: &str = "packaging/dmg/DS_Store";
-const WRITE_DS_STORE: &str = "scripts/write-ds-store.swift";
 
 pub fn run(args: &[String]) -> Result {
-    let (mut build, mut save) = (false, false);
+    let mut build = false;
     for a in args {
         match a.as_str() {
             "--build" => build = true,
-            "--save-ds-store" => save = true,
             other => return Err(usage(format!("dmg has no option `{other}`"))),
         }
     }
@@ -32,7 +26,7 @@ pub fn run(args: &[String]) -> Result {
     if build {
         bundle::run(&[])?;
     }
-    dmg(save)
+    dmg()
 }
 
 /// Detaches the volume and removes the work folder, however the task ends.
@@ -49,7 +43,7 @@ fn mount_point() -> String {
     format!("/Volumes/{VOLUME}")
 }
 
-fn dmg(save_ds_store: bool) -> Result {
+fn dmg() -> Result {
     let root = util::root();
     let app = bundle::app_path();
     if !app.is_dir() {
@@ -82,7 +76,7 @@ fn dmg(save_ds_store: bool) -> Result {
     )?;
     util::run(util::cmd("hdiutil").args(["attach", "-quiet", "-noautoopen"]).arg(&rw))?;
 
-    layout(Path::new(&mount), save_ds_store)?;
+    layout(Path::new(&mount))?;
     util::run(&mut util::cmd("sync"))?;
     let _ = util::cmd("chflags").args(["hidden", &format!("{mount}/.background")]).status();
     util::run(util::cmd("hdiutil").args(["detach", "-quiet", &mount]))?;
@@ -114,24 +108,12 @@ fn dmg(save_ds_store: bool) -> Result {
     util::run(util::cmd("shasum").args(["-a", "256"]).arg(&dmg).arg(&zip))
 }
 
-/// Writes the window layout into the mounted read-write volume.
-fn layout(mount: &Path, save: bool) -> Result {
-    let root = util::root();
-    let committed = root.join(DS_STORE);
-    let target = mount.join(".DS_Store");
-    if committed.is_file() {
-        println!("dmg: window layout from {DS_STORE}");
-        bundle::copy(&committed, &target)?;
-    } else if util::have("swift") && root.join(WRITE_DS_STORE).is_file() {
-        println!("dmg: no {DS_STORE} yet; writing the window layout with {WRITE_DS_STORE}");
-        util::run(util::cmd("swift").arg(WRITE_DS_STORE).arg(mount))?;
-    } else {
-        println!("dmg: warning: no {DS_STORE} and no swift; the DMG opens without its window layout");
-        return Ok(());
+/// Copies the committed window layout into the mounted read-write volume.
+fn layout(mount: &Path) -> Result {
+    let committed = util::root().join(DS_STORE);
+    if !committed.is_file() {
+        return Err(fail(format!("no {DS_STORE}; the DMG window layout is missing")));
     }
-    if save {
-        bundle::copy(&target, &committed)?;
-        println!("dmg: saved the window layout to {DS_STORE}; commit it");
-    }
-    Ok(())
+    println!("dmg: window layout from {DS_STORE}");
+    bundle::copy(&committed, &mount.join(".DS_Store"))
 }

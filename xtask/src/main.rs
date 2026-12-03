@@ -22,10 +22,10 @@ TASKS
   bundle [--arch universal|arm64|x86_64|native]
       Build fast-ios.app (target/bundle/fast-ios.app) and
       dist/fast-ios-<version>.zip. Default: universal.
-  dmg [--build] [--save-ds-store]
-      Build dist/fast-ios-<version>.dmg from target/bundle/fast-ios.app.
-      --build runs `bundle` first. --save-ds-store copies the window layout
-      written at build time to packaging/dmg/DS_Store, to commit.
+  dmg [--build]
+      Build dist/fast-ios-<version>.dmg from target/bundle/fast-ios.app,
+      with the window layout from packaging/dmg/DS_Store. --build runs
+      `bundle` first.
   check [--conformance]
       Plugin hook test, plugin versions, directory skill, cargo fmt, clippy
       with warnings as errors, cargo test, and the conformance suite when
