@@ -6,10 +6,12 @@
 //! `FASTIOS_BIN`, or without the golden files, every test returns early with
 //! a note on stderr, so `cargo test` stays green on any machine.
 //!
-//! Every command runs the safe way the golden files were captured: a new,
-//! empty state folder (`FASTIOS_STATE_DIR`) and cache folder, no colour, and
-//! `--set` pointed at an empty device set where a command touches
-//! simulators, so no real simulator, lease or pool is read or changed.
+//! Every command runs the safe way the golden files were captured: its own
+//! state folder (`FASTIOS_STATE_DIR`, a fresh copy of the golden
+//! `state/app-support`), an empty cache folder, no colour, and `--set`
+//! pointed at an empty device set for the commands that would trim or
+//! change pool simulators (`leases`, `pool`). Only read-only and dry-run
+//! commands are run, so no real simulator, lease or setting is changed.
 //!
 //! This module holds the pieces: finding the binary and the golden files,
 //! running a command in a sandbox, normalising text, comparing JSON by
