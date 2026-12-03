@@ -1891,21 +1891,21 @@ name = "fios-daemon"
 version = "1.0.0"
 dependencies = [
  "chrono",
- "fios-cache",
  "fios-core",
+ "fios-fake",
  "fios-host",
- "fios-lease",
- "fios-ops",
  "fios-proto",
- "fios-shot",
- "fios-sim",
  "futures",
  "notify",
+ "plist",
+ "pretty_assertions",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "tokio-util",
  "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -1915,9 +1915,17 @@ dependencies = [
  "chrono",
  "fios-core",
  "fios-host",
+ "hex",
+ "plist",
+ "pretty_assertions",
+ "rand 0.10.4",
+ "rand_pcg",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -2022,6 +2030,7 @@ version = "1.0.0"
 dependencies = [
  "chrono",
  "fios-core",
+ "pretty_assertions",
  "schemars",
  "serde",
  "serde_json",

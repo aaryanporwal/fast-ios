@@ -10,11 +10,8 @@ publish.workspace = true
 [dependencies]
 fios-core.workspace = true
 fios-host.workspace = true
-fios-sim.workspace = true
-fios-lease.workspace = true
-fios-cache.workspace = true
-fios-shot.workspace = true
-fios-ops.workspace = true
+# The engine crates (fios-sim, fios-lease, fios-cache, fios-shot, fios-ops)
+# join here when the next wave implements `Engine` over them.
 fios-proto.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
@@ -24,6 +21,14 @@ tracing.workspace = true
 futures.workspace = true
 chrono.workspace = true
 notify.workspace = true
+plist.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+fios-fake.workspace = true
+tempfile.workspace = true
+pretty_assertions.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 
 [lints]
 workspace = true

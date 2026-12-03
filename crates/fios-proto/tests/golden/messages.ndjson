@@ -1,0 +1,68 @@
+{"client":{"kind":"mcp","label":"checkout-tests","name":"fast-ios","process":{"name":"node","pid":4242,"startTime":1764738000.25},"version":"1.0.0"},"minProtocol":1,"protocol":1,"type":"hello"}
+{"capabilities":["events","leases.connection"],"connection":3,"daemonVersion":"1.0.0","instance":"i-1","pid":900,"protocol":1,"startedAt":"2026-12-03T04:59:00Z","type":"welcome"}
+{"error":{"code":"protocol_mismatch","message":"too old","nextStep":"Update fast-ios"},"type":"rejected"}
+{"id":5,"type":"cancel"}
+{"id":5,"progress":{"message":"Booting iPhone 18 Pro…"},"type":"progress"}
+{"id":6,"progress":{"data":{"event":"repaired","label":"com.apple.assetsd"}},"type":"progress"}
+{"id":8,"reply":{"error":{"code":"memory_pressure","message":"No simulator was started","nextStep":"Run fast-ios down"}},"type":"response"}
+{"id":100,"request":{"method":"ping"},"type":"request"}
+{"id":101,"request":{"method":"status","params":{"refresh":true}},"type":"request"}
+{"id":102,"request":{"method":"leases","params":{"deviceSet":"/tmp/set"}},"type":"request"}
+{"id":103,"request":{"method":"lease_acquire","params":{"app":"build/MyApp.app","bind":{"kind":"connection"},"maxPressure":"warning","needMB":1500,"owner":"agent-1","ttlSeconds":1800,"waitSeconds":300}},"type":"request"}
+{"id":104,"request":{"method":"lease_acquire","params":{"bind":{"kind":"process","pid":4242,"startTime":1764738000.25},"full":true,"keep":["photos"]}},"type":"request"}
+{"id":105,"request":{"method":"lease_release","params":{"shutdown":true,"udid":"U"}},"type":"request"}
+{"id":106,"request":{"method":"lease_renew","params":{"ttlSeconds":600,"udid":"U"}},"type":"request"}
+{"id":107,"request":{"method":"pool_get","params":{}},"type":"request"}
+{"id":108,"request":{"method":"pool_set","params":{"idleMinutes":15,"size":2}},"type":"request"}
+{"id":109,"request":{"method":"slim","params":{"app":"MyApp.app","simulator":"booted","strict":true}},"type":"request"}
+{"id":110,"request":{"method":"off","params":{"simulator":"U"}},"type":"request"}
+{"id":111,"request":{"method":"shutdown","params":{"simulator":"U"}},"type":"request"}
+{"id":112,"request":{"method":"run","params":{"app":"MyApp.app","bind":{"kind":"connection"},"grant":["photos"],"url":"myapp://settings"}},"type":"request"}
+{"id":113,"request":{"method":"shot","params":{"settleSeconds":2.5,"udid":"U"}},"type":"request"}
+{"id":114,"request":{"method":"heal","params":{"app":"com.example.app","seconds":60,"simulator":"U"}},"type":"request"}
+{"id":115,"request":{"method":"repairs","params":{"limit":20}},"type":"request"}
+{"id":116,"request":{"method":"savings","params":{}},"type":"request"}
+{"id":117,"request":{"method":"measure","params":{"detailed":true}},"type":"request"}
+{"id":118,"request":{"method":"subscribe","params":{"instance":"i-1","kinds":["simulator_booted","lease_released"],"sinceSeq":40,"snapshot":true}},"type":"request"}
+{"id":119,"request":{"method":"unsubscribe","params":{"subscription":9}},"type":"request"}
+{"id":120,"request":{"method":"shutdown_daemon","params":{"reason":"upgrade","restart":true}},"type":"request"}
+{"id":100,"reply":{"ok":{"method":"pong","result":{"connections":2,"daemonVersion":"1.0.0","inFlight":1,"uptimeSeconds":3600}}},"type":"response"}
+{"id":101,"reply":{"ok":{"method":"status","result":{"schemaVersion":1,"simulators":[]}}},"type":"response"}
+{"id":102,"reply":{"ok":{"method":"leases","result":{"leases":[{"boundTo":{"client":"mcp","connection":3,"kind":"connection","process":{"name":"node","pid":4242,"startTime":1764738000.25}},"lease":{"deviceSet":"","expiresAt":"2026-12-03T05:30:00Z","leasedAt":"2026-12-03T05:00:00Z","owner":"agent-1","ownerProcess":{"name":"node","pid":4242,"startTime":1764738000.25},"preparer":{"name":"fast-ios","pid":900,"startTime":1764738000},"profileName":"auto: MyApp.app","status":"ready","udid":"6F1C2A10-3B2D-4C5E-8F90-0123456789AB"},"remainingSeconds":1700}],"memory":{"availableMB":12000,"pressure":"normal","totalMB":36864},"pool":[{"adopted":false,"createdAt":"2026-12-03T04:00:00Z","deviceSet":"","deviceType":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro","draining":false,"name":"fast-ios-lease-1","runtime":"com.apple.CoreSimulator.SimRuntime.iOS-27-0","udid":"6F1C2A10-3B2D-4C5E-8F90-0123456789AB"}],"queue":[{"deviceSet":"","enqueuedAt":"2026-12-03T05:01:00Z","id":"8E0A","owner":"agent-2","process":{"name":"node","pid":4242,"startTime":1764738000.25}}]}}},"type":"response"}
+{"id":103,"reply":{"ok":{"method":"lease_acquired","result":{"boundTo":{"client":"mcp","connection":3,"kind":"connection","process":{"name":"node","pid":4242,"startTime":1764738000.25}},"lease":{"deviceSet":"","expiresAt":"2026-12-03T05:30:00Z","leasedAt":"2026-12-03T05:00:00Z","owner":"agent-1","ownerProcess":{"name":"node","pid":4242,"startTime":1764738000.25},"preparer":{"name":"fast-ios","pid":900,"startTime":1764738000},"profileName":"auto: MyApp.app","status":"ready","udid":"6F1C2A10-3B2D-4C5E-8F90-0123456789AB"},"output":{"schemaVersion":1,"status":"leased","udid":"U"},"status":"leased"}}},"type":"response"}
+{"id":104,"reply":{"ok":{"method":"lease_acquired","result":{"output":{"reason":"memory","schemaVersion":1,"status":"refused"},"status":"refused"}}},"type":"response"}
+{"id":105,"reply":{"ok":{"method":"lease_released","result":{"output":{"schemaVersion":1,"status":"released","udid":"U"},"released":true,"udid":"U"}}},"type":"response"}
+{"id":106,"reply":{"ok":{"method":"lease_renewed","result":{"expiresAt":"2026-12-03T06:00:00Z","udid":"U"}}},"type":"response"}
+{"id":107,"reply":{"ok":{"method":"pool","result":{"booted":[],"config":{"idleMinutes":15,"size":2},"free":["U"],"shortBecause":"memory pressure is warning"}}},"type":"response"}
+{"id":108,"reply":{"ok":{"method":"slim","result":{"schemaVersion":1}}},"type":"response"}
+{"id":109,"reply":{"ok":{"method":"off","result":{"schemaVersion":1}}},"type":"response"}
+{"id":110,"reply":{"ok":{"method":"shutdown","result":{"schemaVersion":1}}},"type":"response"}
+{"id":111,"reply":{"ok":{"method":"run","result":{"launched":true,"schemaVersion":1,"udid":"U"}}},"type":"response"}
+{"id":112,"reply":{"ok":{"method":"shot","result":{"schemaVersion":1,"screenshot":"/tmp/shot.png"}}},"type":"response"}
+{"id":113,"reply":{"ok":{"method":"heal","result":{"repairs":1,"schemaVersion":1}}},"type":"response"}
+{"id":114,"reply":{"ok":{"method":"repairs","result":{"repairs":[],"schemaVersion":1}}},"type":"response"}
+{"id":115,"reply":{"ok":{"method":"savings","result":{"schemaVersion":1}}},"type":"response"}
+{"id":116,"reply":{"ok":{"method":"measure","result":{"schemaVersion":1}}},"type":"response"}
+{"id":117,"reply":{"ok":{"method":"subscribed","result":{"instance":"i-1","lastSeq":41,"replayed":1,"snapshot":{"leases":[],"memory":{"availableMB":12000,"pressure":"normal","totalMB":36864},"pool":[{"adopted":false,"createdAt":"2026-12-03T04:00:00Z","deviceSet":"","deviceType":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro","draining":false,"name":"fast-ios-lease-1","runtime":"com.apple.CoreSimulator.SimRuntime.iOS-27-0","udid":"6F1C2A10-3B2D-4C5E-8F90-0123456789AB"}],"refreshedAt":"2026-12-03T05:02:00Z","simulators":[{"deviceTypeIdentifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro","disabledCount":167,"fromPool":true,"isAvailable":true,"leasedBy":"agent-1","light":true,"memoryMB":2974,"name":"iPhone 18 Pro","processes":85,"runtimeIdentifier":"com.apple.CoreSimulator.SimRuntime.iOS-27-0","state":"Booted","udid":"6F1C2A10-3B2D-4C5E-8F90-0123456789AB"}]},"subscription":7}}},"type":"response"}
+{"id":118,"reply":{"ok":{"method":"unsubscribed","result":{"existed":true,"subscription":7}}},"type":"response"}
+{"id":119,"reply":{"ok":{"method":"shutting_down","result":{"inFlight":0,"pid":900,"restart":true}}},"type":"response"}
+{"event":{"at":"2026-12-03T05:05:00.250Z","event":{"instance":"i-1","pid":900,"type":"daemon_started","version":"1.0.0"},"seq":1},"subscription":7,"type":"event"}
+{"event":{"at":"2026-12-03T05:05:00.250Z","event":{"reason":"SIGTERM","type":"daemon_stopping"},"seq":2},"subscription":7,"type":"event"}
+{"event":{"at":"2026-12-03T05:05:00.250Z","event":{"simulator":{"deviceTypeIdentifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro","disabledCount":167,"fromPool":true,"isAvailable":true,"leasedBy":"agent-1","light":true,"memoryMB":2974,"name":"iPhone 18 Pro","processes":85,"runtimeIdentifier":"com.apple.CoreSimulator.SimRuntime.iOS-27-0","state":"Booted","udid":"6F1C2A10-3B2D-4C5E-8F90-0123456789AB"},"type":"simulator_appeared"},"seq":3},"subscription":7,"type":"event"}
+{"event":{"at":"2026-12-03T05:05:00.250Z","event":{"name":"iPhone 18 Pro","type":"simulator_removed","udid":"6F1C2A10-3B2D-4C5E-8F90-0123456789AB"},"seq":4},"subscription":7,"type":"event"}
+{"event":{"at":"2026-12-03T05:05:00.250Z","event":{"name":"iPhone 18 Pro","type":"simulator_booted","udid":"6F1C2A10-3B2D-4C5E-8F90-0123456789AB"},"seq":5},"subscription":7,"type":"event"}
+{"event":{"at":"2026-12-03T05:05:00.250Z","event":{"expected":true,"name":"iPhone 18 Pro","type":"simulator_shut_down","udid":"6F1C2A10-3B2D-4C5E-8F90-0123456789AB"},"seq":6},"subscription":7,"type":"event"}
+{"event":{"at":"2026-12-03T05:05:00.250Z","event":{"detail":"stopped while leased","name":"iPhone 18 Pro","type":"simulator_crashed","udid":"6F1C2A10-3B2D-4C5E-8F90-0123456789AB"},"seq":7},"subscription":7,"type":"event"}
+{"event":{"at":"2026-12-03T05:05:00.250Z","event":{"simulator":{"deviceTypeIdentifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro","disabledCount":167,"fromPool":true,"isAvailable":true,"leasedBy":"agent-1","light":true,"memoryMB":2974,"name":"iPhone 18 Pro","processes":85,"runtimeIdentifier":"com.apple.CoreSimulator.SimRuntime.iOS-27-0","state":"Booted","udid":"6F1C2A10-3B2D-4C5E-8F90-0123456789AB"},"type":"simulator_changed"},"seq":8},"subscription":7,"type":"event"}
+{"event":{"at":"2026-12-03T05:05:00.250Z","event":{"disabled":167,"live":false,"profile":"general","reason":"new_device","type":"simulator_slimmed","udid":"6F1C2A10-3B2D-4C5E-8F90-0123456789AB"},"seq":9},"subscription":7,"type":"event"}
+{"event":{"at":"2026-12-03T05:05:00.250Z","event":{"running":true,"type":"simulator_made_full","udid":"6F1C2A10-3B2D-4C5E-8F90-0123456789AB"},"seq":10},"subscription":7,"type":"event"}
+{"event":{"at":"2026-12-03T05:05:00.250Z","event":{"bundleIdentifier":"com.example.app","label":"com.apple.assetsd","machService":"com.apple.photos.service","outcome":"repaired","process":"MyApp","repairMs":1180,"type":"repair","udid":"6F1C2A10-3B2D-4C5E-8F90-0123456789AB","why":"MyApp failed to reach com.apple.photos.service"},"seq":11},"subscription":7,"type":"event"}
+{"event":{"at":"2026-12-03T05:05:00.250Z","event":{"bundleIdentifier":"com.example.app","detail":"SIGABRT","process":"MyApp","type":"app_crashed","udid":"6F1C2A10-3B2D-4C5E-8F90-0123456789AB"},"seq":12},"subscription":7,"type":"event"}
+{"event":{"at":"2026-12-03T05:05:00.250Z","event":{"boundTo":{"client":"mcp","connection":3,"kind":"connection","process":{"name":"node","pid":4242,"startTime":1764738000.25}},"expiresAt":"2026-12-03T05:30:00Z","owner":"agent-1","type":"lease_acquired","udid":"6F1C2A10-3B2D-4C5E-8F90-0123456789AB"},"seq":13},"subscription":7,"type":"event"}
+{"event":{"at":"2026-12-03T05:05:00.250Z","event":{"owner":"agent-1","reason":"connection_closed","type":"lease_released","udid":"6F1C2A10-3B2D-4C5E-8F90-0123456789AB"},"seq":14},"subscription":7,"type":"event"}
+{"event":{"at":"2026-12-03T05:05:00.250Z","event":{"expiresAt":"2026-12-03T06:00:00Z","type":"lease_renewed","udid":"6F1C2A10-3B2D-4C5E-8F90-0123456789AB"},"seq":15},"subscription":7,"type":"event"}
+{"event":{"at":"2026-12-03T05:05:00.250Z","event":{"owner":"agent-2","position":1,"type":"lease_queued"},"seq":16},"subscription":7,"type":"event"}
+{"event":{"at":"2026-12-03T05:05:00.250Z","event":{"config":{"size":1},"free":["6F1C2A10-3B2D-4C5E-8F90-0123456789AB"],"type":"pool_changed"},"seq":17},"subscription":7,"type":"event"}
+{"event":{"at":"2026-12-03T05:05:00.250Z","event":{"memory":{"availableMB":12000,"pressure":"normal","totalMB":36864},"simulators":[{"bytes":3118465024,"processes":85,"udid":"6F1C2A10-3B2D-4C5E-8F90-0123456789AB"}],"type":"memory_sample"},"seq":18},"subscription":7,"type":"event"}
+{"event":{"at":"2026-12-03T05:05:00.250Z","event":{"level":"warn","message":"could not make it light","type":"log","udid":"6F1C2A10-3B2D-4C5E-8F90-0123456789AB"},"seq":19},"subscription":7,"type":"event"}
+{"event":{"at":"2026-12-03T05:05:00.250Z","event":{"missed":12,"type":"lagged"},"seq":20},"subscription":7,"type":"event"}

@@ -14,6 +14,17 @@ serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 chrono.workspace = true
+plist.workspace = true
+tempfile.workspace = true
+tracing.workspace = true
+sha2.workspace = true
+hex.workspace = true
+rand = { version = "0.10", default-features = false, features = ["std"] }
+rand_pcg = "0.10"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+pretty_assertions.workspace = true
 
 [lints]
 workspace = true
