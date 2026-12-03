@@ -31,6 +31,32 @@ pub fn getppid() -> i32 {
     unsafe { libc::getppid() }
 }
 
+/// The real user id of this process (the `gui/<uid>` launchd domain).
+pub fn getuid() -> u32 {
+    // SAFETY: getuid cannot fail.
+    unsafe { libc::getuid() }
+}
+
+/// Bytes an unprivileged process can still write on the volume holding
+/// `path` (statvfs `f_bavail * f_frsize`); None when it cannot be read.
+pub fn available_disk_bytes(path: &std::path::Path) -> Option<u64> {
+    use std::os::unix::ffi::OsStrExt;
+    let c = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;
+    let mut s = std::mem::MaybeUninit::<libc::statvfs>::zeroed();
+    // SAFETY: `c` is a valid NUL-terminated path and `s` points to writable
+    // memory of the right size; statvfs initialises it on success.
+    let rc = unsafe { libc::statvfs(c.as_ptr(), s.as_mut_ptr()) };
+    if rc != 0 {
+        return None;
+    }
+    // SAFETY: statvfs returned 0, so `s` is initialised.
+    let s = unsafe { s.assume_init() };
+    // The field types differ between macOS and Linux.
+    #[allow(clippy::unnecessary_cast)]
+    let bytes = s.f_bavail as u64 * s.f_frsize as u64;
+    Some(bytes)
+}
+
 /// pid, parent, short name and start time (seconds since 1970).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProcInfo {
@@ -253,3 +279,13 @@ mod imp {
 }
 
 pub use imp::{all_pids, arguments, executable_path, footprint, memory, proc_info};
+
+#[cfg(test)]
+mod uid_disk_tests {
+    #[test]
+    fn uid_and_disk() {
+        let _ = super::getuid();
+        assert!(super::available_disk_bytes(std::path::Path::new("/")).is_some());
+        assert!(super::available_disk_bytes(std::path::Path::new("/nonexistent/x")).is_none());
+    }
+}
