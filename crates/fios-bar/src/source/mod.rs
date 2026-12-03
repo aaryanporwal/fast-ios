@@ -15,7 +15,8 @@
 //!   Swift app did.
 //! - [`auto::AutoSource`]: what the app uses. The daemon when it answers,
 //!   else direct mode, switching to the daemon as soon as it appears and
-//!   back to direct mode when it goes away.
+//!   back to direct mode when it goes away. `FASTIOS_DAEMON=require` makes
+//!   it the daemon alone, as [`daemon::DaemonSource`].
 //!
 //! The non-fixture sources run on a thread of their own with a
 //! current-thread tokio runtime ([`worker`]). What is not simulator work

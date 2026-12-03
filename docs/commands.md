@@ -233,7 +233,8 @@ themselves when it does not; the state files and the lease pool are
 shared either way. `FASTIOS_DAEMON=off` makes them, `fast-ios mcp` and the
 menu-bar app work without the daemon; `FASTIOS_DAEMON=require` makes the
 commands and `fast-ios mcp` fail with error code `daemon_unavailable`
-when it does not answer. The daemon also serves the MCP server over HTTP
+when it does not answer, and the menu-bar app show that the daemon is not
+running instead of reading the simulators itself. The daemon also serves the MCP server over HTTP
 ([agents.md](agents.md#mcp-over-http)). How the pieces fit: [architecture.md](architecture.md#the-daemon-and-direct-mode).
 
 ## Keep a service on

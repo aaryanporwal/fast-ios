@@ -6,6 +6,11 @@
 //! as it answers and no direct action is running. When the daemon goes
 //! away it drops back to direct mode at once, so the list keeps updating.
 //! `FASTIOS_DAEMON=off` keeps it in direct mode.
+//!
+//! `FASTIOS_DAEMON=require` never works directly, as with the CLI: it runs
+//! the daemon-only session of [`super::daemon`], which shows why the daemon
+//! cannot be reached in the list area, refuses simulator actions with the
+//! next step `fast-ios on`, and connects as soon as the daemon answers.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -67,6 +72,9 @@ impl BarSource for AutoSource {
 }
 
 async fn run(opts: ClientOptions, mut commands: Commands) {
+    if opts.policy == DaemonPolicy::Require {
+        return daemon::run(opts, commands).await;
+    }
     let Some(sink) = wait_for_start(&mut commands).await else { return };
     sink.send(BarEvent::Connection(Connection::Connecting));
     let probe = (opts.policy != DaemonPolicy::Off).then_some(&opts);
