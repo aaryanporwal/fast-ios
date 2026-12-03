@@ -2,27 +2,122 @@
 
 Back to the [README](../README.md).
 
+## Getting started
+
+You need [Rust](https://rustup.rs) (the toolchain version is in
+`Cargo.toml`, `rust-version`) and, on a Mac, Xcode with an iOS simulator
+runtime. Then, from the repository root, one command runs every check:
+
+```bash
+cargo xtask check
+```
+
+It runs the plugin hook test, checks that both plugins carry the app's
+version, checks the directory plugin's skill, then `cargo fmt --check`,
+`cargo clippy` with warnings as errors, and `cargo test`. On macOS it covers
+the whole workspace, including the menu bar app (GPUI); on Linux it covers
+the default members (everything but the menu bar app) and skips the steps
+that need macOS tools. If it fails on formatting, `cargo fmt --all` fixes it.
+
+Turn on the pre-push hook once per clone, so `cargo xtask check` runs before
+every push:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+Which crate holds what, and the rules every crate follows:
+[architecture.md](architecture.md).
+
 ## Tests
 
 ```bash
-swift test                                     # unit tests, no simulator, under a second
+cargo test                                     # engine crates, no simulator; runs on Linux too
+cargo xtask check                              # everything (see above)
 scripts/integration.sh path/to/MyApp.app       # run, shot, heal, release, off on a throwaway simulator
 ```
 
-The unit tests (Swift Testing, `tests/FastIOSCoreTests`) cover the capability
-map, the overrides file and its atomic write, the never-disable list, light
-set and lease state, heal's log parsing with its cool-down and cap, and the
-JSON contract of every MCP tool. They set `FASTIOS_STATE_DIR` to a temp
-folder, so they never read or write your real fast-ios state.
+The unit tests set `FASTIOS_STATE_DIR` to a temp folder and use the fake Mac
+in `fios-fake`, so they never read or write your real fast-ios state and
+never start a simulator.
 
 `scripts/integration.sh` creates a new set of simulators and state folder,
 lets fast-ios create the only simulator in it, refuses to act on any UDID it
-did not create, and deletes everything at the end (about 1 minute). `scripts/check.sh` builds with warnings as errors and runs the unit tests
-and the plugin hook test. It runs before every push through
-`.githooks/pre-push`; turn that on once per clone with
-`git config core.hooksPath .githooks`. There is no CI: GitHub Actions only
-builds release assets (`.github/workflows/release.yml`, on a version tag).
-Neither runs the integration script.
+did not create, and deletes everything at the end. It uses
+`target/debug/fast-ios` unless you pass another binary (`cargo build -p
+fios-cli` first). Neither `cargo xtask check` nor CI runs it.
+
+### The conformance suite
+
+`tests/conformance` (crate `fios-conformance`) runs any `fast-ios` binary
+against golden files from the Swift 0.4.2 release in `tests/golden/swift/`:
+every help page, exit codes, the JSON output by shape (same keys and types;
+UDIDs, memory, paths and times normalised), MCP `initialize` and
+`tools/list` over stdio, and the old state files in `state/`, which the new
+binary must read. Commands run with an empty state folder and an empty
+device set (`--set`), so they never touch your simulators.
+`tests/golden/swift/CAPTURE-NOTES.txt` says how each file was made.
+
+```bash
+cargo xtask check --conformance                               # builds the CLI, runs the suite on it
+FASTIOS_BIN=target/release/fast-ios cargo test -p fios-conformance
+FASTIOS_BIN=/path/to/swift/fast-ios cargo test -p fios-conformance   # the Swift release passes too
+```
+
+Without `FASTIOS_BIN` the suite's tests return at once with a note, so plain
+`cargo test` stays green on any machine.
+
+## CI
+
+`.github/workflows/ci.yml` runs on every pull request and every push to
+`main`: a Linux job (`cargo fmt`, `cargo clippy`, `cargo test` on the
+default members) and a macOS job (`cargo xtask check`).
+
+## Building the app and a release
+
+```bash
+cargo xtask bundle                  # target/bundle/fast-ios.app and dist/fast-ios-<version>.zip (universal)
+cargo xtask bundle --arch native    # this Mac's architecture only, faster
+cargo xtask dmg                     # dist/fast-ios-<version>.dmg from the bundled app
+cargo xtask version                 # the version, from Cargo.toml [workspace.package]
+```
+
+`bundle` builds `fios-cli` and `fios-bar` for `aarch64-apple-darwin` and
+`x86_64-apple-darwin` (add them once with `rustup target add
+aarch64-apple-darwin x86_64-apple-darwin`), joins each pair with `lipo`, and
+assembles `fast-ios.app`: the menu bar app is `Contents/MacOS/FastIOSBar`
+and the `fast-ios` command is `Contents/MacOS/fast-ios`. It signs the
+command first, then the app. The zip holds `fast-ios.app` at its top level,
+which is what `packaging/install.sh` downloads.
+
+| Variable | What it does |
+| --- | --- |
+| `FASTIOS_BUILD` | The build number (`CFBundleVersion`). Default: the git commit count. The release workflow uses a UTC time stamp. The binaries see it at compile time: `option_env!("FASTIOS_BUILD")`. |
+| `SIGN_IDENTITY` | The codesign identity, such as `Developer ID Application: ...`. Default: ad hoc (`-`), which runs on this Mac only. |
+| `NOTARY_PROFILE` | A `notarytool` keychain profile. With it (or the next three), `bundle` notarizes and staples the app, and `dmg` the DMG. Needs `SIGN_IDENTITY`. |
+| `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` | Notarization credentials, instead of a keychain profile. |
+| `ARCHS` | Old name for `--arch`, such as `arm64`. |
+
+The DMG window's background (`packaging/dmg/background.tiff`) and the app
+icon (`packaging/app/AppIcon.icns`) are committed images. The window layout
+is a `.DS_Store` file: `dmg` copies `packaging/dmg/DS_Store` into the image
+when it is committed; until then it writes one with
+`scripts/write-ds-store.swift` (which needs `swift`). To commit the layout,
+run `cargo xtask dmg --save-ds-store` once on a Mac, check the DMG window,
+commit `packaging/dmg/DS_Store`, and remove `scripts/write-ds-store.swift`.
+
+To release: set the version in `Cargo.toml` (`[workspace.package]`) and in
+both `plugins/*/.claude-plugin/plugin.json` (`cargo xtask check` fails until
+they match), write `docs/releases/<version>.md`, then push the tag
+`v<version>`. `.github/workflows/release.yml` checks that the tag matches
+the version and the notes exist, runs `cargo xtask bundle` and `cargo xtask
+dmg`, and attaches the zip and the DMG to the release. It signs and
+notarizes when the repository secrets listed at the top of that file are
+set.
+
+`packaging/homebrew/fast-ios.rb` (formula, the command, built from source
+with cargo) and `packaging/homebrew/fast-ios-app.rb` (cask, the menu bar app
+from the DMG) are drafts for the tap repository.
 
 ## The demo recording
 
