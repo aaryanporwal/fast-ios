@@ -132,7 +132,7 @@ fn requests() -> Vec<Request> {
             seconds: Some(60),
             ..Default::default()
         }),
-        Request::Repairs(RepairsParams { app: None, limit: Some(20) }),
+        Request::Repairs(RepairsParams { limit: Some(20), ..Default::default() }),
         Request::Savings(SavingsParams::default()),
         Request::Measure(MeasureParams { simulator: None, detailed: true, device_set: None }),
         Request::Subscribe(SubscribeParams {
