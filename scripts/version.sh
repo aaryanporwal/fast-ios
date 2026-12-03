@@ -1,5 +1,11 @@
 #!/bin/bash
-# Prints fast-ios's version, read from the one place it is set:
-# `static let current` in Sources/fast-ios/SimpleCommands.swift.
+# Prints fast-ios's version, read from the one place it is set: `version` in
+# the [workspace.package] table of Cargo.toml. (`cargo xtask version` prints
+# the same.)
 cd "$(dirname "$0")/.."
-sed -n 's/.*static let current = "\([^"]*\)".*/\1/p' Sources/fast-ios/SimpleCommands.swift | head -1
+awk '
+  /^\[/ { in_pkg = ($0 ~ /^\[workspace\.package\][[:space:]]*$/); next }
+  in_pkg && /^[[:space:]]*version[[:space:]]*=/ {
+    sub(/^[^"]*"/, ""); sub(/".*$/, ""); print; exit
+  }
+' Cargo.toml

@@ -11,9 +11,10 @@ describes. The favicon, social card and README image are crops of the
 forward-facing cell of `tiger-directions.webp`.
 
 The Mac app's icon (`packaging/app/AppIcon.icns`) and its menu-bar template
-image (`packaging/app/MenuBarIcon*.png`) are made from the same cell by
-`scripts/render-icon.swift`: the icon places it on a rounded square, the
-template keeps only its dark line work.
+image (`packaging/app/MenuBarIcon*.png`) are made from the same cell (by
+`scripts/render-icon.swift`, in the git history; the images are committed):
+the icon places it on a rounded square, the template keeps only its dark line
+work.
 
 The tiger is a stock page-mascot character: other sites can use it too.
 
