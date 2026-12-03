@@ -1,0 +1,17 @@
+[package]
+name = "fios-conformance"
+description = "Black-box tests for any fast-ios binary (FASTIOS_BIN) against golden files."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+serde_json.workspace = true
+assert_cmd.workspace = true
+
+[lints]
+workspace = true

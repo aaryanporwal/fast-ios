@@ -1,0 +1,22 @@
+[package]
+name = "fios-lease"
+description = "Simulator pool and leases."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fios-core.workspace = true
+fios-host.workspace = true
+fios-sim.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true
