@@ -9,9 +9,12 @@ and the menu bar app are its clients, over a Unix socket speaking
 the daemon (`fast-ios on` never ran), the CLI, the MCP server and the menu
 bar app run the same engine crates in-process ("direct mode").
 
-The only Swift left is the XCTest screen reader in
+The only Swift that ships is the XCTest screen reader in
 `crates/fios-shot/runner/`, which `xcodebuild` compiles on the user's Mac at
-run time. Cargo never builds it.
+run time. Cargo never builds it. A few maintainer tools run by hand on a
+Mac are Swift scripts too: `scripts/write-ds-store.swift` (the DMG window
+layout, until `packaging/dmg/DS_Store` is committed), `scripts/privacy-probe`
+and the demo's captions in `docs/demo`.
 
 ## Crates
 

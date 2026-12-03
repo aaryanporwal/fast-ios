@@ -26,7 +26,8 @@ type Schema = { [k: string]: any };
 
 // JSON Schema subset: type (string or list), properties, required,
 // additionalProperties (false or a schema), items. Written apart from the
-// Swift validator so the two check each other.
+// server's own validator (crates/fios-mcp/src/schema.rs) so the two check
+// each other.
 function validate(v: Json, s: Schema, path = "$"): string[] {
   const errs: string[] = [];
   const typeOf = (x: Json) =>
