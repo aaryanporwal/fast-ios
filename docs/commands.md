@@ -197,6 +197,7 @@ when a service that is off now must come back on.
 | `fast-ios shot` | Install, launch, screenshot and accessibility tree in one call |
 | `fast-ios heal` / `repairs` | Turn a service on when the app calls it, without `fast-ios on` |
 | `fast-ios mcp` | The same commands as an MCP server |
+| `fast-ios update` | Moves to the newest release, the way fast-ios was installed (`--check`: only say if one is out) |
 
 Every command takes `--set <path>` for a separate set of simulators (a
 CoreSimulator device set; the folder is created if it does not exist),

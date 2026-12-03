@@ -27,6 +27,8 @@ USAGE
       light set, or --full (every service fast-ios knows off).
   fast-ios off [<simulator>] [--boot]
       Make simulators full again: remove every change fast-ios made.
+  fast-ios update [--check]
+      Update fast-ios to the newest release, the way it was installed.
   fast-ios uninstall [--dry-run]
       Remove every trace of fast-ios from this Mac.
   fast-ios status [--verbose]
@@ -227,6 +229,9 @@ func run() async throws {
     case "_agent":
         await runAgentCommand()
         return
+    case "update":
+        try await runUpdateCommand(checkOnly: args.flags.contains("--check"))
+        return
     case "uninstall" where !jsonMode:
         try await runUninstallCommand(dryRun: args.flags.contains("--dry-run"))
         return
@@ -375,7 +380,7 @@ func run() async throws {
         let fullUsage = usage + "\n" + leaseUsage + "\n" + healUsage
         if jsonMode {
             let help: JSONValue = ["schemaVersion": .int(Int64(JSONOutput.schemaVersion)), "usage": .string(fullUsage),
-                                   "jsonCommands": .array(MCPTools.all.map { .string($0.name) } + ["watch", "help", "bench"]),
+                                   "jsonCommands": .array(MCPTools.all.map { .string($0.name) } + ["watch", "help", "bench", "update"]),
                                    "helpCommands": .array(CLISpec.commands.map { .string($0.name) })]
             print(try JSONOutput.encode(help, pretty: true))
         } else {

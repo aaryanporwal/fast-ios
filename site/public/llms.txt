@@ -17,6 +17,7 @@ Install (recommended): `curl -fsSL https://raw.githubusercontent.com/aaryanporwa
 - `fast-ios off`: every simulator back to full; the background helper is removed.
 - `fast-ios run`: from the project folder, open the app on a light simulator. At a terminal it opens the Simulator window; with `--json` or `--headless` it opens none.
 - If another tool (simslim's watch helper) already turns off simulator services, `fast-ios on` changes nothing and says how to turn that tool off first.
+- Update: `fast-ios update` moves to the newest release the way fast-ios was installed (install script for the app, `brew upgrade` for Homebrew); `--check` only says whether one is out. It is the user's choice: agents should not run it unasked.
 - Uninstall: `fast-ios uninstall` turns fast-ios off and deletes its files, then lists what only the user can remove (the app, the command link); `--dry-run` changes nothing. Every step by hand: https://github.com/aaryanporwal/fast-ios/blob/main/docs/uninstall.md
 
 ## Rules for agents

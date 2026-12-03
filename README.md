@@ -40,6 +40,10 @@ curl -fsSL https://raw.githubusercontent.com/aaryanporwal/fast-ios/main/packagin
 
 Or `brew install aaryanporwal/fast-ios/fast-ios`, or the DMG. No password needed. [More](docs/install.md).
 
+To move to a newer release later, run `fast-ios update` (`--check` only
+says whether one is out). It updates the same way you installed: the
+install script for the app, `brew upgrade` for Homebrew.
+
 ## Quick start
 
 ```bash
