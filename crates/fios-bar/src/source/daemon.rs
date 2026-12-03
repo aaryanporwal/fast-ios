@@ -175,7 +175,7 @@ pub fn request_for(action: &BarAction) -> Option<Request> {
             }
             Request::Slim(p)
         }
-        BarAction::MakeFull { udid } => Request::Off(OffParams { simulator: udid.clone(), device_set: None }),
+        BarAction::MakeFull { udid } => Request::Off(OffParams { simulator: udid.clone(), ..Default::default() }),
         BarAction::Boot { udid } => Request::Boot(BootParams { simulator: udid.clone(), device_set: None }),
         BarAction::ShutDown { udid } => Request::Shutdown(ShutdownParams { simulator: udid.clone(), device_set: None }),
         _ => return None,

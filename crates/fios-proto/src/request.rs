@@ -253,6 +253,10 @@ pub struct SlimParams {
     /// Keep only what the app declares; self-repair adds the rest.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub strict: bool,
+    /// Boot the simulator after slimming it and verify the overrides
+    /// (`slim --boot`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub boot: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub keep: Vec<String>,
     /// Restart a running simulator if a service must come back on.
@@ -266,6 +270,9 @@ pub struct SlimParams {
 #[serde(rename_all = "camelCase", default)]
 pub struct OffParams {
     pub simulator: String,
+    /// Boot the simulator after restoring it (`off <simulator> --boot`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub boot: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_set: Option<String>,
 }
