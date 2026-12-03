@@ -120,14 +120,41 @@ impl Inner {
     }
 }
 
+/// The app-cache options of a `run` or `shot` request, as the engine takes them.
+fn cache_input(p: &AppCacheParams) -> fios_cache::apps::CacheInput {
+    fios_cache::apps::CacheInput {
+        build: p.build.clone(),
+        built_app: p.built_app.clone(),
+        configuration: p.configuration.clone(),
+        variant: p.variant.clone(),
+        build_timeout: p.build_timeout_seconds.map(|s| format!("{s}s")),
+    }
+}
+
 /// The engine for the default device set.
 pub fn engine() -> FiosEngine {
     FiosEngine::new(None)
 }
 
-/// The daemon's configuration for `fast-ios daemon [--set <path>]`.
+/// The daemon's configuration for `fast-ios daemon [--set <path>]`: the
+/// socket, the watched device sets, and MCP over HTTP on 127.0.0.1 (port
+/// `FASTIOS_MCP_PORT`, default [`crate::mount::DEFAULT_PORT`]; `off` or `0`
+/// turns it off).
 pub fn config(device_set: Option<&str>) -> DaemonConfig {
-    DaemonConfig::from_environment(device_set.map(std::path::Path::new))
+    let config = DaemonConfig::from_environment(device_set.map(std::path::Path::new));
+    match mcp_port(std::env::var("FASTIOS_MCP_PORT").ok().as_deref()) {
+        Some(port) => config.with_mount(crate::mount::mcp_http(port)),
+        None => config,
+    }
+}
+
+/// `FASTIOS_MCP_PORT`: unset or unreadable means the default port.
+fn mcp_port(value: Option<&str>) -> Option<u16> {
+    match value.map(str::trim) {
+        None | Some("") => Some(crate::mount::DEFAULT_PORT),
+        Some("off" | "0") => None,
+        Some(v) => Some(v.parse().unwrap_or(crate::mount::DEFAULT_PORT)),
+    }
 }
 
 /// `fast-ios daemon`: serves the socket with a [`FiosEngine`] until SIGTERM
@@ -704,7 +731,7 @@ impl Engine for FiosEngine {
             max_pressure: p.max_pressure.clone(),
             wait_for_memory: p.wait_seconds.map(seconds),
             timeout: None,
-            cache: Default::default(),
+            cache: cache_input(&p.cache),
         };
         let request = run_op::run_request(&input)?;
         let work = Work::begin(&self.inner);
@@ -729,15 +756,15 @@ impl Engine for FiosEngine {
             app,
             udid: p.udid.clone(),
             url: p.url.clone(),
-            wait: p.settle_seconds.map(|s| format!("{s}")),
-            timeout: None,
+            wait: p.wait_for.clone().or_else(|| p.settle_seconds.map(|s| format!("{s}"))),
+            timeout: p.timeout_seconds,
             out: p.out.clone(),
             no_tree: p.no_tree,
-            no_session: false,
-            max_width: None,
-            scale: None,
-            grant: Vec::new(),
-            cache: Default::default(),
+            no_session: p.no_session,
+            max_width: p.max_width,
+            scale: p.scale,
+            grant: p.grant.clone(),
+            cache: cache_input(&p.cache),
             tree_diff: false,
         };
         let options = fios_shot::shot::options(&input)?;
@@ -800,7 +827,7 @@ impl Engine for FiosEngine {
     }
 
     async fn repairs(&self, _cx: &Cx, p: RepairsParams) -> Result<Output> {
-        output(&healer::repairs(None, p.app.as_deref(), p.limit.map(|l| l as usize)))
+        output(&healer::repairs(p.udid.as_deref(), p.app.as_deref(), p.limit.map(|l| l as usize)))
     }
 
     async fn savings(&self, _cx: &Cx, p: SavingsParams) -> Result<Output> {
@@ -1053,6 +1080,19 @@ impl Engine for FiosEngine {
             }
         };
         self.scoped(None, healer::run_for_user_apps(&device, &HealOptions::default(), &emit)).await
+    }
+}
+
+#[cfg(test)]
+mod mcp_port_tests {
+    #[test]
+    fn port_from_the_environment() {
+        use crate::mount::DEFAULT_PORT;
+        assert_eq!(super::mcp_port(None), Some(DEFAULT_PORT));
+        assert_eq!(super::mcp_port(Some("off")), None);
+        assert_eq!(super::mcp_port(Some("0")), None);
+        assert_eq!(super::mcp_port(Some("9000")), Some(9000));
+        assert_eq!(super::mcp_port(Some("x")), Some(DEFAULT_PORT));
     }
 }
 

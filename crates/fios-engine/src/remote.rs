@@ -71,7 +71,7 @@ use fios_mcp::resources::{self, ResourceBody, ResourceChange, ResourceEntry, Scr
 use fios_mcp::{Phase, Progress, ResourceBackend, ResourceHub, ServeOptions, ToolBackend, ToolContext, ToolResult};
 use fios_proto::handshake::{ClientInfo, ClientKind};
 use fios_proto::message::Progress as DaemonProgress;
-use fios_proto::request::Request;
+use fios_proto::request::{LeaseBind, Request};
 use fios_proto::response::Response;
 use serde_json::Value;
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -190,6 +190,9 @@ pub struct DaemonBackend<L = SocketLink> {
     direct: DirectBackend,
     /// The server's device set (`fast-ios mcp --set`), for resource reads.
     device_set: Option<String>,
+    /// A client that exits right after the call (the CLI): leases bind to
+    /// the calling agent process instead of this connection.
+    one_shot: bool,
 }
 
 impl DaemonBackend<SocketLink> {
@@ -203,7 +206,7 @@ impl<L: DaemonLink> DaemonBackend<L> {
     /// Over any link. `direct` serves the tools the daemon has no request
     /// for; clones of one `DirectBackend` share their resource hub.
     pub fn over(link: L, direct: DirectBackend) -> Self {
-        Self { link, direct, device_set: None }
+        Self { link, direct, device_set: None, one_shot: false }
     }
 
     /// The device set resource reads use (tool calls use their context's).
@@ -211,6 +214,14 @@ impl<L: DaemonLink> DaemonBackend<L> {
         let set = set.filter(|s| !s.is_empty());
         self.direct = self.direct.with_device_set(set.clone());
         self.device_set = set;
+        self
+    }
+
+    /// For one-shot clients such as `fast-ios lease`: a lease that would
+    /// bind to the connection binds to the first ancestor that is not a
+    /// shell (direct mode's owner), so it outlives this process.
+    pub fn one_shot(mut self) -> Self {
+        self.one_shot = true;
         self
     }
 
@@ -233,7 +244,20 @@ impl<L: DaemonLink> DaemonBackend<L> {
 
     /// Sends `request`, forwarding progress, and returns the tool's JSON
     /// from a response of kind `expect`.
-    async fn call(&self, cx: &ToolContext, request: Request, expect: &'static str) -> ToolResult<Value> {
+    async fn call(&self, cx: &ToolContext, mut request: Request, expect: &'static str) -> ToolResult<Value> {
+        if self.one_shot {
+            let bind = match &mut request {
+                Request::LeaseAcquire(p) => Some(&mut p.bind),
+                Request::Run(p) => Some(&mut p.bind),
+                _ => None,
+            };
+            if let Some(bind) = bind.filter(|b| matches!(b, LeaseBind::Connection)) {
+                *bind = match fios_host::process::owner_ancestor() {
+                    Some(owner) => LeaseBind::Process { pid: owner.pid, start_time: Some(owner.start_time) },
+                    None => LeaseBind::Ttl,
+                };
+            }
+        }
         let reporter = Reporter::new(cx.progress.clone(), self.hub().clone());
         let method = request.method();
         let sent = self.link.request(request, |p| reporter.daemon(p));
