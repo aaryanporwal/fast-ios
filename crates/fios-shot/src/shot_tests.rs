@@ -1,0 +1,215 @@
+//! `shot` end to end on a fake simctl, the install fingerprint (Swift's
+//! DecisionTests) and the argument checks (the rest of ShotAndGrantTests).
+
+use super::*;
+use crate::png_io::testing::solid;
+use fios_fake::FakeSim;
+use std::sync::{Arc, OnceLock};
+
+fn fixture() -> PathBuf {
+    PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/FastIOSCoreTests/Fixtures/Sample.app"))
+}
+
+/// Copies a folder tree, keeping modification dates (like `simctl install`).
+fn copy_keeping_dates(from: &Path, to: &Path) {
+    for item in walkdir::WalkDir::new(from) {
+        let item = item.unwrap();
+        let target = to.join(item.path().strip_prefix(from).unwrap());
+        if item.file_type().is_dir() {
+            std::fs::create_dir_all(&target).unwrap();
+        } else {
+            std::fs::copy(item.path(), &target).unwrap();
+            let mtime = item.metadata().unwrap().modified().unwrap();
+            std::fs::File::options().write(true).open(&target).unwrap().set_modified(mtime).unwrap();
+        }
+    }
+}
+
+/// A private state folder and disabled-store root for the whole test
+/// process; tests that use them run one at a time.
+fn ready() {
+    static DIR: OnceLock<tempfile::TempDir> = OnceLock::new();
+    let dir = DIR.get_or_init(|| tempfile::tempdir().unwrap()).path().to_path_buf();
+    fios_host::paths::override_state_dir(Some(dir.join("state")));
+    disabled_store::override_root(Some(dir.join("private-var-tmp")));
+}
+
+static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+#[test]
+fn the_install_fingerprint_changes_when_a_file_changes_not_when_nothing_does() {
+    let dir = tempfile::tempdir().unwrap();
+    let (a, b) = (dir.path().join("A.app"), dir.path().join("B.app"));
+    copy_keeping_dates(&fixture(), &a);
+    copy_keeping_dates(&a, &b);
+    assert_eq!(fingerprint(&a), fingerprint(&b));
+    assert!(fingerprint(&a).contains_key("/PlugIns/Widget.appex/Info.plist"));
+    std::fs::write(b.join("Sample"), "rebuilt").unwrap();
+    assert_ne!(fingerprint(&a), fingerprint(&b));
+}
+
+#[test]
+fn arguments_are_checked_before_anything_runs() {
+    let bad = |a: ShotInput| options(&a).unwrap_err();
+    let base = || ShotInput { app: "/nope.app".into(), ..Default::default() };
+    let e = bad(ShotInput { grant: vec!["camera".into()], ..base() });
+    assert_eq!(e.code(), "invalid_arguments");
+    assert!(e.to_string().starts_with("--grant camera: "), "{e}");
+    assert_eq!(
+        bad(ShotInput { max_width: Some(0), ..base() }).to_string(),
+        "maxWidth must be a positive number of pixels."
+    );
+    assert_eq!(bad(ShotInput { scale: Some(1.5), ..base() }).to_string(), "scale must be more than 0 and at most 1.");
+    assert_eq!(bad(ShotInput { scale: Some(0.0), ..base() }).to_string(), "scale must be more than 0 and at most 1.");
+    assert_eq!(bad(ShotInput { timeout: Some(-1), ..base() }).to_string(), "timeout must be 0 or more seconds.");
+    let e = bad(ShotInput { cache: CacheInput { configuration: Some(String::new()), ..Default::default() }, ..base() });
+    assert_eq!(e.to_string(), "configuration must not be empty, such as Debug.");
+
+    let o = options(&ShotInput {
+        wait: Some("Welcome".into()),
+        grant: vec!["Photos".into(), "photos".into()],
+        max_width: Some(400),
+        scale: Some(0.5),
+        no_session: true,
+        out: Some("/tmp/shots".into()),
+        ..base()
+    })
+    .unwrap();
+    assert_eq!(o.wait_text.as_deref(), Some("Welcome"));
+    assert_eq!(o.timeout, Duration::from_secs(20));
+    assert_eq!(o.grant, ["photos"]);
+    assert_eq!((o.max_width, o.scale, o.session, o.tree), (Some(400), Some(0.5), false, true));
+    assert_eq!(o.out_dir, PathBuf::from("/tmp/shots"));
+    let o = options(&ShotInput { wait: Some("2.5".into()), timeout: Some(9), ..base() }).unwrap();
+    assert_eq!((o.wait_text, o.timeout), (None, Duration::from_secs(9)));
+    assert_eq!(options(&base()).unwrap().out_dir, output::default_out_dir());
+}
+
+/// A fake simctl whose screenshots are a solid white PNG, with the app
+/// installed at `installed` when given.
+fn fake(installed: Option<PathBuf>) -> FakeSim {
+    let sim = FakeSim::new();
+    let png = solid(60, 120, [255, 255, 255], None);
+    sim.on(&["io"], move |args| {
+        std::fs::write(args.last().unwrap(), &png).unwrap();
+        (0, String::new())
+    });
+    sim.on(&["get_app_container"], move |_| match &installed {
+        Some(p) => (0, format!("{}\n", p.display())),
+        None => (1, "No such app".into()),
+    });
+    sim
+}
+
+#[tokio::test]
+async fn a_shot_installs_launches_and_photographs_the_app() {
+    let _g = SERIAL.lock().await;
+    ready();
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("Sample.app");
+    copy_keeping_dates(&fixture(), &app);
+    let sim = fake(None);
+    let udid = sim.add_device("iPhone 18 Pro", "Booted");
+    let mut o = Options::new(app.to_string_lossy(), dir.path().join("shots"));
+    o.udid = Some(udid.clone());
+    o.tree = false;
+    o.grant = vec!["photos".into()];
+    o.url = Some("sample://home".into());
+    o.max_width = Some(30);
+    let r = sim.run(run(&o)).await.unwrap();
+    assert_eq!(r.bundle_id, "dev.fastios.sample");
+    assert_eq!(r.simulator_source, "given");
+    assert_eq!(r.simulator.as_ref().unwrap().udid, udid);
+    assert!(r.installed);
+    assert_eq!(r.granted, ["photos"]);
+    assert_eq!(r.tree_status, "skipped");
+    assert!(r.tree.is_none() && r.tree_session.is_none() && r.pixels_per_point.is_none());
+    assert_eq!(r.url_note.as_deref(), Some(output::URL_NOTE_NO_RUNNER));
+    assert!(r.screen_stable);
+    assert_eq!(r.screen_stability, "identical");
+    assert_eq!((r.screenshot_width, r.screenshot_height), (30, 60));
+    let prefix = dir.path().join("shots/dev.fastios.sample-").to_string_lossy().into_owned();
+    assert!(r.screenshot.starts_with(&prefix), "{}", r.screenshot);
+    assert!(Path::new(&r.screenshot).exists());
+    let steps: Vec<&str> = r.timings.iter().map(|t| t.step.as_str()).collect();
+    assert_eq!(steps, ["simulator", "install", "grant", "launch", "openurl", "stableScreen", "resize"]);
+    assert_eq!(r.log, ["Installing Sample.app…"]);
+    let subs = sim.subcommands();
+    for s in ["get_app_container", "install", "privacy", "launch", "openurl", "io"] {
+        assert!(subs.contains(&s.to_string()), "{s} in {subs:?}");
+    }
+    assert!(sim.calls().iter().any(|c| c.len() > 1 && c[0] == "launch" && c[1] == "--terminate-running-process"));
+    let v = fios_core::json::to_value(&r).unwrap();
+    assert!(v["appCache"].is_null() && v["treeNote"].is_null());
+
+    // The same build installed: no install.
+    let sim2 = fake(Some(app.clone()));
+    sim2.add(sim.device(&udid).unwrap());
+    let mut o = Options::new(app.to_string_lossy(), dir.path().join("shots"));
+    o.udid = Some(udid.clone());
+    o.tree = false;
+    let r = sim2.run(run(&o)).await.unwrap();
+    assert!(!r.installed);
+    assert!(!sim2.subcommands().contains(&"install".to_string()));
+    assert!(r.log.is_empty());
+}
+
+#[tokio::test]
+async fn a_custom_device_set_has_no_tree_and_wait_text_falls_back_to_a_stable_screen() {
+    let _g = SERIAL.lock().await;
+    ready();
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("Sample.app");
+    copy_keeping_dates(&fixture(), &app);
+    let sim = fake(None);
+    let udid = sim.add_device("iPhone 18 Pro", "Booted");
+    let mut o = Options::new(app.to_string_lossy(), dir.path().join("shots"));
+    o.udid = Some(udid);
+    o.set_wait("Welcome");
+    o.timeout = Duration::from_secs(2);
+    let set = dir.path().join("set");
+    std::fs::create_dir_all(&set).unwrap();
+    let set = set.to_string_lossy().into_owned();
+    let r = simctl::with_device_set(Some(set.clone()), sim.run(run(&o))).await.unwrap();
+    assert_eq!(r.tree_status, "unavailable");
+    let note = r.tree_note.unwrap();
+    let custom = output::tree_note_custom_set(
+        simctl::with_device_set(Some(set), async { simctl::device_set() }).await.as_deref().unwrap(),
+    );
+    assert!(note.starts_with(&custom), "{note}");
+    assert!(note.ends_with(output::TREE_NOTE_WAIT_TEXT_NEEDS_TREE), "{note}");
+    assert_eq!(r.wait_text.as_deref(), Some("Welcome"));
+    assert!(r.wait_text_found.is_none());
+}
+
+#[tokio::test]
+async fn without_udid_a_stopped_iphone_is_slimmed_for_the_app_and_booted() {
+    let _g = SERIAL.lock().await;
+    ready();
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("Sample.app");
+    copy_keeping_dates(&fixture(), &app);
+    let sim = fake(None);
+    sim.honour_with(|udid| disabled_store::disabled_labels(udid).into_iter().collect());
+    let lines = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let l = lines.clone();
+    let log = move |s: &str| l.lock().unwrap().push(s.to_string());
+
+    let e = sim.run(pick_simulator(None, &app, &log)).await.unwrap_err();
+    assert_eq!(
+        e.to_string(),
+        "No running light simulator and no stopped iPhone simulator to start. Pass --udid, or create one with `xcrun simctl create`."
+    );
+    let udid = sim.add_device("iPhone 18 Pro", "Shutdown");
+    let (d, source) = sim.run(pick_simulator(None, &app, &log)).await.unwrap();
+    assert_eq!((d.udid.as_str(), source, d.state.as_str()), (udid.as_str(), "booted-now", "Booted"));
+    assert!(lines.lock().unwrap().iter().any(|l| l == "Starting iPhone 18 Pro light for Sample.app…"));
+    // Now it runs slim: it is picked as is.
+    let (d, source) = sim.run(pick_simulator(None, &app, &log)).await.unwrap();
+    assert_eq!((d.udid.as_str(), source), (udid.as_str(), "booted-slim"));
+    // A given simulator that is shut down is booted.
+    sim.set_state(&udid, "Shutdown");
+    let (d, source) = sim.run(pick_simulator(Some(&udid), &app, &log)).await.unwrap();
+    assert_eq!((source, d.state.as_str()), ("given", "Booted"));
+    assert!(lines.lock().unwrap().iter().any(|l| l == "Booting iPhone 18 Pro…"));
+}

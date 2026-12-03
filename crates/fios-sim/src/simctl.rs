@@ -42,7 +42,22 @@ pub async fn with_device_set<F: Future>(set: Option<String>, fut: F) -> F::Outpu
     DEVICE_SET_OVERRIDE.scope(set.filter(|s| !s.is_empty()), fut).await
 }
 
-/// The task's own override, for passing to spawned tasks.
+/// Runs `fut` on the default device set, whatever `--set` or
+/// `FASTIOS_DEVICE_SET` say outside it (bench's shot scenario: the tree
+/// runner only sees the default set).
+pub async fn with_default_device_set<F: Future>(fut: F) -> F::Output {
+    DEVICE_SET_OVERRIDE.scope(Some(String::new()), fut).await
+}
+
+/// Runs `fut` with an override exactly as [`device_set_override`] returned
+/// it (`Some("")` forces the default set). For passing to spawned tasks.
+pub async fn with_device_set_override<F: Future>(raw: Option<String>, fut: F) -> F::Output {
+    DEVICE_SET_OVERRIDE.scope(raw, fut).await
+}
+
+/// The task's own override, for passing to spawned tasks with
+/// [`with_device_set_override`]. `Some("")` means the default set was
+/// forced with [`with_default_device_set`].
 pub fn device_set_override() -> Option<String> {
     DEVICE_SET_OVERRIDE.try_with(Clone::clone).ok().flatten()
 }
@@ -50,7 +65,7 @@ pub fn device_set_override() -> Option<String> {
 /// The custom device set in effect, or None for the default set.
 pub fn device_set() -> Option<String> {
     if let Some(set) = device_set_override() {
-        return Some(set);
+        return if set.is_empty() { None } else { Some(set) };
     }
     if let Some(set) = PROCESS_DEVICE_SET.read().unwrap_or_else(|e| e.into_inner()).clone() {
         return Some(set);

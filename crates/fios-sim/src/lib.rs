@@ -7,8 +7,9 @@
 //! # Public API
 //!
 //! Simulators:
-//! - [`simctl`] - the device set (`with_device_set`, `use_device_set`,
-//!   `device_set`, `FASTIOS_DEVICE_SET`), `simctl`/`simctl_unchecked`/
+//! - [`simctl`] - the device set (`with_device_set`,
+//!   `with_default_device_set`, `use_device_set`, `device_set`,
+//!   `FASTIOS_DEVICE_SET`), `simctl`/`simctl_unchecked`/
 //!   `command`, `list_devices`, `resolve`, `device`, `boot_and_wait`
 //!   (`with_boot_timeout`; a failure is `FiosError::Boot`),
 //!   `shutdown_and_wait`, `print_disabled`, `live_disabled`,
@@ -91,7 +92,7 @@ where
     let boot_timeout = simctl::boot_timeout();
     set.spawn(fios_host::shell::with_spawner(
         spawner,
-        simctl::with_device_set(device_set, simctl::with_boot_timeout(boot_timeout, fut)),
+        simctl::with_device_set_override(device_set, simctl::with_boot_timeout(boot_timeout, fut)),
     ));
 }
 

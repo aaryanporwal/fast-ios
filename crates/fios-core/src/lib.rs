@@ -37,6 +37,9 @@
 //! - [`memory_advice`]: `MemoryAdvice`, `Inputs`, `build`, `judge`,
 //!   `sentence`, `RunningSimulator`, `AppMemory`, helpers.
 //!
+//! Text:
+//! - [`units`]: `duration`, `parse_duration`, `fmt1`, `tenths`, `hundredths`.
+//!
 //! Output:
 //! - [`output`]: the JSON output types of `status`, `profile`, `slim`,
 //!   `off`, `measure`, `catalog` and `watch`, and `output::catalog()`.
@@ -57,6 +60,7 @@ pub mod profile;
 pub mod savings;
 pub mod service_map;
 pub mod sim_health;
+pub mod units;
 
 pub use error::{FiosError, Result};
 pub use json::date::Date;

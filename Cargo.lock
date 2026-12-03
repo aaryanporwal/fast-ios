@@ -1823,10 +1823,13 @@ dependencies = [
  "fios-host",
  "fios-inspect",
  "fios-sim",
+ "plist",
+ "schemars",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
- "tracing",
+ "uuid",
  "walkdir",
 ]
 
@@ -1969,10 +1972,13 @@ version = "1.0.0"
 dependencies = [
  "chrono",
  "fios-core",
+ "fios-fake",
  "fios-host",
  "fios-sim",
+ "schemars",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
  "tracing",
  "uuid",
@@ -2007,9 +2013,13 @@ name = "fios-ops"
 version = "1.0.0"
 dependencies = [
  "chrono",
+ "fios-cache",
  "fios-core",
+ "fios-fake",
  "fios-host",
  "fios-inspect",
+ "fios-lease",
+ "fios-shot",
  "fios-sim",
  "memchr",
  "notify",
@@ -2043,9 +2053,14 @@ version = "1.0.0"
 dependencies = [
  "chrono",
  "fast_image_resize",
+ "fios-cache",
  "fios-core",
+ "fios-fake",
  "fios-host",
+ "fios-inspect",
+ "fios-sim",
  "hex",
+ "plist",
  "png",
  "pretty_assertions",
  "schemars",
@@ -2056,6 +2071,7 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+ "walkdir",
 ]
 
 [[package]]
