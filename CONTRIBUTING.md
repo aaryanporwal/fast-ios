@@ -7,8 +7,9 @@ interface) are in [docs/architecture.md](docs/architecture.md).
 
 ## Set up
 
-1. Install Rust with [rustup](https://rustup.rs). On a Mac, install Xcode
-   with an iOS simulator runtime as well.
+1. Install Rust with [rustup](https://rustup.rs); `rust-toolchain.toml`
+   pins the version and rustup installs it on the first build. On a Mac,
+   install Xcode with an iOS simulator runtime as well.
 2. Turn on the pre-push hook once per clone:
 
    ```bash
@@ -17,15 +18,15 @@ interface) are in [docs/architecture.md](docs/architecture.md).
 
 ## Check your change
 
-One command runs every check, the same one the pre-push hook and the macOS
-CI job run:
+One command runs every check, the same one the pre-push hook runs:
 
 ```bash
 cargo xtask check
 ```
 
 It must pass before a pull request is merged. On Linux it checks everything
-except the menu bar app; CI checks that on macOS. `cargo fmt --all` fixes
+except the menu bar app, which needs a Mac. CI runs only when started by
+hand, so run the check yourself. `cargo fmt --all` fixes
 formatting failures. More on the tests, the conformance suite and building
 the app: [docs/development.md](docs/development.md).
 

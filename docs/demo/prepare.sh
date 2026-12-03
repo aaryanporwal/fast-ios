@@ -14,8 +14,8 @@ export FASTIOS_DEVICE_SET=$demo/sims FASTIOS_STATE_DIR=$demo/state FASTIOS_AGENT
 
 if [ -e "$demo" ]; then echo "$demo exists: run docs/demo/teardown.sh first." >&2; exit 1; fi
 mkdir -p "$demo/bin" "$demo/sims" "$demo/state"
-(cd "$repo" && swift build -c release >/dev/null)
-cp "$repo/.build/release/fast-ios" "$demo/bin/fast-ios"
+(cd "$repo" && cargo build --release --locked -p fios-cli >/dev/null)
+cp "$repo/target/release/fast-ios" "$demo/bin/fast-ios"
 touch "$demo/state/welcomed"   # the one-time welcome text is not part of the demo
 
 udid=$(xcrun simctl --set "$demo/sims" create "iPhone 18 Pro" \
