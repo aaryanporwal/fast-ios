@@ -127,10 +127,15 @@ impl FiosError {
         Value::Object(top)
     }
 
-    /// Process exit status for the CLI. 2 for usage errors, 1 otherwise.
+    /// Process exit status for the CLI, as the Swift fast-ios used them:
+    /// 64 (EX_USAGE) for bad arguments (`usage`, `invalid_arguments`), 2 when
+    /// no simulator was started (`memory_pressure`, `queue_timeout`), 1 for
+    /// every other failure.
     pub fn exit_code(&self) -> i32 {
         match self {
-            Self::Usage(_) => 2,
+            Self::Usage(_) | Self::InvalidArguments(_) => 64,
+            Self::Coded { code, .. } if code == "usage" || code == "invalid_arguments" => 64,
+            Self::Coded { code, .. } if code == "memory_pressure" || code == "queue_timeout" => 2,
             _ => 1,
         }
     }
@@ -147,5 +152,15 @@ mod tests {
         assert_eq!(j["schemaVersion"], 1);
         assert_eq!(j["error"]["code"], "memory_pressure");
         assert_eq!(j["error"]["nextStep"], "Run fast-ios down");
+    }
+
+    #[test]
+    fn exit_codes_match_the_swift_cli() {
+        assert_eq!(FiosError::usage("x").exit_code(), 64);
+        assert_eq!(FiosError::invalid("x").exit_code(), 64);
+        assert_eq!(FiosError::with_next_step("memory_pressure", "m", "n").exit_code(), 2);
+        assert_eq!(FiosError::with_next_step("queue_timeout", "m", "n").exit_code(), 2);
+        assert_eq!(FiosError::simulator("x").exit_code(), 1);
+        assert_eq!(FiosError::internal("x").exit_code(), 1);
     }
 }
