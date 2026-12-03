@@ -109,6 +109,9 @@ enum Home {
         if !others.isEmpty {
             print(Style.caution("Note:") + " " + Style.code("simslim is also making simulators light on this Mac. Run `fast-ios doctor` before `fast-ios on`."))
         }
+        if let hint = HomebrewApp.notOpenHint(forExecutable: config.executablePath) {
+            print(Style.bold("Menu bar:") + " " + Style.code(hint))
+        }
         print("")
         print(Style.bold("Next:") + " " + Style.code(nextStep(isOn: status.isOn, devices: devices, running: running, isLight: isLight)))
     }
