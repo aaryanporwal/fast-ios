@@ -232,6 +232,30 @@ impl LeaseState {
     }
 }
 
+/// A service `heal` turned back on for an app; every later profile for that
+/// app keeps it. Stored in learned.json (bundle id -> label -> this).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LearnedService {
+    pub label: String,
+    pub mach_service: String,
+    /// The log line that showed the failed call.
+    pub evidence: String,
+    #[serde(with = "date::iso")]
+    pub learned_at: Date,
+    pub udid: String,
+}
+
+/// Memory of one booted simulator: every process under its launchd_sim.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimMeasurement {
+    /// Processes in the simulator's launchd tree, launchd_sim included.
+    pub processes: usize,
+    /// Summed phys_footprint of those processes, in bytes.
+    pub bytes: i64,
+}
+
 /// The Mac's memory: the kernel's pressure level and what the VM can hand
 /// out without paging (free + inactive + speculative + purgeable pages).
 /// Read with `fios_host::memory::status()`.
