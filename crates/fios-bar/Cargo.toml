@@ -44,6 +44,8 @@ png.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+# Draws the hand-made symbol SVGs in tests, with the renderer GPUI uses.
+resvg = { version = "0.49.0", default-features = false }
 
 [lints]
 workspace = true

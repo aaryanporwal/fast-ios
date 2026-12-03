@@ -1811,6 +1811,7 @@ dependencies = [
  "gpui-pre-platform",
  "gpui-status-item",
  "png",
+ "resvg",
  "serde",
  "serde_json",
  "tempfile",

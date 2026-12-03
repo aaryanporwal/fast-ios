@@ -600,6 +600,8 @@ impl KeepLight {
         match self.phase {
             HelperPhase::Working { turning_on: true } => "Turning on. Stopped simulators become light now.".into(),
             HelperPhase::Working { turning_on: false } => "Turning off. Stopped simulators become full now.".into(),
+            // Not read yet: saying "Off" here would be a guess.
+            _ if !self.is_known() => "Checking the helper.".into(),
             _ => model.keep_light_summary(self.is_on()),
         }
     }

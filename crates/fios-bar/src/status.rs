@@ -13,7 +13,7 @@ use gpui::{
     point, px, size,
 };
 use gpui_component::Root;
-use gpui_status_item::{Label, PopupEvent, PopupOptions, StatusItemPopup, TemplateImage};
+use gpui_status_item::{Label, PopupEvent, PopupOptions, StatusItemPopup};
 
 use crate::app::Bar;
 use crate::label::{self, LabelMode};
@@ -46,11 +46,7 @@ fn label_for(cx: &App, mode: LabelMode) -> Label {
     let bar = Bar::get(cx);
     let model = bar.model.read(cx);
     let content = label::content(model.running_light().len(), model.savings.as_ref(), mode);
-    Label {
-        image: Some(TemplateImage::from_pngs([tiger::TEMPLATE_1X, tiger::TEMPLATE_2X], (18.0, 18.0))),
-        text: content.text,
-        tooltip: Some(content.description),
-    }
+    Label { image: Some(tiger::menu_bar_image(content.filled)), text: content.text, tooltip: Some(content.description) }
 }
 
 fn panel_root(in_window: bool) -> impl Fn(&mut gpui::Window, &mut App) -> Entity<Root> + 'static {
@@ -64,7 +60,12 @@ fn panel_root(in_window: bool) -> impl Fn(&mut gpui::Window, &mut App) -> Entity
 pub fn init(cx: &mut App) {
     let bar = Bar::get(cx);
     let options = bar.options.clone();
-    let popup_options = PopupOptions { keep_open: options.keep_open, ..PopupOptions::default() };
+    let popup_options = PopupOptions {
+        keep_open: options.keep_open,
+        // The menu material: a blur behind the panel's translucent surface.
+        blur_corner_radius: Some(f64::from(crate::panel::CORNER_RADIUS)),
+        ..PopupOptions::default()
+    };
     let popup = match StatusItemPopup::new(cx, popup_options, panel_root(false)) {
         Ok(popup) => Some(popup),
         Err(e) => {

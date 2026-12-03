@@ -53,7 +53,7 @@ Debug flags (lines for scripts go to stderr as `fastiosbar …`):
 
 | Flag | Effect |
 | --- | --- |
-| `--fixture <name>` | Canned state: `loading empty error banner sample settling turning-full turning-light conflict paused measuring offline demo checks-fail login-approval finished`. Fixtures never write settings. |
+| `--fixture <name>` | Canned state: `loading empty error banner sample long settling turning-full turning-light conflict paused measuring offline demo checks-fail login-approval finished`. Fixtures never write settings. |
 | `--appearance light\|dark` | Pin the theme. |
 | `--open-menu` | Open the panel after 1.5 s; prints `panel-window N` and `status-rect x,y,w,h`. |
 | `--keep-open` | Clicks elsewhere and focus changes do not close the panel. |
@@ -95,10 +95,15 @@ Status item and popup:
 
 1. The tiger shows in the menu bar as a template image (black on a light menu
    bar, white on dark), crisp on Retina; in "Memory Saved" mode the figure
-   follows it in the menu bar font with steady digits.
+   follows it in the menu bar font with steady digits. A `cargo run` build
+   (no app bundle) shows the SF Symbol `pawprint` instead, filled while a
+   light simulator runs, and the same paw in the panel's switch row, as the
+   Swift app did under `swift run`.
 2. Clicking the tiger opens the panel directly under it, centred, 6 pt below
-   the menu bar, with rounded corners, a hairline border and a shadow that
-   follows the corners. The item stays highlighted while it is open.
+   the bottom of the menu bar (not of the shorter button), with rounded
+   corners, a hairline border and a shadow that follows the corners. Behind
+   the panel the desktop is blurred like a menu, and the blur is clipped to
+   the same corners. The item stays highlighted while it is open.
 3. Clicking the tiger again closes it (and does not reopen it). Escape, a click
    on the desktop or in another app, and switching apps close it too.
    `--keep-open` keeps it open through all but the tiger and Escape.
@@ -110,7 +115,8 @@ Status item and popup:
    from Finder or Spotlight shows the panel in a normal window
    (`FASTIOSBAR_DEBUG=1` prints `icon-visible=false`).
 7. Expanding a row grows the panel downwards with its top edge fixed; the list
-   scrolls past 470 pt; the panel never runs off the bottom of the screen.
+   scrolls past 470 pt with an overlay scroll bar while it scrolls
+   (`--fixture long`); the panel never runs off the bottom of the screen.
 8. After closing, Activity Monitor shows the memory of the panel's window
    released (the window is dropped on every close).
 9. "Light for an App…" shows the open dialog in front of the panel, and the
@@ -141,7 +147,10 @@ App and system:
     System Settings at Login Items & Extensions.
 16. Quit with the helper on asks once (in the footer) and remembers the answer;
     "Turn Off and Quit" quits after the helper is off.
-17. `--label-snapshots /tmp/labels` writes six PNGs that look like the real
+17. Side by side with the Swift app: the empty panel and the error panel are
+    the same height (244 and 330 pt with the Swift app's texts), titles are
+    as heavy, and the loading placeholders are visible grey bars.
+18. `--label-snapshots /tmp/labels` writes six PNGs that look like the real
     item.
-18. `--open-menu` prints a `panel-window` number that `screencapture -l` can
+19. `--open-menu` prints a `panel-window` number that `screencapture -l` can
     capture, and a `status-rect` matching the item.

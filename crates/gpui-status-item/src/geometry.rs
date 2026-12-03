@@ -113,23 +113,32 @@ impl Anchor {
 /// How a popup sits under its status item.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Placement {
-    /// Space between the bottom of the menu bar item and the popup's top.
+    /// Space between the bottom of the menu bar and the popup's top.
     pub gap: f64,
     /// The popup keeps at least this far from the display's visible edges.
     pub margin: f64,
 }
 
 impl Default for Placement {
-    /// The spacing macOS uses for menu bar extras: 6 pt below the item and
-    /// 8 pt from the screen edges.
+    /// The spacing macOS uses for menu bar extras: 6 pt below the menu bar
+    /// and 8 pt from the screen edges.
     fn default() -> Self {
         Self { gap: 6.0, margin: 8.0 }
     }
 }
 
+/// The bottom of the menu bar the item sits in: the top of the visible frame
+/// (which starts below the menu bar), or the item's own bottom when the menu
+/// bar hides itself. The status button is shorter than the menu bar (22 pt in
+/// a 24 to 37 pt bar), so its rectangle alone would place a popup too high.
+pub fn menu_bar_bottom(anchor: &Anchor) -> f64 {
+    anchor.item.max_y().max(anchor.visible.min_y())
+}
+
 /// The top-left corner for a popup of `size` under the item in `anchor`:
 /// centred on the item, moved sideways as little as needed to stay inside
-/// the visible frame, and `placement.gap` below the item.
+/// the visible frame, and `placement.gap` below the menu bar, as the
+/// system's own menu bar extras open.
 ///
 /// On a notched display the item and the popup stay on the same side of the
 /// notch because the popup is centred on the item, and the visible frame
@@ -141,14 +150,14 @@ pub fn popup_origin(anchor: &Anchor, size: Size, placement: Placement) -> Point 
     let max_x = visible.max_x() - size.width - placement.margin;
     // A popup wider than the screen pins to the left margin.
     x = if max_x < min_x { min_x } else { x.clamp(min_x, max_x) };
-    let y = anchor.item.max_y() + placement.gap;
+    let y = menu_bar_bottom(anchor) + placement.gap;
     Point { x: x.round(), y: y.round() }
 }
 
 /// The tallest popup that fits between its top edge and the bottom of the
 /// visible frame.
 pub fn max_popup_height(anchor: &Anchor, placement: Placement) -> f64 {
-    let top = anchor.item.max_y() + placement.gap;
+    let top = menu_bar_bottom(anchor) + placement.gap;
     (anchor.visible.max_y() - placement.margin - top).max(0.0)
 }
 
@@ -183,6 +192,22 @@ mod tests {
         let a = anchor(1000.0, None);
         let p = popup_origin(&a, Size { width: 360.0, height: 400.0 }, Placement::default());
         assert_eq!(p, Point { x: 840.0, y: 43.0 });
+    }
+
+    #[test]
+    fn opens_below_the_menu_bar_not_the_shorter_button() {
+        // A 29 pt menu bar with a 22 pt button centred in it: the panel's top
+        // is 6 pt below the bar (y 35), as the Swift app's was.
+        let mut a = anchor(1000.0, None);
+        a.visible = Rect::new(0.0, 29.0, 1512.0, 953.0);
+        a.item = Rect::new(1000.0, 3.5, 40.0, 22.0);
+        let p = popup_origin(&a, Size { width: 360.0, height: 400.0 }, Placement::default());
+        assert_eq!(p.y, 35.0);
+        assert_eq!(max_popup_height(&a, Placement::default()), 982.0 - 8.0 - 35.0);
+        // An auto-hiding menu bar leaves the visible frame at the top.
+        a.visible = Rect::new(0.0, 0.0, 1512.0, 982.0);
+        a.item = Rect::new(1000.0, 0.0, 40.0, 24.0);
+        assert_eq!(popup_origin(&a, Size { width: 360.0, height: 400.0 }, Placement::default()).y, 30.0);
     }
 
     #[test]

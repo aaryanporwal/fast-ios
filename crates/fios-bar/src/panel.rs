@@ -13,13 +13,14 @@ use gpui::{
 };
 use gpui_component::button::{Button, ButtonVariants as _};
 use gpui_component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_component::scroll::ScrollableElement as _;
 use gpui_component::skeleton::Skeleton;
 use gpui_component::spinner::Spinner;
 use gpui_component::switch::Switch;
-use gpui_component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_component::{Disableable as _, Icon, Sizable as _, h_flex, v_flex};
 
 use crate::app::Bar;
-use crate::assets::IconName;
+use crate::assets::{IconName, symbols};
 use crate::bytes;
 use crate::label::LabelMode;
 use crate::model::{ClaudeStatus, LoadState, Savings};
@@ -33,6 +34,8 @@ use crate::widgets::{self, OnClick, divider, notice, secondary};
 pub const WIDTH: f32 = 360.;
 /// The list scrolls beyond this height.
 pub const LIST_MAX_HEIGHT: f32 = 470.;
+/// The popup's corner radius.
+pub const CORNER_RADIUS: f32 = 12.;
 
 /// The panel's view state. Everything shown comes from the entities in
 /// [`Bar`]; this holds only what is local to one open panel.
@@ -142,7 +145,7 @@ impl Render for PanelView {
         let mut body = v_flex().w(px(WIDTH)).child(switch_row).child(divider(&p));
         match &model.load {
             LoadState::Loading => {
-                body = body.child(loading_header(&p)).child(divider(&p)).child(loading_list(&p));
+                body = body.child(loading_header()).child(divider(&p)).child(loading_list(&p));
             }
             LoadState::Failed(message) => body = body.child(error_state(&p, message)),
             LoadState::Unavailable(reason) => body = body.child(unavailable_state(&p, reason)),
@@ -162,10 +165,11 @@ impl Render for PanelView {
         body = body.child(divider(&p)).child(self.footer(&p, &model, &keep_light, &claude, mode, cx));
 
         let surface = body
-            .bg(if self.in_window { p.window } else { p.panel })
+            .bg(if self.in_window { p.window } else { p.panel_material })
             .text_color(p.text)
             .text_size(text::BODY)
-            .when(!self.in_window, |this| this.rounded(px(12.)).border_1().border_color(p.panel_border));
+            .line_height(text::LINE_HEIGHT)
+            .when(!self.in_window, |this| this.rounded(px(CORNER_RADIUS)).border_1().border_color(p.panel_border));
 
         let root = v_flex().id("panel").size_full().track_focus(&self.focus).on_key_down(cx.listener(Self::on_key));
         if self.in_window {
@@ -260,7 +264,7 @@ fn keep_light_row(p: &Palette, keep_light: &KeepLight, model: &BarModel, cx: &mu
                         .flex_1()
                         .min_w_0()
                         .gap(px(1.))
-                        .child(widgets::label(p, text::BODY, FontWeight::MEDIUM, "Keep simulators light"))
+                        .child(widgets::label(p, text::BODY, FontWeight::SEMIBOLD, "Keep simulators light"))
                         .child(secondary(p, text::CAPTION, keep_light.subtitle(model))),
                 )
                 .child(div().flex_none().pl(px(8.)).child(control)),
@@ -367,16 +371,21 @@ fn usage_bar(p: &Palette, s: &Savings) -> AnyElement {
         .into_any_element()
 }
 
-fn loading_header(p: &Palette) -> AnyElement {
+/// The idle header (title and one sentence) as placeholder bars, as the
+/// Swift app drew `SavingsHeader` redacted.
+fn loading_header() -> AnyElement {
     v_flex()
         .gap(px(10.))
         .px(px(16.))
         .pt(px(14.))
         .pb(px(12.))
-        .child(Skeleton::new().w(px(140.)).h(px(28.)).rounded(px(6.)))
-        .child(Skeleton::new().w_full().h(px(6.)).rounded_full())
-        .child(Skeleton::new().w(px(200.)).h(px(12.)).rounded(px(4.)))
-        .child(div().h(px(0.)).bg(p.panel))
+        .child(Skeleton::new().w(px(170.)).h(px(15.)).rounded(px(4.)))
+        .child(
+            v_flex()
+                .gap(px(4.))
+                .child(Skeleton::new().w_full().h(px(11.)).rounded(px(3.)))
+                .child(Skeleton::new().w(px(210.)).h(px(11.)).rounded(px(3.))),
+        )
         .into_any_element()
 }
 
@@ -407,11 +416,11 @@ fn loading_list(p: &Palette) -> AnyElement {
                 .child(
                     v_flex()
                         .flex_1()
-                        .gap(px(4.))
-                        .child(Skeleton::new().w(px(110.)).h(px(13.)).rounded(px(4.)))
-                        .child(Skeleton::new().w(px(150.)).h(px(10.)).rounded(px(4.))),
+                        .gap(px(3.))
+                        .child(Skeleton::new().w(px(96.)).h(px(12.)).rounded(px(3.)))
+                        .child(Skeleton::new().w(px(150.)).h(px(9.)).rounded(px(3.))),
                 )
-                .child(Skeleton::new().w(px(52.)).h(px(12.)).rounded(px(4.)))
+                .child(Skeleton::new().w(px(52.)).h(px(10.)).rounded(px(3.)))
         }))
         .into_any_element()
 }
@@ -433,12 +442,19 @@ impl PanelView {
                 children.push(sim_row::render(p, row, model, show_off, cx));
             }
         }
+        // An overlay scrollbar, shown while the list scrolls, as a SwiftUI
+        // ScrollView has.
         div()
-            .id("simulators")
-            .max_h(px(LIST_MAX_HEIGHT))
-            .overflow_y_scroll()
-            .track_scroll(&self.scroll)
-            .child(v_flex().gap(px(1.)).px(px(6.)).py(px(6.)).children(children))
+            .relative()
+            .child(
+                div()
+                    .id("simulators")
+                    .max_h(px(LIST_MAX_HEIGHT))
+                    .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
+                    .child(v_flex().gap(px(1.)).px(px(6.)).py(px(6.)).children(children)),
+            )
+            .vertical_scrollbar(&self.scroll)
             .into_any_element()
     }
 }
@@ -447,7 +463,8 @@ impl PanelView {
 
 fn centered_state(
     p: &Palette,
-    symbol: IconName,
+    symbol: impl Into<Icon>,
+    size: f32,
     tint: gpui::Hsla,
     title: &'static str,
     detail: String,
@@ -456,10 +473,11 @@ fn centered_state(
         .id("state")
         .items_center()
         .gap(px(10.))
-        .px(px(28.))
-        .py(px(24.))
+        .px(px(24.))
+        .py(px(22.))
         .w_full()
-        .child(widgets::icon(symbol, px(28.), tint))
+        .child(Icon::new(symbol).size(px(size)).text_color(tint))
+        // `.headline`.
         .child(widgets::label(p, text::BODY, FontWeight::SEMIBOLD, title))
         .child(secondary(p, text::CALLOUT, detail).text_center())
 }
@@ -470,13 +488,16 @@ fn empty_state(p: &Palette, keep_light_on: bool) -> AnyElement {
     } else {
         "Create one in Xcode under Window > Devices and Simulators. It appears here. Turn on the switch above to make it light before it starts."
     };
-    centered_state(p, IconName::PhoneOff, p.text_secondary, "No simulators yet", detail.into())
+    centered_state(p, symbols::iphone_slash(), 30., p.text_secondary, "No simulators yet", detail.into())
+        .px(px(28.))
+        .py(px(26.))
         .when_some(crate::app_setup::simulator_app(), |this, app| {
             this.child(
                 h_flex().pt(px(2.)).child(
                     Button::new("open-simulator")
                         .label("Open Simulator")
-                        .outline()
+                        .secondary()
+                        .small()
                         .on_click(move |_, _, _| crate::app_setup::open_path(&app)),
                 ),
             )
@@ -488,7 +509,8 @@ fn error_state(p: &Palette, message: &str) -> AnyElement {
     let copy = message.to_string();
     centered_state(
         p,
-        IconName::TriangleAlert,
+        symbols::triangle_light(),
+        28.,
         p.orange,
         "Can't read your simulators",
         "fast-ios gets the list from Xcode, and Xcode did not answer. Check that Xcode is installed and chosen in Xcode > Settings > Locations, then try again.".into(),
@@ -499,9 +521,9 @@ fn error_state(p: &Palette, message: &str) -> AnyElement {
             .p(px(8.))
             .rounded(px(6.))
             .bg(widgets::group_bg(p))
-            .text_size(text::CAPTION)
+            .text_size(text::SUBHEADLINE)
             .font_family("Menlo")
-            .text_color(p.text_secondary)
+            .text_color(p.text.opacity(0.75))
             .line_clamp(3)
             .child(message.to_string()),
     )
@@ -509,10 +531,12 @@ fn error_state(p: &Palette, message: &str) -> AnyElement {
         h_flex()
             .gap(px(8.))
             .pt(px(2.))
-            .child(Button::new("copy-details").label("Copy Details").outline().on_click(move |_, _, cx| {
+            .child(Button::new("copy-details").label("Copy Details").secondary().small().on_click(move |_, _, cx| {
                 cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy.clone()));
             }))
-            .child(Button::new("retry").label("Try Again").primary().on_click(|_, _, cx| Bar::get(cx).refresh())),
+            .child(
+                Button::new("retry").label("Try Again").primary().small().on_click(|_, _, cx| Bar::get(cx).refresh()),
+            ),
     )
     .into_any_element()
 }
@@ -523,6 +547,7 @@ fn unavailable_state(p: &Palette, reason: &str) -> AnyElement {
     centered_state(
         p,
         IconName::CircleMinus,
+        28.,
         p.text_secondary,
         "fast-ios is not running",
         format!("{reason} Run `fast-ios on` in Terminal; this window updates by itself once it starts."),
@@ -537,13 +562,13 @@ fn banner_view(p: &Palette, title: &str, detail: &str) -> AnyElement {
         .p(px(10.))
         .rounded(px(8.))
         .bg(p.red.opacity(0.08))
-        .child(div().pt(px(1.)).child(widgets::icon(IconName::CircleAlert, px(14.), p.red)))
+        .child(div().pt(px(1.)).child(symbols::alert_circle_fill().size(px(14.)).text_color(p.red)))
         .child(
             v_flex()
                 .flex_1()
                 .min_w_0()
                 .gap(px(2.))
-                .child(widgets::label(p, text::CALLOUT, FontWeight::MEDIUM, title.to_string()))
+                .child(widgets::label(p, text::CALLOUT, FontWeight::SEMIBOLD, title.to_string()))
                 .child(secondary(p, text::CAPTION, detail.to_string()).line_clamp(3)),
         )
         .child(
@@ -611,8 +636,9 @@ impl PanelView {
             return self.quit_question(p, keep_light, cx);
         }
         let (claude_working, claude_state) = (claude.is_working(), claude.status);
+        // `gearshape` at the body size, as a borderless menu button draws it.
         let options = Button::new("options")
-            .icon(IconName::Settings)
+            .child(widgets::icon(IconName::Settings, px(16.), p.text))
             .ghost()
             .small()
             .tooltip("Options")

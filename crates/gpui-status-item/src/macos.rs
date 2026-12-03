@@ -230,6 +230,16 @@ fn notch(screen: &NSScreen, frame: Rect) -> Option<Rect> {
 }
 
 fn make_image(template: &TemplateImage) -> Option<Retained<NSImage>> {
+    if let Some(name) = template.symbol.as_deref() {
+        if let Some(image) =
+            NSImage::imageWithSystemSymbolName_accessibilityDescription(&NSString::from_str(name), None)
+        {
+            // Symbols are templates already; say so in case a system draws
+            // them otherwise. Their own size follows the menu bar font.
+            image.setTemplate(true);
+            return Some(image);
+        }
+    }
     let size = NSSize::new(template.size.0, template.size.1);
     let image = NSImage::initWithSize(NSImage::alloc(), size);
     let mut added = false;
@@ -331,6 +341,32 @@ pub(crate) fn window_number(handle: &impl HasWindowHandle) -> Option<isize> {
 pub(crate) fn invalidate_shadow(handle: &impl HasWindowHandle) {
     if let Some(window) = ns_window(handle) {
         window.invalidateShadow();
+    }
+}
+
+pub(crate) fn round_blur(handle: &impl HasWindowHandle, radius: f64) {
+    let Some(window) = ns_window(handle) else { return };
+    let Some(content) = window.contentView() else { return };
+    let effect_class = objc2::class!(NSVisualEffectView);
+    let subviews = content.subviews();
+    for i in 0..subviews.count() {
+        let view = subviews.objectAtIndex(i);
+        // SAFETY: `isKindOfClass:` is defined on every NSObject.
+        let is_effect: bool = unsafe { msg_send![&*view, isKindOfClass: effect_class] };
+        if !is_effect {
+            continue;
+        }
+        view.setWantsLayer(true);
+        // SAFETY: a layer-backed view returns its CALayer (or nil, checked),
+        // and `setCornerRadius:` / `setMasksToBounds:` are CALayer
+        // properties taking a CGFloat and a BOOL.
+        unsafe {
+            let layer: *mut AnyObject = msg_send![&*view, layer];
+            if let Some(layer) = layer.as_ref() {
+                let _: () = msg_send![layer, setCornerRadius: radius];
+                let _: () = msg_send![layer, setMasksToBounds: true];
+            }
+        }
     }
 }
 
