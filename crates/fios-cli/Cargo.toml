@@ -23,6 +23,7 @@ fios-ops.workspace = true
 fios-proto.workspace = true
 fios-daemon.workspace = true
 fios-mcp.workspace = true
+fios-engine.workspace = true
 clap = { workspace = true, features = ["string"] }
 clap_complete.workspace = true
 anstream.workspace = true

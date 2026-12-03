@@ -63,14 +63,37 @@ fn value<T: serde::Serialize>(v: &T) -> Result<Value> {
 /// applies `deviceSet`. `wait_log` gets the lines `run` and `lease` say while
 /// they wait for memory.
 pub async fn tool(ctx: &Ctx, name: &str, args: Map<String, Value>, wait_log: Option<Log<'_>>) -> Result<Value> {
-    let _ = (ctx, args, wait_log);
-    not_ready(name)
+    let set = ctx.device_set_str();
+    let backend = fios_engine::direct::DirectBackend::new().with_device_set(set.clone());
+    let cx = fios_mcp::backend::ToolContext::new().with_device_set(set);
+    let work = fios_mcp::tools::dispatch(&backend, name, &args, cx);
+    let Some(log) = wait_log else {
+        return work.await;
+    };
+    // Only the memory and queue waits are printed, as Swift's `--json` did.
+    // The engine wants a 'static logger, so lines come back over a channel.
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+    let shared: fios_lease::manager::SharedLog = Arc::new(move |line: &str| {
+        let _ = tx.send(line.to_string());
+    });
+    let work = fios_lease::manager::with_wait_log(shared, work);
+    tokio::pin!(work);
+    loop {
+        tokio::select! {
+            Some(line) = rx.recv() => log(&line),
+            out = &mut work => {
+                while let Ok(line) = rx.try_recv() {
+                    log(&line);
+                }
+                return out;
+            }
+        }
+    }
 }
 
 /// `fast-ios mcp`: the MCP server over stdio until stdin closes.
 pub async fn mcp_server(ctx: &Ctx) -> Result<()> {
-    let _ = ctx;
-    not_ready("mcp")
+    fios_engine::direct::serve_stdio_direct(ctx.device_set_str()).await
 }
 
 // MARK: - Simulators and light sets (fios-sim, fios-inspect, fios-core)

@@ -1852,6 +1852,7 @@ dependencies = [
  "fios-cache",
  "fios-core",
  "fios-daemon",
+ "fios-engine",
  "fios-fake",
  "fios-host",
  "fios-inspect",
