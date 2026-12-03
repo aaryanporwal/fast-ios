@@ -17,7 +17,7 @@ use gpui::{App, AppContext as _, ClipboardItem, Entity, Global, PathPromptOption
 use crate::model::{SetupCheck, Simulator};
 use crate::options::{Appearance, LaunchOptions};
 use crate::settings::{self, Settings};
-use crate::source::daemon::DaemonSource;
+use crate::source::auto::AutoSource;
 use crate::source::fixture::FixtureSource;
 use crate::source::{ActionId, BarAction, BarEvent, BarSource, ProfileChoice, channel};
 use crate::state::{Banner, BarModel, ClaudeConnect, KeepLight, Prefs};
@@ -285,7 +285,9 @@ fn start(options: LaunchOptions, cx: &mut App) {
     let (sink, mut events) = channel();
     let source: Arc<dyn BarSource> = match options.fixture {
         Some(fixture) => Arc::new(FixtureSource::new(fixture)),
-        None => Arc::new(DaemonSource::new()),
+        // The daemon when it answers, else direct mode (FASTIOS_DAEMON=off:
+        // always direct), switching to the daemon when it appears.
+        None => Arc::new(AutoSource::new()),
     };
     tracing::info!(source = source.name(), "data source");
 

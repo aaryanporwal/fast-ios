@@ -31,11 +31,21 @@ pub struct PopupOptions {
     /// Keep the popup open when it loses focus or another app is clicked.
     /// For tests and screenshots; Escape and the item still close it.
     pub keep_open: bool,
+    /// Blur what is behind the window, as menus do, clipped to rounded
+    /// corners of this radius. The content then draws a translucent
+    /// background over the blur. `None` keeps the window transparent.
+    pub blur_corner_radius: Option<f64>,
 }
 
 impl Default for PopupOptions {
     fn default() -> Self {
-        Self { width: 360.0, initial_height: 420.0, placement: Placement::default(), keep_open: false }
+        Self {
+            width: 360.0,
+            initial_height: 420.0,
+            placement: Placement::default(),
+            keep_open: false,
+            blur_corner_radius: None,
+        }
     }
 }
 
@@ -170,7 +180,11 @@ impl<V: Render> StatusItemPopup<V> {
             is_resizable: false,
             is_minimizable: false,
             display_id: Some(DisplayId::new(u64::from(anchor.display_id))),
-            window_background: WindowBackgroundAppearance::Transparent,
+            window_background: if self.options.blur_corner_radius.is_some() {
+                WindowBackgroundAppearance::Blurred
+            } else {
+                WindowBackgroundAppearance::Transparent
+            },
             ..WindowOptions::default()
         };
         let build = self.build.clone();
@@ -226,7 +240,11 @@ impl<V: Render> StatusItemPopup<V> {
             })));
         }
         // The shadow follows the rounded content only once it has drawn.
+        let blur_radius = self.options.blur_corner_radius;
         let _ = handle.update(cx, |_, window, _| {
+            if let Some(radius) = blur_radius {
+                crate::round_blur(window, radius);
+            }
             window.on_next_frame(|window, _| crate::invalidate_shadow(window));
         });
         cx.emit(PopupEvent::Opened);

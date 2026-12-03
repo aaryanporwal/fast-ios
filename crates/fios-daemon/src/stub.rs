@@ -424,6 +424,16 @@ impl Engine for MemoryEngine {
         Ok(output(json!({ "udid": udid, "state": "Shutdown" })))
     }
 
+    async fn boot(&self, _cx: &Cx, p: BootParams) -> Result<Output> {
+        let udid = {
+            let mut st = self.state();
+            let s = find(&mut st, &p.simulator)?;
+            s.state = "Booted".into();
+            s.udid.clone()
+        };
+        Ok(output(json!({ "udid": udid, "state": "Booted" })))
+    }
+
     async fn run(&self, cx: &Cx, p: RunParams) -> Result<Output> {
         cx.say("Building…");
         Ok(output(json!({ "app": p.app, "simulator": p.simulator, "launched": !p.no_launch })))

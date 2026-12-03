@@ -7,11 +7,31 @@ use std::io::Cursor;
 use std::sync::Arc;
 
 use gpui::{App, Global, Hsla, Image, ImageFormat, Rgba};
+use gpui_status_item::TemplateImage;
 
 /// The 18 pt template image, 1x.
 pub const TEMPLATE_1X: &[u8] = include_bytes!("../../../packaging/app/MenuBarIcon.png");
 /// The 18 pt template image, 2x.
 pub const TEMPLATE_2X: &[u8] = include_bytes!("../../../packaging/app/MenuBarIcon@2x.png");
+
+/// The bundled app shows the tiger; a build run from the source tree shows
+/// the SF Symbol paw print, as the Swift app did (`AppBundle.tiger` was nil
+/// outside a bundle).
+pub fn shows_tiger() -> bool {
+    crate::app_setup::bundle_dir().is_some()
+}
+
+/// The menu bar image: the tiger template, or the paw print (filled while a
+/// light simulator runs) outside a bundle. Both are one-colour templates
+/// that AppKit draws in the menu bar's text colour.
+pub fn menu_bar_image(filled: bool) -> TemplateImage {
+    let image = TemplateImage::from_pngs([TEMPLATE_1X, TEMPLATE_2X], (18.0, 18.0));
+    if shows_tiger() { image } else { image.with_symbol(if filled { "pawprint.fill" } else { "pawprint" }) }
+}
+
+/// The paw print the panel draws where the menu bar shows the SF Symbol
+/// (`pawprint.fill`), as a filled one-colour SVG.
+pub const PAW_SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><ellipse cx="5.2" cy="10.6" rx="2.2" ry="2.7" transform="rotate(-18 5.2 10.6)"/><ellipse cx="9.3" cy="5.6" rx="2.3" ry="2.9" transform="rotate(-6 9.3 5.6)"/><ellipse cx="14.7" cy="5.6" rx="2.3" ry="2.9" transform="rotate(6 14.7 5.6)"/><ellipse cx="18.8" cy="10.6" rx="2.2" ry="2.7" transform="rotate(18 18.8 10.6)"/><path d="M12 11.2c-2.1 0-3.4 1.7-4.6 3.5-1 1.5-2.5 2.4-2.5 4.1 0 1.5 1.2 2.5 2.6 2.5 1.6 0 2.6-.8 4.5-.8s2.9.8 4.5.8c1.4 0 2.6-1 2.6-2.5 0-1.7-1.5-2.6-2.5-4.1-1.2-1.8-2.5-3.5-4.6-3.5z"/></svg>"#;
 
 /// Recolours a template PNG: every pixel takes `rgba`'s colour and keeps its
 /// own alpha (scaled by `rgba`'s). Returns an RGBA PNG.

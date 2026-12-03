@@ -1,6 +1,7 @@
 //! The fast-ios menu bar app, drawn with GPUI.
 //!
-//! The bar is a client of `fiosd`: a [`source::BarSource`] pushes events,
+//! The bar is a client of `fiosd`, or works directly with the engine crates
+//! when there is no daemon: a [`source::BarSource`] pushes events,
 //! [`state`] turns them into GPUI entities, and the views draw them. The
 //! only AppKit code is the status item itself (the `gpui-status-item`
 //! crate, which also holds the login item call).
