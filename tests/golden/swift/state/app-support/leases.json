@@ -24,7 +24,7 @@
     "102182C2-DFA7-421F-BF80-58BC54F593C9" : {
       "adopted" : false,
       "createdAt" : "2026-11-15T14:05:24Z",
-      "deviceSet" : "\/private\/tmp\/claude-501\/-Users-USER-code-project\/af47e892-85a1-4d1f-a418-768da588b154\/scratchpad\/mcpset",
+      "deviceSet" : "\/private\/tmp\/scratch\/mcpset",
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo",
       "draining" : false,
       "name" : "fast-ios-lease-4093ce84",
@@ -55,7 +55,7 @@
     "30AFA81B-9657-41E3-93C7-691DCAA358F6" : {
       "adopted" : false,
       "createdAt" : "2026-11-15T15:33:46Z",
-      "deviceSet" : "\/tmp\/claude-501\/-Users-USER-code-project\/af47e892-85a1-4d1f-a418-768da588b154\/scratchpad\/mcpset2",
+      "deviceSet" : "\/tmp\/scratch\/mcpset2",
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro",
       "draining" : false,
       "name" : "fast-ios-lease-9f499b3b",

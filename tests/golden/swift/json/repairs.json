@@ -20,7 +20,7 @@
     {
       "bundleIdentifier" : "dev.fastios.probe",
       "event" : "repaired",
-      "evidence" : "2026-11-15 19:19:51.893 E  Probe[47322:11330c3] [com.apple.photos.backend:GatekeeperXPC] Error getting remote object proxy to open photo library with URL -[PLAutoBindingProxyFactory _attemptBindToPhotoLibrary]_block_invoke: file:///private/tmp/claude-501/-Users-USER-code-project/af47e892-85a1-4d1f-a418-768da588b154/scratchpad/healset/91BDE6E8-5631-4267-9D41-64124D67EBB4/data/Medi",
+      "evidence" : "2026-11-15 19:19:51.893 E  Probe[47322:11330c3] [com.apple.photos.backend:GatekeeperXPC] Error getting remote object proxy to open photo library with URL -[PLAutoBindingProxyFactory _attemptBindToPhotoLibrary]_block_invoke: file:///private/tmp/scratch/healset/91BDE6E8-5631-4267-9D41-64124D67EBB4/data/Medi",
       "label" : "com.apple.assetsd",
       "machService" : "com.apple.photos.service",
       "process" : "Probe",
@@ -62,7 +62,7 @@
     {
       "bundleIdentifier" : "dev.fastios.probe",
       "event" : "repaired",
-      "evidence" : "2026-11-15 19:24:30.449 E  Probe[52199:113a011] [com.apple.photos.backend:GatekeeperXPC] Error getting remote object proxy to open photo library with URL -[PLAutoBindingProxyFactory _attemptBindToPhotoLibrary]_block_invoke: file:///private/tmp/claude-501/-Users-USER-code-project/af47e892-85a1-4d1f-a418-768da588b154/scratchpad/healset/7B2FD99C-B967-424A-A46B-7CF4A61CF5AD/data/Medi",
+      "evidence" : "2026-11-15 19:24:30.449 E  Probe[52199:113a011] [com.apple.photos.backend:GatekeeperXPC] Error getting remote object proxy to open photo library with URL -[PLAutoBindingProxyFactory _attemptBindToPhotoLibrary]_block_invoke: file:///private/tmp/scratch/healset/7B2FD99C-B967-424A-A46B-7CF4A61CF5AD/data/Medi",
       "label" : "com.apple.assetsd",
       "machService" : "com.apple.photos.service",
       "process" : "Probe",
@@ -90,7 +90,7 @@
     {
       "bundleIdentifier" : "dev.fastios.probe",
       "event" : "repaired",
-      "evidence" : "2026-11-15 19:25:48.433 E  Probe[53560:113c844] [com.apple.photos.backend:GatekeeperXPC] Error getting remote object proxy to open photo library with URL -[PLAutoBindingProxyFactory _attemptBindToPhotoLibrary]_block_invoke: file:///private/tmp/claude-501/-Users-USER-code-project/af47e892-85a1-4d1f-a418-768da588b154/scratchpad/healset/7B2FD99C-B967-424A-A46B-7CF4A61CF5AD/data/Medi",
+      "evidence" : "2026-11-15 19:25:48.433 E  Probe[53560:113c844] [com.apple.photos.backend:GatekeeperXPC] Error getting remote object proxy to open photo library with URL -[PLAutoBindingProxyFactory _attemptBindToPhotoLibrary]_block_invoke: file:///private/tmp/scratch/healset/7B2FD99C-B967-424A-A46B-7CF4A61CF5AD/data/Medi",
       "label" : "com.apple.assetsd",
       "machService" : "com.apple.photos.service",
       "process" : "Probe",

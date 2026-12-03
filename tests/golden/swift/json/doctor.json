@@ -29,7 +29,7 @@
       "fix" : null,
       "id" : "state",
       "status" : "ok",
-      "summary" : "State file /private/tmp/claude-501/-Users-USER-code-project/6f595fd3-933b-4c9e-b653-4bd15be5b90e/scratchpad/state-copy/state.json is readable."
+      "summary" : "State file /private/tmp/scratch/state-copy/state.json is readable."
     },
     {
       "fix" : null,

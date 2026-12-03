@@ -50,7 +50,15 @@ fn write_value(out: &mut String, v: &Value, indent: Option<usize>) {
         Value::String(s) => write_string(out, s),
         Value::Array(items) => {
             if items.is_empty() {
-                out.push_str("[]");
+                // Swift's pretty printer leaves an empty line inside: `[\n\n  ]`.
+                match indent {
+                    Some(level) => {
+                        out.push_str("[\n");
+                        newline(out, level);
+                        out.push(']');
+                    }
+                    None => out.push_str("[]"),
+                }
                 return;
             }
             out.push('[');
@@ -72,7 +80,15 @@ fn write_value(out: &mut String, v: &Value, indent: Option<usize>) {
         }
         Value::Object(map) => {
             if map.is_empty() {
-                out.push_str("{}");
+                // Swift's pretty printer leaves an empty line inside: `[\n\n  ]`.
+                match indent {
+                    Some(level) => {
+                        out.push_str("{\n");
+                        newline(out, level);
+                        out.push('}');
+                    }
+                    None => out.push_str("{}"),
+                }
                 return;
             }
             let mut keys: Vec<&String> = map.keys().collect();
@@ -296,7 +312,7 @@ mod tests {
     fn pretty_matches_swift_layout() {
         let v = json!({"schemaVersion": 1, "list": [{"k": true}], "empty": []});
         let expected =
-            "{\n  \"empty\" : [],\n  \"list\" : [\n    {\n      \"k\" : true\n    }\n  ],\n  \"schemaVersion\" : 1\n}";
+            "{\n  \"empty\" : [\n\n  ],\n  \"list\" : [\n    {\n      \"k\" : true\n    }\n  ],\n  \"schemaVersion\" : 1\n}";
         assert_eq!(to_string_pretty(&v).unwrap(), expected);
     }
 

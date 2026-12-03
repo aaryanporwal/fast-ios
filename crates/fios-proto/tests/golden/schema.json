@@ -1753,7 +1753,9 @@
                 "$ref" : "#/$defs/MemoryStatus"
               },
               "simulators" : {
-                "default" : [],
+                "default" : [
+
+                ],
                 "items" : {
                   "$ref" : "#/$defs/SimulatorMemory"
                 },
@@ -2673,7 +2675,9 @@
                 "$ref" : "#/$defs/MemoryStatus"
               },
               "simulators" : {
-                "default" : [],
+                "default" : [
+
+                ],
                 "items" : {
                   "$ref" : "#/$defs/SimulatorMemory"
                 },
@@ -3216,7 +3220,9 @@
       "PoolReport" : {
         "properties" : {
           "booted" : {
-            "default" : [],
+            "default" : [
+
+            ],
             "description" : "Simulators this call booted.",
             "items" : {
               "type" : "string"
@@ -3898,7 +3904,9 @@
         "description" : "Daemon → client, first message when the client is accepted.",
         "properties" : {
           "capabilities" : {
-            "default" : [],
+            "default" : [
+
+            ],
             "description" : "Optional features: \"events\", \"leases.connection\", \"mcp.http\", ….",
             "items" : {
               "type" : "string"

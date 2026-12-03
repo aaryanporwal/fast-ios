@@ -1804,7 +1804,7 @@
       "updatedAt" : "2026-11-15T18:35:20Z"
     },
     "4CED490B-88E2-4FFB-BD01-5B030B90DE81" : {
-      "appPath" : "\/tmp\/claude-501\/-Users-USER-code-project\/074645ff-b581-44d4-8380-d98444342340\/scratchpad\/chg\/OtherApp.app",
+      "appPath" : "\/tmp\/scratch\/chg\/OtherApp.app",
       "disabledCount" : 155,
       "profileName" : "auto: OtherApp.app",
       "updatedAt" : "2026-11-15T14:46:17Z"
@@ -3705,7 +3705,7 @@
       "updatedAt" : "2026-11-30T11:08:51Z"
     },
     "8385A05F-D176-4423-AC3E-0D59D4570D5A" : {
-      "appPath" : "\/tmp\/claude-501\/-Users-USER-code-project\/af47e892-85a1-4d1f-a418-768da588b154\/scratchpad\/probe\/Probe.app",
+      "appPath" : "\/tmp\/scratch\/probe\/Probe.app",
       "disabledCount" : 167,
       "profileName" : "auto: Probe.app",
       "updatedAt" : "2026-11-15T15:33:34Z"
