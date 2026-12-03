@@ -700,9 +700,14 @@ version = "1.0.0"
 dependencies = [
  "chrono",
  "fast_image_resize",
+ "fios-cache",
  "fios-core",
+ "fios-fake",
  "fios-host",
+ "fios-inspect",
+ "fios-sim",
  "hex",
+ "plist",
  "png",
  "pretty_assertions",
  "schemars",
@@ -713,6 +718,7 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+ "walkdir",
 ]
 
 [[package]]

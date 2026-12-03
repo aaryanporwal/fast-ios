@@ -1,9 +1,17 @@
-//! Screenshots, settle detection and the accessibility tree through the
-//! embedded XCTest runner: everything `fast-ios shot` does below the
-//! orchestration (app cache, simulator choice, install, launch).
+//! `fast-ios shot`: screenshots, settle detection and the accessibility
+//! tree through the embedded XCTest runner, and the orchestration around
+//! them (app cache, simulator choice, install, launch) in [`shot`].
 //!
 //! # Modules (Swift source in brackets)
 //!
+//! - [`shot`] (Shot.swift): [`shot::Options`] (`new`, `set_wait`),
+//!   [`shot::ShotInput`] and [`shot::options`] (the MCP arguments, checked
+//!   before anything runs: `--grant`, `maxWidth`, `scale`, `timeout`, the
+//!   cache arguments), `shot::run(&Options) ->
+//!   Result<ShotResult<AppCacheSummary>>` (progress lines in `log`),
+//!   `shot::run_with_log(&Options, log)`, and the steps
+//!   `pick_simulator`, `installed_matches`, `fingerprint`,
+//!   `bundle_identifier`.
 //! - [`shot_runner_templates`] (ShotRunnerTemplates.swift): the XCTest
 //!   runner sources in `runner/`, embedded with `include_str!`.
 //! - [`shot_runner`] (ShotRunner.swift): builds the runner once per Xcode
@@ -38,7 +46,7 @@
 //! session that became ready outlives the call, on purpose (it ends after
 //! `FASTIOS_SHOT_IDLE` seconds idle).
 //!
-//! # How `Shot::run` (Shot.swift, next wave) calls this crate
+//! # How [`shot::run`] uses the modules below
 //!
 //! ```text
 //! let mut result: ShotResult<AppCacheSummary> = ShotResult::default();
@@ -95,6 +103,7 @@ pub mod dirs;
 pub mod output;
 pub mod png_io;
 pub mod settle;
+pub mod shot;
 pub mod shot_image;
 pub mod shot_pixels;
 pub mod shot_runner;
