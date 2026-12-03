@@ -59,27 +59,48 @@ fn value<T: serde::Serialize>(v: &T) -> Result<Value> {
 /// applies `deviceSet`. `wait_log` gets the lines `run` and `lease` say while
 /// they wait for memory.
 pub async fn tool(ctx: &Ctx, name: &str, args: Map<String, Value>, wait_log: Option<Log<'_>>) -> Result<Value> {
+    use fios_engine::remote::{self, Mode};
+    use fios_mcp::backend::{Phase, Progress, ToolContext};
+
     let set = ctx.device_set_str();
-    let backend = fios_engine::direct::DirectBackend::new().with_device_set(set.clone());
-    let cx = fios_mcp::backend::ToolContext::new().with_device_set(set);
-    let work = fios_mcp::tools::dispatch(&backend, name, &args, cx);
-    let Some(log) = wait_log else {
-        return work.await;
-    };
     // Only the memory and queue waits are printed, as Swift's `--json` did.
     // The engine wants a 'static logger, so lines come back over a channel.
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
-    let shared: fios_lease::manager::SharedLog = Arc::new(move |line: &str| {
-        let _ = tx.send(line.to_string());
-    });
-    let work = fios_lease::manager::with_wait_log(shared, work);
+    let mode = remote::connect(&fios_daemon::client::ClientOptions::cli(), set.clone()).await?;
+    let work = async {
+        match mode {
+            Mode::Daemon(backend) => {
+                let backend = Arc::try_unwrap(backend)
+                    .map_err(|_| FiosError::internal("the daemon connection is shared"))?
+                    .one_shot();
+                let tx = tx.clone();
+                let progress = Progress::new(move |u| {
+                    if let Some(line) = u.message.filter(|m| fios_engine::direct::phase_of(m) == Some(Phase::Waiting)) {
+                        let _ = tx.send(line);
+                    }
+                });
+                let cx = ToolContext::new().with_device_set(set).with_progress(progress);
+                fios_mcp::tools::dispatch(&backend, name, &args, cx).await
+            }
+            Mode::Direct(backend, _) => {
+                let tx = tx.clone();
+                let shared: fios_lease::manager::SharedLog = Arc::new(move |line: &str| {
+                    let _ = tx.send(line.to_string());
+                });
+                let cx = ToolContext::new().with_device_set(set);
+                fios_lease::manager::with_wait_log(shared, fios_mcp::tools::dispatch(&*backend, name, &args, cx)).await
+            }
+        }
+    };
     tokio::pin!(work);
     loop {
         tokio::select! {
-            Some(line) = rx.recv() => log(&line),
+            Some(line) = rx.recv() => if let Some(log) = wait_log { log(&line) },
             out = &mut work => {
                 while let Ok(line) = rx.try_recv() {
-                    log(&line);
+                    if let Some(log) = wait_log {
+                        log(&line);
+                    }
                 }
                 return out;
             }
@@ -89,7 +110,7 @@ pub async fn tool(ctx: &Ctx, name: &str, args: Map<String, Value>, wait_log: Opt
 
 /// `fast-ios mcp`: the MCP server over stdio until stdin closes.
 pub async fn mcp_server(ctx: &Ctx) -> Result<()> {
-    fios_engine::direct::serve_stdio_direct(ctx.device_set_str()).await
+    fios_engine::remote::serve_stdio(ctx.device_set_str()).await
 }
 
 // MARK: - Simulators and light sets (fios-sim, fios-inspect, fios-core)

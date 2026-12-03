@@ -6,7 +6,14 @@
 //! - [`daemon`]: `FiosEngine`, the [`fios_daemon::Engine`] the daemon runs:
 //!   requests, the world scan, new devices, pool trim, lease reaping,
 //!   memory samples and healing, over the same engine crates.
+//! - [`remote`]: `DaemonBackend`, the MCP tools as requests to the running
+//!   daemon over one connection (leases end with the MCP server), and
+//!   `serve_stdio`, the `fast-ios mcp` entry that falls back to direct mode.
+//! - [`mount`]: `McpHttp`, the daemon's MCP over Streamable HTTP mount, each
+//!   session bound to its own in-process daemon connection.
 #![forbid(unsafe_code)]
 
 pub mod daemon;
 pub mod direct;
+pub mod mount;
+pub mod remote;
