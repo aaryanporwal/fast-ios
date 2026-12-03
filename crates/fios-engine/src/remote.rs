@@ -164,7 +164,7 @@ fn daemon_gone(detail: &str) -> FiosError {
     FiosError::with_next_step(
         "daemon_unavailable",
         format!("The fast-ios daemon stopped and has not come back: {detail}"),
-        "Start it again with `fast-ios daemon install`, or restart the MCP server to work without it.",
+        "Start it again with `fast-ios on` (or `fast-ios daemon` in a terminal), or restart the MCP server to work without it.",
     )
 }
 

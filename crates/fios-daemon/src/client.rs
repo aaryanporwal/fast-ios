@@ -140,7 +140,7 @@ impl NoDaemon {
         FiosError::with_next_step(
             "daemon_unavailable",
             format!("The fast-ios daemon is not available: {}", self.detail),
-            "Start it with `fast-ios daemon install`, or unset FASTIOS_DAEMON to work without it.",
+            "Start it with `fast-ios on`, or run `fast-ios daemon` in another terminal.",
         )
     }
 }
