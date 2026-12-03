@@ -7,7 +7,9 @@ unknown are `null`, never missing. Errors are JSON on stdout with exit code 1;
 `error.code` is one of `usage`, `invalid_arguments`, `simulator`, `app`,
 `command_failed`, `memory_pressure` (no simulator started: the Mac is short
 of memory), `queue_timeout` (other agents' simulators were still starting),
-`internal`. Those two exit 2. A refused `lease` is an answer, not an error:
+`daemon_unavailable` (no daemon answered: `events` without one, or
+`FASTIOS_DAEMON=require`), `internal`.
+`memory_pressure` and `queue_timeout` exit 2. A refused `lease` is an answer, not an error:
 `"status": "refused"` with exit code 2.
 
 Some field names come from before fast-ios settled on the words "light"
@@ -173,7 +175,33 @@ samples (`MyApp.app`, `com.example.myapp`); nothing else is changed.
 `event` is `watching`, `slimmed`, `skipped` (the new simulator was already
 booting) or `error`. `watch` is not an MCP tool, because it never returns.
 
-`fast-ios help --json` prints `{"schemaVersion", "usage", "jsonCommands"}`.
+`fast-ios help --json` prints `{"helpCommands", "jsonCommands", "schemaVersion", "usage"}`.
+
+`fast-ios events --json` prints one object per line for each event of the
+daemon, until Ctrl-C: `event` (its kind), `time` (ISO 8601 with
+milliseconds, UTC), `seq` (the daemon's event number), then the event's own
+fields in camelCase, such as `udid`, `name`, `owner` or `message`. The
+kinds are `daemon_started`, `daemon_stopping`, `simulator_appeared`,
+`simulator_removed`, `simulator_booted`, `simulator_shut_down`,
+`simulator_crashed`, `simulator_changed`, `simulator_slimmed`,
+`simulator_made_full`, `repair`, `app_crashed`, `lease_acquired`,
+`lease_released`, `lease_renewed`, `lease_queued`, `pool_changed`,
+`memory_sample`, `log`, and `lagged` (this reader fell behind and `missed`
+events were dropped; read `status` again). Event lines carry no
+`schemaVersion`; new kinds and fields may appear. Without a daemon,
+`events --json` prints this and exits 1 (`nextStep` is cut; turn the
+daemon on with `fast-ios on`):
+
+```json
+{
+  "error" : {
+    "code" : "daemon_unavailable",
+    "message" : "The fast-ios daemon is not available: /path/to/state/fiosd.sock: No such file or directory (os error 2)",
+    "nextStep" : "…"
+  },
+  "schemaVersion" : 1
+}
+```
 
 An error, `fast-ios measure nope --json` (exit code 1):
 

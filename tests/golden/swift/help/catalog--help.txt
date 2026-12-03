@@ -1,0 +1,13 @@
+fast-ios catalog
+
+Every service fast-ios may turn off, by category, with what breaks.
+
+OPTIONS
+  --set <path>  Use a custom CoreSimulator device set.
+  --json        Print JSON on stdout (errors too).
+  --help        Show help for the command.
+  --no-color    Plain text, no colour (also NO_COLOR=1).
+
+EXAMPLES
+  $ fast-ios catalog --json | jq '.categories[] | {id, downside}'
+

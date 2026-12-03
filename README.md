@@ -38,7 +38,9 @@ comes back on in seconds. [How it works](docs/how-it-works.md).
 curl -fsSL https://raw.githubusercontent.com/aaryanporwal/fast-ios/main/packaging/install.sh | bash
 ```
 
-Or `brew install aaryanporwal/fast-ios/fast-ios`, or the DMG. No password needed. [More](docs/install.md).
+Or `brew install aaryanporwal/fast-ios/fast-ios` (the command and the
+menu-bar app, built on your Mac), or the DMG. No password needed.
+[More](docs/install.md).
 
 To move to a newer release later, run `fast-ios update` (`--check` only
 says whether one is out). It updates the same way you installed: the
@@ -83,7 +85,9 @@ Apple M5, Xcode 27.2, a real Expo app. [Method and every run](docs/benchmarks.md
 
 ## Requirements
 
-macOS 15+ with Xcode, and an iOS 18.5+ simulator runtime. Swift 6.3+ to build from source.
+macOS 15+ with Xcode, and an iOS 18.5+ simulator runtime. Rust to build from
+source (the toolchain is pinned in [`rust-toolchain.toml`](rust-toolchain.toml);
+[development](docs/development.md)).
 
 ## Documentation
 
@@ -95,7 +99,8 @@ macOS 15+ with Xcode, and an iOS 18.5+ simulator runtime. Swift 6.3+ to build fr
 [JSON output](docs/json-output.md) ·
 [Install](docs/install.md) ·
 [Uninstall](docs/uninstall.md) ·
-[Development](docs/development.md)
+[Development](docs/development.md) ·
+[Architecture](docs/architecture.md)
 
 ## License and credits
 

@@ -1,0 +1,32 @@
+fast-ios-lease-980f9a89 · iOS 26.5 · running · light · auto: OtherApp.app · 18462 MB, 167 processes · 109F2FBD-9D9A-4E13-83CC-938C59710A83
+iPhone 18 Pro · iOS 27.0 · running · light · auto: MyApp.app · 3718 MB, 86 processes · 97303630-BC1D-4785-8E89-7587C7C04F7D
+iPad (A16) · iOS 26.4 · stopped · light · general · 6D9EB562-92BC-44E1-AAAA-492BC41CA863
+iPad Air 11-inch (M4) · iOS 26.4 · stopped · light · general · 4D502296-D70C-4DE7-8DC5-C2E5FE67CCC0
+iPad Air 13-inch (M4) · iOS 26.4 · stopped · light · general · 9E24305B-050B-450F-8E90-9E99C57034A1
+iPad Pro 11-inch (M5) · iOS 26.4 · stopped · light · general · 6C72E6F9-47F4-4A81-905E-756769BC2742
+iPad Pro 13-inch (M5) · iOS 26.4 · stopped · light · general · 7588D396-1559-4084-A6B3-03519D48FEE5
+iPad mini (A17 Pro) · iOS 26.4 · stopped · light · general · 9B27D6E2-7513-4750-A998-8FA0DDC4CE13
+iPhone 17 Pro · iOS 26.4 · stopped · full · 90503035-3451-4241-9D3E-334F943A4329
+iPhone 17 Pro Max · iOS 26.4 · stopped · light · general · 80579418-EF47-493D-93E4-A4A7C23B4A5B
+iPhone Air · iOS 26.4 · stopped · light · general · 908DD2FA-15CC-42ED-862D-AF3C6390FC24
+iPad (A16) · iOS 26.5 · stopped · light · general · 6C787CE7-054D-4E06-948F-5BFC2282DC53
+iPad Air 11-inch (M4) · iOS 26.5 · stopped · light · general · AAEE7DC1-6608-468C-9145-8957B11BA0D3
+iPad Air 13-inch (M4) · iOS 26.5 · stopped · light · general · 19791B16-8AD4-4EC8-8C13-DE0EBED616F2
+iPad Pro 11-inch (M5) · iOS 26.5 · stopped · light · general · 4139F83A-5286-450C-9DB8-90ED001CA300
+iPad Pro 13-inch (M5) · iOS 26.5 · stopped · light · general · 6B3062BF-64D1-4E0E-9BCB-AA0264A293E5
+iPad mini (A17 Pro) · iOS 26.5 · stopped · light · general · 7E8E66AF-B680-46A1-ADBD-73C724829E59
+iPhone 17 · iOS 26.5 · stopped · light · general · 39618604-8258-40AC-B46F-97083F72BE8D
+iPhone 17 Pro · iOS 26.5 · stopped · light · general · C32E2197-64EE-4563-8977-702C287CF60D
+iPhone 17 Pro Max · iOS 26.5 · stopped · light · general · 093EC8E7-B87C-414B-A068-60DE90074152
+iPhone 17e · iOS 26.5 · stopped · light · general · D7E18A33-A11C-40FF-9C6F-292F6D61F620
+iPhone Air · iOS 26.5 · stopped · light · general · 594CCBD4-5B39-47A3-BDE1-DEA0E7D972D0
+fast-ios-lease-685eadd0 · iOS 27.0 · stopped · light · auto: OtherApp.app · DBB7F803-7B3B-4D00-9F56-8FB80FB9742E
+fast-ios-lease-ebce41af · iOS 27.0 · stopped · light · auto: OtherApp.app · 2D69AB5F-B08B-455E-A43B-935D06A821D0
+fast-ios-template-ios-27-0-iphone-14-pro-max · iOS 27.0 · stopped · light · general · E5A3525B-4829-415B-B83F-5954B8DB7086
+fast-ios-template-ios-27-0-iphone-18-pro · iOS 27.0 · stopped · light · general · D2C90653-3DE6-4B2C-A41A-53B6F3167989
+fast-ios-template-ios-27-0-iphone-se-3rd-generation · iOS 27.0 · stopped · light · general · 4E5EF392-3ED2-4EEB-9429-3D0BD9DA2DBC
+iPad (A16) · iOS 27.0 · stopped · light · general · 50C42A5C-32BA-49EB-9753-D3524E9BE582
+iPad Air 11-inch (M4) · iOS 27.0 · stopped · light · general · D8C44E90-9377-48F4-A365-3F26DD9B473F
+iPad Air 13-inch (M4) · iOS 27.0 · stopped · light · general · CDD85685-A93D-449C-8D93-516ECF820352
+iPad mini (A17 Pro) · iOS 27.0 · stopped · light · general · 90478F4F-9B37-4B14-9768-E0E994FE7A8D
+iPhone Duo · iOS 27.1 · stopped · light · general · 6722B86C-54D5-427F-B20B-AD2C91A4D785

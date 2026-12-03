@@ -1,0 +1,3 @@
+fast-ios-template-ios-27-0-iphone-18-pro · ready · D2C90653-3DE6-4B2C-A41A-53B6F3167989 · default set · built in 40.3 s
+fast-ios-template-ios-27-0-iphone-14-pro-max · ready · E5A3525B-4829-415B-B83F-5954B8DB7086 · default set · built in 27.6 s
+fast-ios-template-ios-27-0-iphone-se-3rd-generation · ready · 4E5EF392-3ED2-4EEB-9429-3D0BD9DA2DBC · default set · built in 28.9 s

@@ -6,7 +6,7 @@
 # What it does, in order:
 #   1. Checks this is macOS 15 or newer.
 #   2. Downloads the latest release zip of fast-ios.app from GitHub with curl
-#      (or, with FASTIOS_FROM_SOURCE=1, builds it from source with Xcode).
+#      (or, with FASTIOS_FROM_SOURCE=1, builds it from source with Rust).
 #      Files curl downloads are not marked as downloaded (no
 #      com.apple.quarantine), so macOS does not show its "Not Opened" warning.
 #      This script never removes that mark from anything.
@@ -22,7 +22,8 @@
 # It asks for no password and changes nothing outside those folders.
 #
 # Environment:
-#   FASTIOS_FROM_SOURCE=1  build from source instead of downloading (needs Xcode)
+#   FASTIOS_FROM_SOURCE=1  build from source instead of downloading (needs Rust
+#                          from rustup.rs and Xcode)
 #   FASTIOS_REF            branch or tag to build from source (default: main)
 #   FASTIOS_SRC            build this local checkout (implies from source)
 #   FASTIOS_ZIP_URL        download this zip instead of the latest release
@@ -47,13 +48,8 @@ trap 'rm -rf "$work"' EXIT
 
 # --- 2. Get fast-ios.app into $work ---------------------------------------
 if [ -n "${FASTIOS_SRC:-}" ] || [ "${FASTIOS_FROM_SOURCE:-0}" = "1" ]; then
-  command -v swift >/dev/null || die "Swift not found. Install Xcode first, or drop FASTIOS_FROM_SOURCE to download the app."
-  # The minimum is Swift 6.3 (Xcode 26.6), as in Package.swift.
-  swift_version=$(swift --version 2>/dev/null | sed -n 's/.*Swift version \([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -1)
-  swift_major=${swift_version%%.*}; swift_minor=${swift_version#*.}
-  if [ -z "$swift_version" ] || [ "$swift_major" -lt 6 ] || { [ "$swift_major" -eq 6 ] && [ "$swift_minor" -lt 3 ]; }; then
-    die "compiling fast-ios needs Swift 6.3 or newer (Xcode 26.6 or newer); found ${swift_version:-none}. Update Xcode, or drop FASTIOS_FROM_SOURCE to download the app."
-  fi
+  command -v cargo >/dev/null || die "cargo not found. Install Rust from https://rustup.rs first, or drop FASTIOS_FROM_SOURCE to download the app."
+  command -v xcrun >/dev/null || die "Xcode not found. Install Xcode first, or drop FASTIOS_FROM_SOURCE to download the app."
   if [ -n "${FASTIOS_SRC:-}" ]; then
     src="$FASTIOS_SRC"
   else
@@ -62,9 +58,9 @@ if [ -n "${FASTIOS_SRC:-}" ] || [ "${FASTIOS_FROM_SOURCE:-0}" = "1" ]; then
     git clone --quiet --depth 1 --branch "${FASTIOS_REF:-main}" "https://github.com/$REPO.git" "$work/src"
     src="$work/src"
   fi
-  say "compiling (the first time takes a minute or two)"
-  (cd "$src" && ARCHS="$(uname -m)" scripts/bundle-app.sh >/dev/null)
-  ditto "$src/.build/$APP_NAME" "$work/$APP_NAME"
+  say "compiling (the first build is the slow one)"
+  (cd "$src" && cargo xtask bundle --arch native >/dev/null)
+  ditto "$src/target/bundle/$APP_NAME" "$work/$APP_NAME"
 else
   url="${FASTIOS_ZIP_URL:-}"
   if [ -z "$url" ]; then
@@ -164,7 +160,15 @@ agent_plist="$HOME/Library/LaunchAgents/$AGENT_LABEL.plist"
 if [ -f "$agent_plist" ]; then
   program=$(plutil -extract ProgramArguments.0 raw -o - "$agent_plist" 2>/dev/null || true)
   running=$("$program" --version 2>/dev/null || true)
-  if [ -n "$program" ] && [ "$running" = "$version" ]; then
+  first_arg=$(plutil -extract ProgramArguments.1 raw -o - "$agent_plist" 2>/dev/null || true)
+  if [ -n "$program" ] && [ "$running" = "$version" ] && [ "$first_arg" = "_agent" ]; then
+    # A 0.4 helper (`fast-ios _agent`): `on` rewrites it to run the daemon.
+    if "$cli" on >/dev/null 2>&1; then
+      say "moved the background helper to the fast-ios daemon"
+    else
+      say "the background helper still runs the 0.4 helper; run \`$cli on\` to move it to the daemon"
+    fi
+  elif [ -n "$program" ] && [ "$running" = "$version" ]; then
     # macOS keeps a launch constraint with the helper's old code signature,
     # so the first start of a new (ad hoc signed) binary is refused
     # ("Launch Constraint Violation"). launchd then updates the constraint

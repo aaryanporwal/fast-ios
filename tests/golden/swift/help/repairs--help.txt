@@ -1,0 +1,19 @@
+fast-ios repairs [--udid <udid>] [--bundle-id <id>]
+
+List the services heal turned on, and what each app learned.
+
+Read-only. Learned services are kept in every later profile for that app.
+
+OPTIONS
+  --udid <udid>     Only repairs on this simulator.
+  --bundle-id <id>  Only repairs for this app.
+  --limit <n>       Most repairs to list. Default 100.
+  --set <path>      Use a custom CoreSimulator device set.
+  --json            Print JSON on stdout (errors too).
+  --help            Show help for the command.
+  --no-color        Plain text, no colour (also NO_COLOR=1).
+
+EXAMPLES
+  $ fast-ios repairs
+  $ fast-ios repairs --bundle-id com.example.MyApp --json
+

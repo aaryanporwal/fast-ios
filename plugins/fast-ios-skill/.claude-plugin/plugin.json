@@ -1,7 +1,7 @@
 {
   "name": "fast-ios-skill",
   "displayName": "fast-ios",
-  "version": "0.4.2",
+  "version": "1.0.0",
   "description": "Light iOS simulators (about a third of the memory) for Claude Code on a Mac: a skill that tells Claude to get simulators from the fast-ios command, and /fast-ios-skill:run to open your app and show a screenshot. Needs fast-ios installed on the Mac.",
   "author": {
     "name": "Aaryan Porwal",

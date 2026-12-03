@@ -1,6 +1,6 @@
 # Commands
 
-Back to the [README](../README.md). `fast-ios help` lists every command; `fast-ios <command> --help` explains one.
+Back to the [README](../README.md). `fast-ios help` lists every command (except the two that go with [the daemon](#the-daemon)); `fast-ios <command> --help` explains one.
 
 ## Everyday
 
@@ -8,7 +8,7 @@ Back to the [README](../README.md). `fast-ios help` lists every command; `fast-i
   settings written. A running one has its services turned off in place,
   without a restart: about 15 seconds, and its apps keep running.
 - New simulators are light from their first start.
-- A small background helper does this. It also turns services back on when
+- A small background helper, the fast-ios daemon, does this. It also turns services back on when
   an app needs them ([self-repair](how-it-works.md#self-repair-turn-on-what-the-app-calls)),
   and makes a simulator light again when it went back to full (see below).
 - If `fast-ios` shows a simulator as full, run `fast-ios on` again. It
@@ -205,6 +205,37 @@ CoreSimulator device set; the folder is created if it does not exist),
 examples. Exit codes, for every command: `0` ok, `1` failed (the error says
 the next step), `2` no simulator started: memory is short or the queue ran out (the error says what to do), `64` bad
 arguments.
+
+## The daemon
+
+`fast-ios on` installs the background helper as a LaunchAgent
+(`dev.fast-ios.auto`) that runs `fast-ios daemon`; `fast-ios off` removes
+it. Two commands go with it. `fast-ios help` does not list them, and
+`--help` explains each:
+
+```bash
+fast-ios events          # the daemon's events as they happen, until Ctrl-C
+fast-ios events --json   # one JSON object per event and line
+fast-ios daemon          # run the daemon in this terminal (launchd normally does)
+```
+
+`events` prints each event's time, kind, and the simulator or message it
+is about: simulators appearing, starting and stopping, made light or full,
+repairs, leases, the pool, and the daemon's own log lines. It needs a
+running daemon; without one it stops with exit code 1 and error code
+`daemon_unavailable`. `daemon` takes `--socket <path>` (default
+`fiosd.sock` in the state folder, or `FASTIOS_SOCKET`) and `--set`.
+
+Every other command works the same whether the daemon runs or not, with
+the same output. The commands that are also MCP tools (`status`, `lease`,
+`run`, `shot` and the others) ask the daemon when it runs and do the work
+themselves when it does not; the state files and the lease pool are
+shared either way. `FASTIOS_DAEMON=off` makes them, `fast-ios mcp` and the
+menu-bar app work without the daemon; `FASTIOS_DAEMON=require` makes the
+commands and `fast-ios mcp` fail with error code `daemon_unavailable`
+when it does not answer, and the menu-bar app show that the daemon is not
+running instead of reading the simulators itself. The daemon also serves the MCP server over HTTP
+([agents.md](agents.md#mcp-over-http)). How the pieces fit: [architecture.md](architecture.md#the-daemon-and-direct-mode).
 
 ## Keep a service on
 

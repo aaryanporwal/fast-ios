@@ -1,0 +1,43 @@
+{
+  "canStartSimulator" : false,
+  "checks" : [
+    {
+      "fix" : null,
+      "id" : "xcode",
+      "status" : "ok",
+      "summary" : "Xcode 27.2 Build version 27B52 at /Applications/Xcode.app/Contents/Developer"
+    },
+    {
+      "fix" : null,
+      "id" : "runtimes",
+      "status" : "ok",
+      "summary" : "iOS runtimes: iOS 26.4, iOS 26.5, iOS 27.0, iOS 27.1"
+    },
+    {
+      "fix" : "Reuse a running simulator no agent leases with `--simulator <udid>` (check its apps first), such as iPhone 18 Pro: `fast-ios run --simulator 97303630-BC1D-4785-8E89-7587C7C04F7D`. Or start a new one anyway with `--max-pressure warning` (the Mac may slow down while it pages). Or shut down a simulator you are not using, such as iPhone 18 Pro: `xcrun simctl shutdown 97303630-BC1D-4785-8E89-7587C7C04F7D`. `fast-ios run` and `fast-ios lease` stop at once until then; `--wait-for-memory 5m` makes them wait.",
+      "id" : "memory",
+      "status" : "warn",
+      "summary" : "Memory pressure warning, 4009 MB of 24576 MB available. A new simulator cannot start right now: macOS reports memory pressure as warning (4009 MB free), and fast-ios starts a new simulator only at normal pressure. Running simulators, largest first: - fast-ios-lease-980f9a89 (109F2FBD-9D9A-4E13-83CC-938C59710A83): 18459 MB, leased by claude[97736]. - iPhone 18 Pro (97303630-BC1D-4785-8E89-7587C7C04F7D): 3718 MB, not from the fast-ios pool. Largest apps: claude 17.8 GB, com.apple.Virtualization.VirtualMachine 12.3 GB, Claude 3.8 GB."
+    },
+    {
+      "fix" : null,
+      "id" : "disk",
+      "status" : "ok",
+      "summary" : "175 GB free on the home volume."
+    },
+    {
+      "fix" : null,
+      "id" : "state",
+      "status" : "ok",
+      "summary" : "State file /private/tmp/scratch/state-copy/state.json is readable."
+    },
+    {
+      "fix" : null,
+      "id" : "simslim-watch",
+      "status" : "ok",
+      "summary" : "No simslim watch agent."
+    }
+  ],
+  "ok" : true,
+  "schemaVersion" : 1
+}

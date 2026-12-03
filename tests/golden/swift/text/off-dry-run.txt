@@ -1,0 +1,5 @@
+Dry run: nothing was changed.
+fast-ios off would stop and remove the background helper.
+29 stopped simulators would become full: iPad (A16), iPad Air 11-inch (M4), iPad Air 13-inch (M4) and 26 more.
+2 running simulators would get its services back now and be fully normal after the next start: fast-ios-lease-980f9a89, iPhone 18 Pro.
+Run the same command without --dry-run to do it.

@@ -1,0 +1,57 @@
+# Checks every pull request and every push to main.
+#
+# linux: cargo fmt, clippy and cargo test on the default members (the engine,
+#   the CLI, the MCP server; not the GPUI menu bar app), on a cheap runner.
+# macos: `cargo xtask check`, the same command the pre-push hook runs: the
+#   whole workspace including the GPUI crates and the plugin checks. Once the
+#   Rust CLI passes the conformance suite, change it to
+#   `cargo xtask check --conformance` so every push is checked against the
+#   Swift release's golden files.
+name: CI
+
+# Manual only for now, to save Actions minutes: run it from the Actions tab
+# (Run workflow) when needed. Checks run locally on the Mac meanwhile.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: linux
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo fmt --all --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: macos
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo xtask check

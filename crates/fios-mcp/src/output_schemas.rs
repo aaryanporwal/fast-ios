@@ -1,0 +1,643 @@
+//! Output schemas: the shape of each tool's `structuredContent`, which is the
+//! same object `fast-ios <command> --json` prints. Written by hand, as in
+//! Swift; the golden `tools/list` test keeps them identical.
+
+use serde_json::{Value, json};
+
+use crate::schema::*;
+
+fn simulator_ref() -> Value {
+    object(
+        &[
+            ("udid", string()),
+            ("name", string()),
+            ("runtime", string_d("Such as \"iOS 27.0\".")),
+            ("runtimeIdentifier", string()),
+            ("deviceType", nullable("string")),
+            ("state", string_d("simctl state before the command ran: Booted, Shutdown, …")),
+        ],
+        &["udid", "name", "runtime", "runtimeIdentifier", "deviceType", "state"],
+    )
+}
+
+fn profile_summary() -> Value {
+    object(
+        &[
+            ("name", string_d("\"auto: MyApp.app\", \"full\", or a saved profile name.")),
+            ("appPath", nullable("string")),
+            ("keepCount", integer()),
+            ("disableCount", integer()),
+        ],
+        &["name", "appPath", "keepCount", "disableCount"],
+    )
+}
+
+fn replaced() -> Value {
+    array_d(
+        object(
+            &[
+                ("udid", string()),
+                ("reason", string_d("boot-timeout, boot-failed or not-responding")),
+                ("detail", string()),
+                ("deleted", boolean_d("Deleted because fast-ios created it; else only dropped from the pool.")),
+            ],
+            &["udid", "reason", "detail", "deleted"],
+        ),
+        "Simulators that failed to boot or answer and were retired before this one.",
+    )
+}
+
+fn memory() -> Value {
+    object(
+        &[
+            ("availableMB", integer_d("Free + inactive + speculative + purgeable memory.")),
+            ("totalMB", integer()),
+            ("pressure", string_d("Kernel memory pressure: normal, warning or critical.")),
+        ],
+        &["availableMB", "totalMB", "pressure"],
+    )
+}
+
+fn policy() -> Value {
+    object(
+        &[("needMB", integer()), ("reserveMB", integer()), ("maxPressure", string())],
+        &["needMB", "reserveMB", "maxPressure"],
+    )
+}
+
+fn running_simulator() -> Value {
+    object(
+        &[
+            ("udid", string()),
+            ("name", string()),
+            ("memoryMB", integer()),
+            ("leasedBy", nullable_d("string", "Lease owner when an agent holds it.")),
+            ("fromPool", boolean_d("fast-ios created it for run and lease.")),
+            ("appsRunning", array_d(string(), "Non-Apple apps running on it (not necessarily in front).")),
+        ],
+        &["udid", "name", "memoryMB", "fromPool", "appsRunning"],
+    )
+}
+
+fn app_memory() -> Value {
+    object(&[("name", string()), ("memoryMB", integer())], &["name", "memoryMB"])
+}
+
+/// `{"type": ["object", "null"], "properties": <the object's properties>}`.
+fn nullable_object(of: Value) -> Value {
+    json!({"type": ["object", "null"], "properties": of["properties"].clone()})
+}
+
+fn app_cache() -> Value {
+    nullable_d(
+        "object",
+        "Whether the app came from the app cache: status hit, built, waited or miss; fingerprint; kind (expo or files); builtAt; savedSeconds; message. null when the cache was not used.",
+    )
+}
+
+fn granted() -> Value {
+    array_d(string(), "Permissions granted before launch with simctl privacy.")
+}
+
+fn heal_event() -> Value {
+    object(
+        &[
+            ("schemaVersion", integer()),
+            ("event", string_d("healing, repaired, repair-failed, ignored, cap-reached or stopped")),
+            ("time", string()),
+            ("udid", string()),
+            ("bundleIdentifier", string()),
+            ("label", string()),
+            ("machService", string()),
+            ("process", string()),
+            ("why", string()),
+            ("evidence", string()),
+            ("repairMs", integer()),
+            ("savedToProfile", boolean()),
+        ],
+        &["schemaVersion", "event", "time", "udid", "bundleIdentifier"],
+    )
+}
+
+fn cached_app() -> Value {
+    object(
+        &[
+            ("fingerprint", string()),
+            ("kind", string_d("expo (native inputs only) or files (every file).")),
+            ("projectID", string()),
+            ("projectName", string()),
+            ("configuration", string()),
+            ("variant", nullable("string")),
+            ("bundleIdentifier", string()),
+            ("appName", string()),
+            ("app", string_d("Path of the stored .app.")),
+            ("architectures", strings()),
+            ("xcodeVersion", string()),
+            ("builtAt", string()),
+            ("storedAt", string()),
+            ("lastUsedAt", string()),
+            ("sizeBytes", integer()),
+            ("buildSeconds", nullable("number")),
+        ],
+        &["fingerprint", "kind", "projectID", "configuration", "bundleIdentifier", "app", "builtAt", "sizeBytes"],
+    )
+}
+
+pub fn status() -> Value {
+    object(
+        &[
+            ("schemaVersion", integer()),
+            ("deviceSet", nullable("string")),
+            (
+                "simulators",
+                array(object(
+                    &[
+                        ("udid", string()),
+                        ("name", string()),
+                        ("runtime", string()),
+                        ("runtimeIdentifier", string()),
+                        ("deviceType", nullable("string")),
+                        ("state", string()),
+                        ("slim", boolean()),
+                        ("disabledCount", integer()),
+                        ("profileName", nullable("string")),
+                        ("processes", nullable("integer")),
+                        ("memoryBytes", nullable("integer")),
+                    ],
+                    &[
+                        "udid",
+                        "name",
+                        "runtime",
+                        "runtimeIdentifier",
+                        "deviceType",
+                        "state",
+                        "slim",
+                        "disabledCount",
+                        "profileName",
+                        "processes",
+                        "memoryBytes",
+                    ],
+                )),
+            ),
+        ],
+        &["schemaVersion", "deviceSet", "simulators"],
+    )
+}
+
+pub fn profile() -> Value {
+    object(
+        &[
+            ("schemaVersion", integer()),
+            ("app", string()),
+            ("bundleIdentifier", nullable("string")),
+            (
+                "profile",
+                object(
+                    &[("name", string()), ("appPath", string()), ("keep", map(strings())), ("disable", strings())],
+                    &["name", "keep", "disable"],
+                ),
+            ),
+            (
+                "matchedRules",
+                array(object(
+                    &[("trigger", string()), ("reason", string()), ("keep", strings())],
+                    &["trigger", "reason", "keep"],
+                )),
+            ),
+            ("catalogCount", integer()),
+            ("neverDisabled", strings()),
+        ],
+        &["schemaVersion", "app", "bundleIdentifier", "profile", "matchedRules", "catalogCount", "neverDisabled"],
+    )
+}
+
+pub fn slim() -> Value {
+    object(
+        &[
+            ("schemaVersion", integer()),
+            ("simulator", simulator_ref()),
+            ("profile", profile_summary()),
+            ("disabled", strings()),
+            ("reenabled", strings()),
+            ("booted", boolean()),
+            ("verified", boolean_d("Booted and launchd reports every override.")),
+            ("notHonoured", strings()),
+            ("log", strings()),
+        ],
+        &["schemaVersion", "simulator", "profile", "disabled", "reenabled", "booted", "verified", "notHonoured", "log"],
+    )
+}
+
+pub fn off() -> Value {
+    object(
+        &[
+            ("schemaVersion", integer()),
+            ("simulator", simulator_ref()),
+            ("reenabled", strings()),
+            ("alreadyStock", boolean()),
+            ("booted", boolean()),
+            ("log", strings()),
+        ],
+        &["schemaVersion", "simulator", "reenabled", "alreadyStock", "booted", "log"],
+    )
+}
+
+pub fn measure() -> Value {
+    object(
+        &[
+            ("schemaVersion", integer()),
+            ("simulator", simulator_ref()),
+            ("processCount", integer()),
+            ("totalBytes", integer()),
+            (
+                "processes",
+                array(object(
+                    &[("pid", integer()), ("name", string()), ("bytes", integer())],
+                    &["pid", "name", "bytes"],
+                )),
+            ),
+        ],
+        &["schemaVersion", "simulator", "processCount", "totalBytes", "processes"],
+    )
+}
+
+pub fn catalog() -> Value {
+    object(
+        &[
+            ("schemaVersion", integer()),
+            ("slimmableCount", integer()),
+            (
+                "categories",
+                array(object(
+                    &[
+                        ("id", string()),
+                        ("name", string()),
+                        ("description", string()),
+                        ("downside", string()),
+                        ("approxMemoryMB", integer()),
+                        (
+                            "services",
+                            array(object(&[("label", string()), ("description", string())], &["label", "description"])),
+                        ),
+                    ],
+                    &["id", "name", "description", "downside", "approxMemoryMB", "services"],
+                )),
+            ),
+            ("neverDisabled", array(object(&[("label", string()), ("reason", string())], &["label", "reason"]))),
+        ],
+        &["schemaVersion", "slimmableCount", "categories", "neverDisabled"],
+    )
+}
+
+pub fn lease() -> Value {
+    object(
+        &[
+            ("schemaVersion", integer()),
+            ("status", string_d("leased or refused")),
+            ("udid", nullable("string")),
+            ("name", nullable("string")),
+            ("deviceSet", nullable("string")),
+            ("runtime", nullable("string")),
+            ("deviceType", nullable("string")),
+            ("profile", nullable("string")),
+            ("source", nullable_d("string", "reused-booted, booted-shut-down or created")),
+            ("owner", nullable("string")),
+            ("ownerPid", nullable("integer")),
+            ("expiresAt", nullable("string")),
+            ("waitedSeconds", number()),
+            ("prepareSeconds", nullable("number")),
+            ("cloned", boolean_d("Copied from a light template (skips first-start setup).")),
+            ("replaced", replaced()),
+            ("message", nullable_d("string", "Refused: the outcome and why, in one sentence.")),
+            ("reason", nullable_d("string", "memory or queue")),
+            ("detail", nullable("string")),
+            ("queuePosition", nullable("integer")),
+            ("memory", nullable_object(memory())),
+            ("policy", nullable_object(policy())),
+            (
+                "usage",
+                json!({"type": ["array", "null"], "items": string(), "description": "Refused: what uses the memory, in plain words."}),
+            ),
+            ("nextStep", nullable_d("string", "Refused: what to do now, with the exact flag or command.")),
+            (
+                "simulators",
+                json!({"type": ["array", "null"], "items": running_simulator(),
+                       "description": "Refused for memory: the running simulators of this device set, largest first."}),
+            ),
+            (
+                "largestApps",
+                json!({"type": ["array", "null"], "items": app_memory(),
+                       "description": "Refused for memory: the largest apps outside the simulators."}),
+            ),
+        ],
+        &["schemaVersion", "status", "udid", "waitedSeconds"],
+    )
+}
+
+pub fn release() -> Value {
+    object(
+        &[("schemaVersion", integer()), ("udid", string()), ("status", string_d("released or not-leased"))],
+        &["schemaVersion", "udid", "status"],
+    )
+}
+
+pub fn leases() -> Value {
+    object(
+        &[
+            ("schemaVersion", integer()),
+            ("deviceSet", nullable("string")),
+            (
+                "leases",
+                array(object(
+                    &[
+                        ("udid", string()),
+                        ("name", nullable("string")),
+                        ("owner", string()),
+                        ("ownerPid", nullable("integer")),
+                        ("ownerAlive", nullable("boolean")),
+                        ("status", string_d("preparing or ready")),
+                        ("profile", string()),
+                        ("leasedAt", string()),
+                        ("expiresAt", string()),
+                        ("remainingSeconds", integer()),
+                    ],
+                    &[
+                        "udid",
+                        "name",
+                        "owner",
+                        "ownerPid",
+                        "ownerAlive",
+                        "status",
+                        "profile",
+                        "leasedAt",
+                        "expiresAt",
+                        "remainingSeconds",
+                    ],
+                )),
+            ),
+            (
+                "pool",
+                array(object(
+                    &[
+                        ("udid", string()),
+                        ("name", string()),
+                        ("deviceSet", nullable("string")),
+                        ("runtime", string()),
+                        ("deviceType", string()),
+                        ("createdAt", string()),
+                        ("adopted", boolean()),
+                        ("draining", boolean()),
+                    ],
+                    &["udid", "name", "deviceSet", "runtime", "deviceType", "createdAt", "adopted", "draining"],
+                )),
+            ),
+            (
+                "queue",
+                array(object(
+                    &[("owner", string()), ("pid", integer()), ("enqueuedAt", string())],
+                    &["owner", "pid", "enqueuedAt"],
+                )),
+            ),
+            ("released", strings()),
+            ("memory", memory()),
+            (
+                "shutDown",
+                array_d(
+                    object(
+                        &[("udid", string()), ("reason", string_d("memory, idle or over-size"))],
+                        &["udid", "reason"],
+                    ),
+                    "Free pool simulators this call shut down, and why.",
+                ),
+            ),
+            ("poolStatus", array_d(string(), "One line per pool simulator: what it does and what happens next.")),
+        ],
+        &["schemaVersion", "deviceSet", "leases", "pool", "queue", "released", "memory"],
+    )
+}
+
+pub fn heal() -> Value {
+    object(
+        &[
+            ("schemaVersion", integer()),
+            ("udid", string()),
+            ("bundleIdentifier", string()),
+            ("events", array(heal_event())),
+            ("repaired", integer()),
+        ],
+        &["schemaVersion", "udid", "bundleIdentifier", "events", "repaired"],
+    )
+}
+
+pub fn repairs() -> Value {
+    object(
+        &[("schemaVersion", integer()), ("repairs", array(heal_event())), ("learned", map(strings()))],
+        &["schemaVersion", "repairs", "learned"],
+    )
+}
+
+pub fn shot() -> Value {
+    object(
+        &[
+            ("schemaVersion", integer()),
+            ("simulator", simulator_ref()),
+            ("simulatorSource", string_d("given, booted-slim or booted-now.")),
+            ("bundleId", string()),
+            ("appPath", string()),
+            ("installed", boolean_d("False when the same build was already installed.")),
+            ("url", nullable("string")),
+            ("openPromptAccepted", nullable_d("boolean", "Whether an \"Open in …?\" prompt appeared and was tapped.")),
+            ("urlNote", nullable("string")),
+            ("screenshot", string_d("PNG path.")),
+            ("screenshotBytes", integer()),
+            ("screenshotWidth", integer()),
+            ("screenshotHeight", integer()),
+            ("pixelsPerPoint", nullable_d("number", "Multiply a tree frame by this to find it in the PNG.")),
+            (
+                "treeSession",
+                nullable_d(
+                    "string",
+                    "started (this shot paid for the runner start), reused (fast), off, or null without a tree.",
+                ),
+            ),
+            ("granted", granted()),
+            ("screenStable", boolean_d("The screen settled before the timeout (see screenStability).")),
+            (
+                "screenStability",
+                string_d(
+                    "identical, small-animation (under 1% of the screen kept moving, ignored) or still-changing (timeout).",
+                ),
+            ),
+            (
+                "changedPercent",
+                nullable_d("number", "Largest share of the screen that changed between the last screenshots."),
+            ),
+            ("waitText", nullable("string")),
+            ("waitTextFound", nullable("boolean")),
+            ("treeStatus", string_d("ok, skipped, unavailable or failed.")),
+            ("treeNote", nullable_d("string", "Why the tree is missing, or how it was read.")),
+            ("tree", nullable_d("string", "One element per line: Type \"label\" id=… value=\"…\" [x,y,w,h].")),
+            ("treeElements", nullable("integer")),
+            ("appCache", app_cache()),
+            ("timings", array(object(&[("step", string()), ("ms", integer())], &["step", "ms"]))),
+            ("totalMs", integer()),
+            ("log", strings()),
+        ],
+        &[
+            "schemaVersion",
+            "simulator",
+            "simulatorSource",
+            "bundleId",
+            "appPath",
+            "installed",
+            "url",
+            "openPromptAccepted",
+            "urlNote",
+            "screenshot",
+            "screenshotBytes",
+            "screenshotWidth",
+            "screenshotHeight",
+            "pixelsPerPoint",
+            "treeSession",
+            "granted",
+            "screenStable",
+            "screenStability",
+            "changedPercent",
+            "waitText",
+            "waitTextFound",
+            "treeStatus",
+            "treeNote",
+            "tree",
+            "treeElements",
+            "timings",
+            "totalMs",
+            "log",
+        ],
+    )
+}
+
+pub fn run() -> Value {
+    object(
+        &[
+            ("schemaVersion", integer()),
+            ("udid", string()),
+            ("name", string()),
+            ("app", string()),
+            ("appSource", string()),
+            ("bundleIdentifier", nullable("string")),
+            ("profile", profile_summary()),
+            ("simulatorSource", string_d("leased or given")),
+            ("leaseExpiresAt", nullable("string")),
+            ("launched", boolean()),
+            ("pid", nullable("integer")),
+            ("url", nullable("string")),
+            ("granted", granted()),
+            ("cloned", boolean_d("The leased simulator was copied from a light template.")),
+            ("replaced", replaced()),
+            ("appCache", app_cache()),
+            (
+                "seconds",
+                object(
+                    &[
+                        ("waited", number()),
+                        ("simulator", number()),
+                        ("install", number()),
+                        ("launch", number()),
+                        ("total", number()),
+                    ],
+                    &["waited", "simulator", "install", "launch", "total"],
+                ),
+            ),
+            ("log", strings()),
+        ],
+        &[
+            "schemaVersion",
+            "udid",
+            "name",
+            "app",
+            "appSource",
+            "bundleIdentifier",
+            "profile",
+            "simulatorSource",
+            "leaseExpiresAt",
+            "launched",
+            "pid",
+            "url",
+            "granted",
+            "seconds",
+            "log",
+        ],
+    )
+}
+
+pub fn apps() -> Value {
+    object(
+        &[
+            ("schemaVersion", integer()),
+            ("action", string()),
+            ("folder", string_d("The cache folder.")),
+            (
+                "apps",
+                array_d(
+                    cached_app(),
+                    "list: stored apps, most recently used first. add: the stored app. clear: what was removed.",
+                ),
+            ),
+            ("totalBytes", integer()),
+            ("maxBytes", integer()),
+            (
+                "why",
+                nullable_d(
+                    "object",
+                    "why: fingerprint, kind, hit (bool), comparedWith (fingerprint or null), changed/added/removed input names, message.",
+                ),
+            ),
+            ("message", string()),
+        ],
+        &["schemaVersion", "action", "folder", "apps", "totalBytes", "maxBytes", "why", "message"],
+    )
+}
+
+pub fn pool() -> Value {
+    object(
+        &[
+            ("schemaVersion", integer()),
+            ("size", integer()),
+            ("free", strings()),
+            ("booted", strings()),
+            ("shortBecause", nullable("string")),
+            (
+                "memory",
+                object(
+                    &[("availableMB", integer()), ("totalMB", integer()), ("pressure", string())],
+                    &["availableMB", "totalMB", "pressure"],
+                ),
+            ),
+            ("log", strings()),
+        ],
+        &["schemaVersion", "size", "free", "booted", "shortBecause", "memory", "log"],
+    )
+}
+
+pub fn doctor() -> Value {
+    object(
+        &[
+            ("schemaVersion", integer()),
+            ("ok", boolean()),
+            (
+                "checks",
+                array(object(
+                    &[
+                        ("id", string()),
+                        ("status", string_d("ok, warn or fail")),
+                        ("summary", string()),
+                        ("fix", nullable("string")),
+                    ],
+                    &["id", "status", "summary", "fix"],
+                )),
+            ),
+            ("canStartSimulator", boolean_d("A new simulator could start now: the rule lease and run use.")),
+        ],
+        &["schemaVersion", "ok", "checks"],
+    )
+}

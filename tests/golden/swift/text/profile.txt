@@ -1,0 +1,54 @@
+App: /Users/USER/Library/Caches/fast-ios/apps/3392db047eb37e91692c87237241d1eb4cc4aeed947f124f24460ec294ff20c4/MyApp.app
+Light set: auto: MyApp.app
+Keeps 19 services on:
+  com.apple.amsaccountsd
+      ← links StoreKit.framework: StoreKit purchases and the payment sheet need storekitd and Apple Media Services.
+  com.apple.amsengagementd
+      ← links StoreKit.framework: StoreKit purchases and the payment sheet need storekitd and Apple Media Services.
+  com.apple.amsondevicestoraged
+      ← links StoreKit.framework: StoreKit purchases and the payment sheet need storekitd and Apple Media Services.
+  com.apple.appstored
+      ← links StoreKit.framework: StoreKit purchases and the payment sheet need storekitd and Apple Media Services.
+  com.apple.assetsd
+      ← Info.plist NSPhotoLibraryUsageDescription: Photo picker and PHPhotoLibrary read the library through assetsd.
+      ← links Photos.framework: Photos.framework talks to assetsd.
+      ← links PhotosUI.framework: PHPickerViewController talks to assetsd.
+  com.apple.assetsd.nebulad
+      ← Info.plist NSPhotoLibraryUsageDescription: Photo picker and PHPhotoLibrary read the library through assetsd.
+      ← links Photos.framework: Photos.framework talks to assetsd.
+      ← links PhotosUI.framework: PHPickerViewController talks to assetsd.
+  com.apple.chronod
+      ← learned by heal 2026-12-01T11:52:29Z: the app called com.apple.chrono.widgetcenterconnection
+  com.apple.contacts.postersyncd
+      ← links Contacts.framework: Contacts.framework talks to contactsd.
+      ← links ContactsUI.framework: The contact picker talks to contactsd.
+  com.apple.contactsd
+      ← links Contacts.framework: Contacts.framework talks to contactsd.
+      ← links ContactsUI.framework: The contact picker talks to contactsd.
+  com.apple.corespeechd
+      ← Info.plist NSSpeechRecognitionUsageDescription: SFSpeechRecognizer runs in corespeechd.
+      ← links Speech.framework: Speech.framework talks to corespeechd.
+  com.apple.financed
+      ← links StoreKit.framework: StoreKit purchases and the payment sheet need storekitd and Apple Media Services.
+  com.apple.itunesstored
+      ← links StoreKit.framework: StoreKit purchases and the payment sheet need storekitd and Apple Media Services.
+  com.apple.linkd
+      ← links AppIntents.framework: App Intents metadata is registered with linkd.
+  com.apple.liveactivitiesd
+      ← Info.plist NSSupportsLiveActivities: Live Activities are hosted by liveactivitiesd.
+      ← links ActivityKit.framework: Live Activities are hosted by liveactivitiesd.
+  com.apple.mobileassetd
+      ← learned by heal 2026-12-01T11:54:30Z: the app called com.apple.mobileasset.autoasset
+  com.apple.naturallanguaged
+      ← learned by heal 2026-12-01T11:54:32Z: the app called com.apple.naturallanguaged
+      ← links NaturalLanguage.framework: Some NaturalLanguage models are served by naturallanguaged.
+  com.apple.passd
+      ← links StoreKit.framework: StoreKit purchases and the payment sheet need storekitd and Apple Media Services.
+  com.apple.peopled
+      ← links Contacts.framework: Contacts.framework talks to contactsd.
+      ← links ContactsUI.framework: The contact picker talks to contactsd.
+  com.apple.storekitd
+      ← learned by heal 2026-12-01T11:52:28Z: the app called com.apple.storekitd
+      ← links StoreKit.framework: StoreKit purchases and the payment sheet need storekitd and Apple Media Services.
+Turns off 154 of 173 services.
+Never turned off: com.apple.CoreSimulator.bridge, com.apple.SpringBoard, com.apple.UserEventAgent-System, com.apple.assistantd, com.apple.backboardd, com.apple.cfprefsd.xpc.daemon, com.apple.configd, com.apple.containermanagerd, com.apple.dasd, com.apple.frontboard.systemappservices, com.apple.gamed, com.apple.locationd, com.apple.logd, com.apple.lsd, com.apple.mediaserverd, com.apple.mobile.installd, com.apple.notifyd, com.apple.runningboardd, com.apple.securityd, com.apple.sharingd, com.apple.tccd, com.apple.trustd

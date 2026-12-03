@@ -1,0 +1,37 @@
+[package]
+name = "fios-shot"
+description = "Screenshots, settle detection, accessibility tree via the embedded XCTest runner."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fios-core.workspace = true
+fios-host.workspace = true
+fios-sim.workspace = true
+fios-cache.workspace = true
+fios-inspect.workspace = true
+plist.workspace = true
+walkdir.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+schemars.workspace = true
+png.workspace = true
+fast_image_resize.workspace = true
+chrono.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+sha2.workspace = true
+hex.workspace = true
+tempfile.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+pretty_assertions.workspace = true
+fios-fake.workspace = true
+
+[lints]
+workspace = true

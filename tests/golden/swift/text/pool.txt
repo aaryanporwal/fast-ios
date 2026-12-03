@@ -1,0 +1,1 @@
+Warm size 1; a free running one is shut down after 30 min, or at once while memory is short. Change them with `fast-ios pool --size N` and `--idle 30m`.

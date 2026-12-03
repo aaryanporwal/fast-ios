@@ -1,0 +1,4268 @@
+{
+  "client" : {
+    "$defs" : {
+      "AppCacheParams" : {
+        "description" : "The app-cache arguments `run` and `shot` share (the MCP tools'\n`build`, `builtApp`, `configuration`, `variant`, `buildTimeout`).",
+        "properties" : {
+          "build" : {
+            "description" : "Shell command that builds the simulator app when no stored app\nmatches, run in the project folder.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "buildTimeoutSeconds" : {
+            "description" : "How long to wait for another agent's build of the same app, in\nseconds. Default 1200.",
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "builtApp" : {
+            "description" : "Where the build writes the .app, relative to the project folder.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "configuration" : {
+            "description" : "Build configuration, part of the fingerprint. Default Debug.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "variant" : {
+            "description" : "Free text added to the fingerprint.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type" : "object"
+      },
+      "BootParams" : {
+        "properties" : {
+          "deviceSet" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "simulator" : {
+            "default" : "",
+            "description" : "UDID or a unique name.",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ClientInfo" : {
+        "properties" : {
+          "kind" : {
+            "$ref" : "#/$defs/ClientKind",
+            "default" : "other"
+          },
+          "label" : {
+            "description" : "Free text shown by `leases` and the menu bar, such as the agent's name.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "name" : {
+            "description" : "The program, such as \"fast-ios\".",
+            "type" : "string"
+          },
+          "process" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/$defs/ProcessRef"
+              },
+              {
+                "type" : "null"
+              }
+            ],
+            "description" : "The client process, so a lease bound to the connection can fall back\nto that process's lifetime after a daemon restart."
+          },
+          "version" : {
+            "description" : "Its version, such as \"1.0.0\".",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "name",
+          "version"
+        ],
+        "type" : "object"
+      },
+      "ClientKind" : {
+        "description" : "What kind of program a client is. The daemon logs it and the menu bar\nshows it next to the leases a connection holds.",
+        "oneOf" : [
+          {
+            "enum" : [
+              "other"
+            ],
+            "type" : "string"
+          },
+          {
+            "const" : "cli",
+            "description" : "`fast-ios <command>`.",
+            "type" : "string"
+          },
+          {
+            "const" : "mcp",
+            "description" : "`fast-ios mcp`, the stdio MCP bridge.",
+            "type" : "string"
+          },
+          {
+            "const" : "bar",
+            "description" : "The menu bar app.",
+            "type" : "string"
+          },
+          {
+            "const" : "test",
+            "description" : "A test.",
+            "type" : "string"
+          }
+        ]
+      },
+      "DeviceSetParams" : {
+        "description" : "A custom CoreSimulator device set (`--set`); None is the default set.",
+        "properties" : {
+          "deviceSet" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type" : "object"
+      },
+      "EventKind" : {
+        "description" : "The kinds of [`Event`], for subscription filters.",
+        "enum" : [
+          "daemon_started",
+          "daemon_stopping",
+          "simulator_appeared",
+          "simulator_removed",
+          "simulator_booted",
+          "simulator_shut_down",
+          "simulator_crashed",
+          "simulator_changed",
+          "simulator_slimmed",
+          "simulator_made_full",
+          "repair",
+          "app_crashed",
+          "lease_acquired",
+          "lease_released",
+          "lease_renewed",
+          "lease_queued",
+          "pool_changed",
+          "memory_sample",
+          "log",
+          "lagged",
+          "unknown"
+        ],
+        "type" : "string"
+      },
+      "HealParams" : {
+        "properties" : {
+          "app" : {
+            "description" : "Bundle id or .app. None: every installed user app.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "cooldownSeconds" : {
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "deviceSet" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "maxRepairs" : {
+            "format" : "uint32",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "seconds" : {
+            "description" : "Stop after this long. None: until cancelled.",
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "simulator" : {
+            "default" : "",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "Hello" : {
+        "description" : "Client → daemon, first message.",
+        "properties" : {
+          "client" : {
+            "$ref" : "#/$defs/ClientInfo"
+          },
+          "minProtocol" : {
+            "description" : "The oldest protocol the client still speaks.",
+            "format" : "uint32",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "protocol" : {
+            "description" : "The newest protocol the client speaks.",
+            "format" : "uint32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "protocol",
+          "minProtocol",
+          "client"
+        ],
+        "type" : "object"
+      },
+      "LeaseAcquireParams" : {
+        "properties" : {
+          "allowExisting" : {
+            "description" : "Also lease shut-down simulators fast-ios did not create.",
+            "type" : "boolean"
+          },
+          "app" : {
+            "description" : "Built app or folder: the simulator is made light for it.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "bind" : {
+            "$ref" : "#/$defs/LeaseBind",
+            "default" : {
+              "kind" : "ttl"
+            }
+          },
+          "deviceSet" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "deviceType" : {
+            "description" : "Device type identifier or name. Default: newest iPhone Pro.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "full" : {
+            "description" : "Turn off every catalog service when no app is given.",
+            "type" : "boolean"
+          },
+          "keep" : {
+            "description" : "Category or label kept on (`--keep`).",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "maxPressure" : {
+            "description" : "\"normal\" (default) or \"warning\".",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "needMB" : {
+            "format" : "int64",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "owner" : {
+            "description" : "Free-text owner shown by `leases`.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "reserveMB" : {
+            "format" : "int64",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "runtime" : {
+            "description" : "Runtime identifier, \"iOS 27.0\" or \"27.0\". Default: newest iOS.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "ttlSeconds" : {
+            "description" : "Lease length in seconds. Default 1800.",
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "waitSeconds" : {
+            "description" : "How long to wait for memory or a queue slot. Default 0: answer at once.",
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type" : "object"
+      },
+      "LeaseBind" : {
+        "description" : "How a lease ends besides `lease_release` and its time to live.",
+        "oneOf" : [
+          {
+            "description" : "When this connection closes. For long-lived clients: the MCP bridge\nholds one connection per agent session, so a crashed agent's lease\nis freed the moment its socket closes.",
+            "properties" : {
+              "kind" : {
+                "const" : "connection",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "kind"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "When this process exits. For one-shot clients: `fast-ios lease`\nexits right away, so it binds the lease to the agent process that\ncalled it (`--pid`, or the first ancestor that is not a shell).",
+            "properties" : {
+              "kind" : {
+                "const" : "process",
+                "type" : "string"
+              },
+              "pid" : {
+                "format" : "int32",
+                "type" : "integer"
+              },
+              "startTime" : {
+                "description" : "Seconds since 1970, so a reused pid is not mistaken for the owner.",
+                "format" : "double",
+                "type" : [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required" : [
+              "kind",
+              "pid"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Only `lease_release` and the time to live end it.",
+            "properties" : {
+              "kind" : {
+                "const" : "ttl",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "kind"
+            ],
+            "type" : "object"
+          }
+        ]
+      },
+      "LeaseReleaseParams" : {
+        "properties" : {
+          "deviceSet" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "shutdown" : {
+            "description" : "Shut the simulator down now instead of keeping it warm.",
+            "type" : "boolean"
+          },
+          "udid" : {
+            "default" : "",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "LeaseRenewParams" : {
+        "properties" : {
+          "ttlSeconds" : {
+            "description" : "New time to live from now, in seconds. Default: the lease's original length.",
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "udid" : {
+            "default" : "",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "MeasureParams" : {
+        "properties" : {
+          "detailed" : {
+            "description" : "Per-process numbers from `footprint` (slower).",
+            "type" : "boolean"
+          },
+          "deviceSet" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "simulator" : {
+            "description" : "One simulator; None measures every booted one.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type" : "object"
+      },
+      "OffParams" : {
+        "properties" : {
+          "boot" : {
+            "description" : "Boot the simulator after restoring it (`off <simulator> --boot`).",
+            "type" : "boolean"
+          },
+          "deviceSet" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "simulator" : {
+            "default" : "",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PoolSetParams" : {
+        "properties" : {
+          "app" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "deviceSet" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "deviceType" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "full" : {
+            "type" : "boolean"
+          },
+          "idleMinutes" : {
+            "description" : "Minutes a free, running pool simulator is kept. Persists.",
+            "format" : "uint32",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "maxPressure" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "runtime" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "size" : {
+            "description" : "Free booted simulators to keep. 0 shuts the idle ones down.",
+            "format" : "uint32",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "waitSeconds" : {
+            "description" : "How long to wait for memory per boot. Default 60.",
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type" : "object"
+      },
+      "ProcessRef" : {
+        "description" : "A process, identified by pid plus start time so a reused pid is not\nmistaken for the original owner. Liveness: `fios_host::process::is_alive`.",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "pid" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "startTime" : {
+            "description" : "Seconds since 1970.",
+            "format" : "double",
+            "type" : "number"
+          }
+        },
+        "required" : [
+          "pid",
+          "startTime",
+          "name"
+        ],
+        "type" : "object"
+      },
+      "RepairsParams" : {
+        "properties" : {
+          "app" : {
+            "description" : "Only this bundle id.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "limit" : {
+            "description" : "Most recent entries to return.",
+            "format" : "uint32",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "udid" : {
+            "description" : "Only this simulator.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type" : "object"
+      },
+      "Request" : {
+        "oneOf" : [
+          {
+            "description" : "Is the daemon there? Answered by the daemon itself, never queued\nbehind engine work.",
+            "properties" : {
+              "method" : {
+                "const" : "ping",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "method"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Simulators, light or full, leases, memory: `fast-ios status`.\nAnswered from the daemon's memory.",
+            "properties" : {
+              "method" : {
+                "const" : "status",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/StatusParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Leases, the pool and the queue: `fast-ios leases`.",
+            "properties" : {
+              "method" : {
+                "const" : "leases",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/DeviceSetParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "A light, running simulator for the caller: `fast-ios lease`.",
+            "properties" : {
+              "method" : {
+                "const" : "lease_acquire",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/LeaseAcquireParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Give a leased simulator back: `fast-ios release`.",
+            "properties" : {
+              "method" : {
+                "const" : "lease_release",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/LeaseReleaseParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Extend a lease's time to live.",
+            "properties" : {
+              "method" : {
+                "const" : "lease_renew",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/LeaseRenewParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "The warm pool's settings and its free simulators: `fast-ios pool`.",
+            "properties" : {
+              "method" : {
+                "const" : "pool_get",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/DeviceSetParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Change the warm pool: `fast-ios pool --size N`.",
+            "properties" : {
+              "method" : {
+                "const" : "pool_set",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/PoolSetParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Make a simulator light: `fast-ios slim`.",
+            "properties" : {
+              "method" : {
+                "const" : "slim",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/SlimParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Make a simulator full again: `fast-ios off <simulator>`.",
+            "properties" : {
+              "method" : {
+                "const" : "off",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/OffParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Shut a simulator down.",
+            "properties" : {
+              "method" : {
+                "const" : "shutdown",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/ShutdownParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Start a simulator and wait until it is up (the menu bar's Start).",
+            "properties" : {
+              "method" : {
+                "const" : "boot",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/BootParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Build if needed, lease, install, launch: `fast-ios run`.",
+            "properties" : {
+              "method" : {
+                "const" : "run",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/RunParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Screenshot and screen tree: `fast-ios shot`.",
+            "properties" : {
+              "method" : {
+                "const" : "shot",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/ShotParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Follow a simulator's log and turn on what the app calls:\n`fast-ios heal`. Each repair arrives as progress; the reply is the\nsummary.",
+            "properties" : {
+              "method" : {
+                "const" : "heal",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/HealParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "What self-repair turned on, and why: `fast-ios repairs`.",
+            "properties" : {
+              "method" : {
+                "const" : "repairs",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/RepairsParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Memory saved by light simulators: `fast-ios savings`.",
+            "properties" : {
+              "method" : {
+                "const" : "savings",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/SavingsParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Memory and processes of simulators: `fast-ios measure`.",
+            "properties" : {
+              "method" : {
+                "const" : "measure",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/MeasureParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Start receiving events on this connection: `fast-ios events`.",
+            "properties" : {
+              "method" : {
+                "const" : "subscribe",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/SubscribeParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Stop a subscription.",
+            "properties" : {
+              "method" : {
+                "const" : "unsubscribe",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/UnsubscribeParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Stop the daemon (launchd starts it again when `restart` is true, or\nat the next login).",
+            "properties" : {
+              "method" : {
+                "const" : "shutdown_daemon",
+                "type" : "string"
+              },
+              "params" : {
+                "$ref" : "#/$defs/ShutdownDaemonParams"
+              }
+            },
+            "required" : [
+              "method",
+              "params"
+            ],
+            "type" : "object"
+          }
+        ]
+      },
+      "RunParams" : {
+        "properties" : {
+          "app" : {
+            "description" : "Built .app, or a folder that contains a simulator build.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "bind" : {
+            "$ref" : "#/$defs/LeaseBind",
+            "default" : {
+              "kind" : "ttl"
+            },
+            "description" : "How the lease `run` takes ends."
+          },
+          "cache" : {
+            "$ref" : "#/$defs/AppCacheParams",
+            "description" : "The app cache: what to build on a miss, and the fingerprint."
+          },
+          "deviceSet" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "deviceType" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "folder" : {
+            "description" : "Project folder to search when app is omitted. The client's current\nfolder when it sends nothing: the daemon does not share it.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "grant" : {
+            "description" : "Permissions granted before launch (`simctl privacy grant`).",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "keep" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "maxPressure" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "noLaunch" : {
+            "type" : "boolean"
+          },
+          "owner" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "runtime" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "simulator" : {
+            "description" : "Use this simulator instead of leasing one.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "ttlSeconds" : {
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "url" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "waitSeconds" : {
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type" : "object"
+      },
+      "SavingsParams" : {
+        "properties" : {
+          "deviceSet" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type" : "object"
+      },
+      "ShotParams" : {
+        "properties" : {
+          "app" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "cache" : {
+            "$ref" : "#/$defs/AppCacheParams",
+            "description" : "The app cache: what to build on a miss, and the fingerprint."
+          },
+          "deviceSet" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "grant" : {
+            "description" : "Permissions granted before launch (`simctl privacy grant`).",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "maxWidth" : {
+            "description" : "Shrink the PNG to at most this many pixels wide.",
+            "format" : "int64",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "noSession" : {
+            "description" : "Do not keep the tree runner alive after this shot.",
+            "type" : "boolean"
+          },
+          "noTree" : {
+            "description" : "Skip the accessibility tree: screenshot only.",
+            "type" : "boolean"
+          },
+          "out" : {
+            "description" : "Where to save the PNG. Default: a temporary file.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "scale" : {
+            "description" : "Shrink the PNG by this factor, more than 0 and at most 1.",
+            "format" : "double",
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "settleSeconds" : {
+            "description" : "Longest wait for the screen to settle, in seconds.",
+            "format" : "double",
+            "type" : [
+              "number",
+              "null"
+            ]
+          },
+          "timeoutSeconds" : {
+            "description" : "Overrides the wait timeout, in whole seconds.",
+            "format" : "int64",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "udid" : {
+            "description" : "The simulator `run` or `lease` gave.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "url" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "waitFor" : {
+            "description" : "Text to wait for in a label or identifier instead of a settled\nscreen (default timeout 20 s).",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type" : "object"
+      },
+      "ShutdownDaemonParams" : {
+        "properties" : {
+          "reason" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "restart" : {
+            "description" : "Exit non-zero so launchd's KeepAlive starts a fresh daemon (after an\nupgrade).",
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "ShutdownParams" : {
+        "properties" : {
+          "deviceSet" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "simulator" : {
+            "default" : "",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SlimParams" : {
+        "properties" : {
+          "app" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "boot" : {
+            "description" : "Boot the simulator after slimming it and verify the overrides\n(`slim --boot`).",
+            "type" : "boolean"
+          },
+          "deviceSet" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "full" : {
+            "description" : "Turn off every catalog service when no app is given, instead of the\nlast derived profile (`slim --full`, the menu bar's \"Everything Off\").",
+            "type" : "boolean"
+          },
+          "keep" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "restart" : {
+            "description" : "Restart a running simulator if a service must come back on.",
+            "type" : "boolean"
+          },
+          "simulator" : {
+            "default" : "",
+            "description" : "UDID, \"booted\" or a unique name.",
+            "type" : "string"
+          },
+          "strict" : {
+            "description" : "Keep only what the app declares; self-repair adds the rest.",
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "StatusParams" : {
+        "properties" : {
+          "deviceSet" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "refresh" : {
+            "description" : "Re-read simctl before answering instead of answering from memory.",
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "SubscribeParams" : {
+        "properties" : {
+          "instance" : {
+            "description" : "The instance `since_seq` belongs to; a different instance replays nothing.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "kinds" : {
+            "description" : "Only these kinds. Empty: every kind.",
+            "items" : {
+              "$ref" : "#/$defs/EventKind"
+            },
+            "type" : "array"
+          },
+          "sinceSeq" : {
+            "description" : "Resume: replay the buffered events after this sequence number, if\nthe daemon instance is the same (`instance`).",
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "snapshot" : {
+            "description" : "Include the current world (simulators, leases, memory) in the reply,\nso a menu bar can draw before the first event.",
+            "type" : "boolean"
+          },
+          "udid" : {
+            "description" : "Only events about this simulator (and events about no simulator).",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type" : "object"
+      },
+      "UnsubscribeParams" : {
+        "properties" : {
+          "subscription" : {
+            "default" : 0,
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      }
+    },
+    "$schema" : "https://json-schema.org/draft/2020-12/schema",
+    "description" : "Client → daemon.",
+    "oneOf" : [
+      {
+        "$ref" : "#/$defs/Hello",
+        "description" : "Must be the first message.",
+        "properties" : {
+          "type" : {
+            "const" : "hello",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "type"
+        ],
+        "type" : "object"
+      },
+      {
+        "description" : "`id` is chosen by the client, unique per connection while the\nrequest runs. A subscription's id is its request's id.",
+        "properties" : {
+          "id" : {
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "request" : {
+            "$ref" : "#/$defs/Request"
+          },
+          "type" : {
+            "const" : "request",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "type",
+          "id",
+          "request"
+        ],
+        "type" : "object"
+      },
+      {
+        "description" : "Drop the request with this id (or end the subscription with this id).\nThe daemon answers the request with error code `cancelled`.",
+        "properties" : {
+          "id" : {
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "type" : {
+            "const" : "cancel",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "type",
+          "id"
+        ],
+        "type" : "object"
+      }
+    ],
+    "title" : "ClientMessage"
+  },
+  "event" : {
+    "$defs" : {
+      "BoundTo" : {
+        "description" : "What ends a lease besides release and its time to live, as the daemon\nrecorded it.",
+        "oneOf" : [
+          {
+            "description" : "Ends when this daemon connection closes.",
+            "properties" : {
+              "client" : {
+                "$ref" : "#/$defs/ClientKind"
+              },
+              "connection" : {
+                "format" : "uint64",
+                "minimum" : 0,
+                "type" : "integer"
+              },
+              "kind" : {
+                "const" : "connection",
+                "type" : "string"
+              },
+              "process" : {
+                "anyOf" : [
+                  {
+                    "$ref" : "#/$defs/ProcessRef"
+                  },
+                  {
+                    "type" : "null"
+                  }
+                ],
+                "description" : "The client process, so the lease can fall back to its lifetime\nif the daemon restarts."
+              }
+            },
+            "required" : [
+              "kind",
+              "connection",
+              "client"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Ends when this process exits.",
+            "properties" : {
+              "kind" : {
+                "const" : "process",
+                "type" : "string"
+              },
+              "process" : {
+                "$ref" : "#/$defs/ProcessRef"
+              }
+            },
+            "required" : [
+              "kind",
+              "process"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Ends only by release or time to live.",
+            "properties" : {
+              "kind" : {
+                "const" : "ttl",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "kind"
+            ],
+            "type" : "object"
+          }
+        ]
+      },
+      "ClientKind" : {
+        "description" : "What kind of program a client is. The daemon logs it and the menu bar\nshows it next to the leases a connection holds.",
+        "oneOf" : [
+          {
+            "enum" : [
+              "other"
+            ],
+            "type" : "string"
+          },
+          {
+            "const" : "cli",
+            "description" : "`fast-ios <command>`.",
+            "type" : "string"
+          },
+          {
+            "const" : "mcp",
+            "description" : "`fast-ios mcp`, the stdio MCP bridge.",
+            "type" : "string"
+          },
+          {
+            "const" : "bar",
+            "description" : "The menu bar app.",
+            "type" : "string"
+          },
+          {
+            "const" : "test",
+            "description" : "A test.",
+            "type" : "string"
+          }
+        ]
+      },
+      "Event" : {
+        "oneOf" : [
+          {
+            "properties" : {
+              "instance" : {
+                "type" : "string"
+              },
+              "pid" : {
+                "format" : "int32",
+                "type" : "integer"
+              },
+              "type" : {
+                "const" : "daemon_started",
+                "type" : "string"
+              },
+              "version" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "version",
+              "pid",
+              "instance"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "reason" : {
+                "type" : "string"
+              },
+              "type" : {
+                "const" : "daemon_stopping",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "reason"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "A simulator showed up (created, cloned, or first seen).",
+            "properties" : {
+              "simulator" : {
+                "$ref" : "#/$defs/SimulatorView"
+              },
+              "type" : {
+                "const" : "simulator_appeared",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "simulator"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "A simulator was deleted.",
+            "properties" : {
+              "name" : {
+                "type" : "string"
+              },
+              "type" : {
+                "const" : "simulator_removed",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "name"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "name" : {
+                "type" : "string"
+              },
+              "type" : {
+                "const" : "simulator_booted",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "name"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "expected" : {
+                "description" : "fast-ios or a client asked for it.",
+                "type" : "boolean"
+              },
+              "name" : {
+                "type" : "string"
+              },
+              "type" : {
+                "const" : "simulator_shut_down",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "name",
+              "expected"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "It stopped without anyone asking.",
+            "properties" : {
+              "detail" : {
+                "type" : "string"
+              },
+              "name" : {
+                "type" : "string"
+              },
+              "type" : {
+                "const" : "simulator_crashed",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "name",
+              "detail"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Any other change to what the daemon knows about a simulator (light\nor full, its lease, its name).",
+            "properties" : {
+              "simulator" : {
+                "$ref" : "#/$defs/SimulatorView"
+              },
+              "type" : {
+                "const" : "simulator_changed",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "simulator"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "disabled" : {
+                "description" : "Services turned off.",
+                "format" : "uint",
+                "minimum" : 0,
+                "type" : "integer"
+              },
+              "live" : {
+                "description" : "It was running and was made light in place.",
+                "type" : "boolean"
+              },
+              "profile" : {
+                "type" : "string"
+              },
+              "reason" : {
+                "$ref" : "#/$defs/SlimReason"
+              },
+              "type" : {
+                "const" : "simulator_slimmed",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "profile",
+              "disabled",
+              "live",
+              "reason"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "running" : {
+                "description" : "Running: services back on now, fully normal after its next start.",
+                "type" : "boolean"
+              },
+              "type" : {
+                "const" : "simulator_made_full",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "running"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Self-repair turned a service back on (or decided not to).",
+            "properties" : {
+              "bundleIdentifier" : {
+                "type" : "string"
+              },
+              "label" : {
+                "type" : [
+                  "string",
+                  "null"
+                ]
+              },
+              "machService" : {
+                "type" : [
+                  "string",
+                  "null"
+                ]
+              },
+              "outcome" : {
+                "$ref" : "#/$defs/RepairOutcome"
+              },
+              "process" : {
+                "type" : [
+                  "string",
+                  "null"
+                ]
+              },
+              "repairMs" : {
+                "format" : "uint64",
+                "minimum" : 0,
+                "type" : [
+                  "integer",
+                  "null"
+                ]
+              },
+              "type" : {
+                "const" : "repair",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              },
+              "why" : {
+                "type" : [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "bundleIdentifier",
+              "outcome"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "bundleIdentifier" : {
+                "type" : "string"
+              },
+              "detail" : {
+                "type" : "string"
+              },
+              "process" : {
+                "type" : "string"
+              },
+              "type" : {
+                "const" : "app_crashed",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "bundleIdentifier",
+              "process",
+              "detail"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "boundTo" : {
+                "$ref" : "#/$defs/BoundTo"
+              },
+              "expiresAt" : {
+                "type" : "string"
+              },
+              "owner" : {
+                "type" : "string"
+              },
+              "type" : {
+                "const" : "lease_acquired",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "owner",
+              "boundTo",
+              "expiresAt"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "owner" : {
+                "type" : "string"
+              },
+              "reason" : {
+                "$ref" : "#/$defs/LeaseEndReason"
+              },
+              "type" : {
+                "const" : "lease_released",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "owner",
+              "reason"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "expiresAt" : {
+                "type" : "string"
+              },
+              "type" : {
+                "const" : "lease_renewed",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "expiresAt"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "A lease call is waiting for memory or a queue slot.",
+            "properties" : {
+              "owner" : {
+                "type" : "string"
+              },
+              "position" : {
+                "format" : "uint32",
+                "minimum" : 0,
+                "type" : "integer"
+              },
+              "type" : {
+                "const" : "lease_queued",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "owner",
+              "position"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "config" : {
+                "$ref" : "#/$defs/PoolConfig"
+              },
+              "free" : {
+                "items" : {
+                  "type" : "string"
+                },
+                "type" : "array"
+              },
+              "type" : {
+                "const" : "pool_changed",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "config",
+              "free"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "memory" : {
+                "$ref" : "#/$defs/MemoryStatus"
+              },
+              "simulators" : {
+                "default" : [
+
+                ],
+                "items" : {
+                  "$ref" : "#/$defs/SimulatorMemory"
+                },
+                "type" : "array"
+              },
+              "type" : {
+                "const" : "memory_sample",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "memory"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "A line from the daemon's background work (what the helper logged).",
+            "properties" : {
+              "level" : {
+                "$ref" : "#/$defs/LogLevel"
+              },
+              "message" : {
+                "type" : "string"
+              },
+              "type" : {
+                "const" : "log",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required" : [
+              "type",
+              "level",
+              "message"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "This subscriber fell behind and `missed` events were dropped for it.\nResynchronise from a snapshot or `status`.",
+            "properties" : {
+              "missed" : {
+                "format" : "uint64",
+                "minimum" : 0,
+                "type" : "integer"
+              },
+              "type" : {
+                "const" : "lagged",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "missed"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "An event this build does not know (a newer daemon).",
+            "properties" : {
+              "type" : {
+                "const" : "unknown",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type"
+            ],
+            "type" : "object"
+          }
+        ]
+      },
+      "LeaseEndReason" : {
+        "description" : "Why a lease ended.",
+        "oneOf" : [
+          {
+            "enum" : [
+              "released",
+              "expired",
+              "owner_exited",
+              "other"
+            ],
+            "type" : "string"
+          },
+          {
+            "const" : "connection_closed",
+            "description" : "The connection it was bound to closed (a crashed agent).",
+            "type" : "string"
+          },
+          {
+            "const" : "preparer_died",
+            "description" : "The fast-ios process preparing it died mid-boot.",
+            "type" : "string"
+          },
+          {
+            "const" : "simulator_gone",
+            "description" : "The simulator was deleted.",
+            "type" : "string"
+          }
+        ]
+      },
+      "LogLevel" : {
+        "enum" : [
+          "info",
+          "warn",
+          "error"
+        ],
+        "type" : "string"
+      },
+      "MemoryStatus" : {
+        "description" : "The Mac's memory: the kernel's pressure level and what the VM can hand\nout without paging (free + inactive + speculative + purgeable pages).\nRead with `fios_host::memory::status()`.",
+        "properties" : {
+          "availableMB" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "pressure" : {
+            "description" : "\"normal\", \"warning\" or \"critical\".",
+            "type" : "string"
+          },
+          "totalMB" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "availableMB",
+          "totalMB",
+          "pressure"
+        ],
+        "type" : "object"
+      },
+      "PoolConfig" : {
+        "description" : "The warm pool's settings.",
+        "properties" : {
+          "idleMinutes" : {
+            "description" : "Minutes a free, running pool simulator is kept; None means 30.",
+            "format" : "uint32",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "size" : {
+            "description" : "Free booted simulators to keep warm.",
+            "format" : "uint32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "size"
+        ],
+        "type" : "object"
+      },
+      "ProcessRef" : {
+        "description" : "A process, identified by pid plus start time so a reused pid is not\nmistaken for the original owner. Liveness: `fios_host::process::is_alive`.",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "pid" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "startTime" : {
+            "description" : "Seconds since 1970.",
+            "format" : "double",
+            "type" : "number"
+          }
+        },
+        "required" : [
+          "pid",
+          "startTime",
+          "name"
+        ],
+        "type" : "object"
+      },
+      "RepairOutcome" : {
+        "description" : "What a repair attempt came to (Healer's event names).",
+        "enum" : [
+          "repaired",
+          "repair-failed",
+          "cap-reached",
+          "ignored",
+          "other"
+        ],
+        "type" : "string"
+      },
+      "SimulatorMemory" : {
+        "description" : "Memory of one booted simulator.",
+        "properties" : {
+          "bytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "processes" : {
+            "format" : "uint32",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "udid" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "udid",
+          "processes",
+          "bytes"
+        ],
+        "type" : "object"
+      },
+      "SimulatorView" : {
+        "description" : "One simulator in the daemon's world model.",
+        "properties" : {
+          "deviceSet" : {
+            "description" : "The device set folder; None is the default set.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "deviceTypeIdentifier" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "disabledCount" : {
+            "description" : "Services turned off.",
+            "format" : "uint",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "fromPool" : {
+            "description" : "fast-ios created it for leasing.",
+            "type" : "boolean"
+          },
+          "isAvailable" : {
+            "default" : true,
+            "type" : "boolean"
+          },
+          "leasedBy" : {
+            "description" : "Owner of the lease on it, if any.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "light" : {
+            "description" : "Light (services off), full, or None while not known yet.",
+            "type" : [
+              "boolean",
+              "null"
+            ]
+          },
+          "memoryMB" : {
+            "description" : "Memory of its processes at the last sample, in MB.",
+            "format" : "int64",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "processes" : {
+            "format" : "uint32",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "runtimeIdentifier" : {
+            "description" : "\"com.apple.CoreSimulator.SimRuntime.iOS-27-0\"",
+            "type" : "string"
+          },
+          "state" : {
+            "description" : "simctl's state: \"Booted\", \"Shutdown\", \"Booting\", \"Shutting Down\".",
+            "type" : "string"
+          },
+          "udid" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "udid",
+          "name",
+          "state",
+          "runtimeIdentifier"
+        ],
+        "type" : "object"
+      },
+      "SlimReason" : {
+        "description" : "Why a simulator was made light.",
+        "oneOf" : [
+          {
+            "enum" : [
+              "other"
+            ],
+            "type" : "string"
+          },
+          {
+            "const" : "new_device",
+            "description" : "A new simulator, before its first start (the device-set watcher).",
+            "type" : "string"
+          },
+          {
+            "const" : "restore_lost",
+            "description" : "Its overrides were gone (macOS empties /private/var/tmp at restart).",
+            "type" : "string"
+          },
+          {
+            "const" : "live",
+            "description" : "It was running full; made light in place.",
+            "type" : "string"
+          },
+          {
+            "const" : "pending",
+            "description" : "It was running when auto mode turned on, and has stopped since.",
+            "type" : "string"
+          },
+          {
+            "const" : "requested",
+            "description" : "A client asked (`slim`, `lease`, `run`).",
+            "type" : "string"
+          }
+        ]
+      }
+    },
+    "$schema" : "https://json-schema.org/draft/2020-12/schema",
+    "description" : "One event, numbered. `seq` grows by one per event within a daemon\ninstance (`Welcome::instance`); a gap means the subscriber lagged.",
+    "properties" : {
+      "at" : {
+        "type" : "string"
+      },
+      "event" : {
+        "$ref" : "#/$defs/Event"
+      },
+      "seq" : {
+        "format" : "uint64",
+        "minimum" : 0,
+        "type" : "integer"
+      }
+    },
+    "required" : [
+      "seq",
+      "at",
+      "event"
+    ],
+    "title" : "EventEnvelope",
+    "type" : "object"
+  },
+  "protocol" : 1,
+  "server" : {
+    "$defs" : {
+      "BoundTo" : {
+        "description" : "What ends a lease besides release and its time to live, as the daemon\nrecorded it.",
+        "oneOf" : [
+          {
+            "description" : "Ends when this daemon connection closes.",
+            "properties" : {
+              "client" : {
+                "$ref" : "#/$defs/ClientKind"
+              },
+              "connection" : {
+                "format" : "uint64",
+                "minimum" : 0,
+                "type" : "integer"
+              },
+              "kind" : {
+                "const" : "connection",
+                "type" : "string"
+              },
+              "process" : {
+                "anyOf" : [
+                  {
+                    "$ref" : "#/$defs/ProcessRef"
+                  },
+                  {
+                    "type" : "null"
+                  }
+                ],
+                "description" : "The client process, so the lease can fall back to its lifetime\nif the daemon restarts."
+              }
+            },
+            "required" : [
+              "kind",
+              "connection",
+              "client"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Ends when this process exits.",
+            "properties" : {
+              "kind" : {
+                "const" : "process",
+                "type" : "string"
+              },
+              "process" : {
+                "$ref" : "#/$defs/ProcessRef"
+              }
+            },
+            "required" : [
+              "kind",
+              "process"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Ends only by release or time to live.",
+            "properties" : {
+              "kind" : {
+                "const" : "ttl",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "kind"
+            ],
+            "type" : "object"
+          }
+        ]
+      },
+      "ClientKind" : {
+        "description" : "What kind of program a client is. The daemon logs it and the menu bar\nshows it next to the leases a connection holds.",
+        "oneOf" : [
+          {
+            "enum" : [
+              "other"
+            ],
+            "type" : "string"
+          },
+          {
+            "const" : "cli",
+            "description" : "`fast-ios <command>`.",
+            "type" : "string"
+          },
+          {
+            "const" : "mcp",
+            "description" : "`fast-ios mcp`, the stdio MCP bridge.",
+            "type" : "string"
+          },
+          {
+            "const" : "bar",
+            "description" : "The menu bar app.",
+            "type" : "string"
+          },
+          {
+            "const" : "test",
+            "description" : "A test.",
+            "type" : "string"
+          }
+        ]
+      },
+      "ErrorBody" : {
+        "additionalProperties" : true,
+        "description" : "`{\"code\", \"message\", …extra fields}`: the `error` object of the stable\nJSON error shape.",
+        "properties" : {
+          "code" : {
+            "description" : "A stable error code: usage, invalid_arguments, simulator, app,\ncommand_failed, memory_pressure, queue_timeout, cancelled, internal,\nor one of the protocol codes.",
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "code",
+          "message"
+        ],
+        "type" : "object"
+      },
+      "Event" : {
+        "oneOf" : [
+          {
+            "properties" : {
+              "instance" : {
+                "type" : "string"
+              },
+              "pid" : {
+                "format" : "int32",
+                "type" : "integer"
+              },
+              "type" : {
+                "const" : "daemon_started",
+                "type" : "string"
+              },
+              "version" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "version",
+              "pid",
+              "instance"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "reason" : {
+                "type" : "string"
+              },
+              "type" : {
+                "const" : "daemon_stopping",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "reason"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "A simulator showed up (created, cloned, or first seen).",
+            "properties" : {
+              "simulator" : {
+                "$ref" : "#/$defs/SimulatorView"
+              },
+              "type" : {
+                "const" : "simulator_appeared",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "simulator"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "A simulator was deleted.",
+            "properties" : {
+              "name" : {
+                "type" : "string"
+              },
+              "type" : {
+                "const" : "simulator_removed",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "name"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "name" : {
+                "type" : "string"
+              },
+              "type" : {
+                "const" : "simulator_booted",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "name"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "expected" : {
+                "description" : "fast-ios or a client asked for it.",
+                "type" : "boolean"
+              },
+              "name" : {
+                "type" : "string"
+              },
+              "type" : {
+                "const" : "simulator_shut_down",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "name",
+              "expected"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "It stopped without anyone asking.",
+            "properties" : {
+              "detail" : {
+                "type" : "string"
+              },
+              "name" : {
+                "type" : "string"
+              },
+              "type" : {
+                "const" : "simulator_crashed",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "name",
+              "detail"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Any other change to what the daemon knows about a simulator (light\nor full, its lease, its name).",
+            "properties" : {
+              "simulator" : {
+                "$ref" : "#/$defs/SimulatorView"
+              },
+              "type" : {
+                "const" : "simulator_changed",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "simulator"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "disabled" : {
+                "description" : "Services turned off.",
+                "format" : "uint",
+                "minimum" : 0,
+                "type" : "integer"
+              },
+              "live" : {
+                "description" : "It was running and was made light in place.",
+                "type" : "boolean"
+              },
+              "profile" : {
+                "type" : "string"
+              },
+              "reason" : {
+                "$ref" : "#/$defs/SlimReason"
+              },
+              "type" : {
+                "const" : "simulator_slimmed",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "profile",
+              "disabled",
+              "live",
+              "reason"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "running" : {
+                "description" : "Running: services back on now, fully normal after its next start.",
+                "type" : "boolean"
+              },
+              "type" : {
+                "const" : "simulator_made_full",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "running"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "Self-repair turned a service back on (or decided not to).",
+            "properties" : {
+              "bundleIdentifier" : {
+                "type" : "string"
+              },
+              "label" : {
+                "type" : [
+                  "string",
+                  "null"
+                ]
+              },
+              "machService" : {
+                "type" : [
+                  "string",
+                  "null"
+                ]
+              },
+              "outcome" : {
+                "$ref" : "#/$defs/RepairOutcome"
+              },
+              "process" : {
+                "type" : [
+                  "string",
+                  "null"
+                ]
+              },
+              "repairMs" : {
+                "format" : "uint64",
+                "minimum" : 0,
+                "type" : [
+                  "integer",
+                  "null"
+                ]
+              },
+              "type" : {
+                "const" : "repair",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              },
+              "why" : {
+                "type" : [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "bundleIdentifier",
+              "outcome"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "bundleIdentifier" : {
+                "type" : "string"
+              },
+              "detail" : {
+                "type" : "string"
+              },
+              "process" : {
+                "type" : "string"
+              },
+              "type" : {
+                "const" : "app_crashed",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "bundleIdentifier",
+              "process",
+              "detail"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "boundTo" : {
+                "$ref" : "#/$defs/BoundTo"
+              },
+              "expiresAt" : {
+                "type" : "string"
+              },
+              "owner" : {
+                "type" : "string"
+              },
+              "type" : {
+                "const" : "lease_acquired",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "owner",
+              "boundTo",
+              "expiresAt"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "owner" : {
+                "type" : "string"
+              },
+              "reason" : {
+                "$ref" : "#/$defs/LeaseEndReason"
+              },
+              "type" : {
+                "const" : "lease_released",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "owner",
+              "reason"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "expiresAt" : {
+                "type" : "string"
+              },
+              "type" : {
+                "const" : "lease_renewed",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "udid",
+              "expiresAt"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "A lease call is waiting for memory or a queue slot.",
+            "properties" : {
+              "owner" : {
+                "type" : "string"
+              },
+              "position" : {
+                "format" : "uint32",
+                "minimum" : 0,
+                "type" : "integer"
+              },
+              "type" : {
+                "const" : "lease_queued",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "owner",
+              "position"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "config" : {
+                "$ref" : "#/$defs/PoolConfig"
+              },
+              "free" : {
+                "items" : {
+                  "type" : "string"
+                },
+                "type" : "array"
+              },
+              "type" : {
+                "const" : "pool_changed",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "config",
+              "free"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "memory" : {
+                "$ref" : "#/$defs/MemoryStatus"
+              },
+              "simulators" : {
+                "default" : [
+
+                ],
+                "items" : {
+                  "$ref" : "#/$defs/SimulatorMemory"
+                },
+                "type" : "array"
+              },
+              "type" : {
+                "const" : "memory_sample",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "memory"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "A line from the daemon's background work (what the helper logged).",
+            "properties" : {
+              "level" : {
+                "$ref" : "#/$defs/LogLevel"
+              },
+              "message" : {
+                "type" : "string"
+              },
+              "type" : {
+                "const" : "log",
+                "type" : "string"
+              },
+              "udid" : {
+                "type" : [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required" : [
+              "type",
+              "level",
+              "message"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "This subscriber fell behind and `missed` events were dropped for it.\nResynchronise from a snapshot or `status`.",
+            "properties" : {
+              "missed" : {
+                "format" : "uint64",
+                "minimum" : 0,
+                "type" : "integer"
+              },
+              "type" : {
+                "const" : "lagged",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type",
+              "missed"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "An event this build does not know (a newer daemon).",
+            "properties" : {
+              "type" : {
+                "const" : "unknown",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "type"
+            ],
+            "type" : "object"
+          }
+        ]
+      },
+      "EventEnvelope" : {
+        "description" : "One event, numbered. `seq` grows by one per event within a daemon\ninstance (`Welcome::instance`); a gap means the subscriber lagged.",
+        "properties" : {
+          "at" : {
+            "type" : "string"
+          },
+          "event" : {
+            "$ref" : "#/$defs/Event"
+          },
+          "seq" : {
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "seq",
+          "at",
+          "event"
+        ],
+        "type" : "object"
+      },
+      "GrantStatus" : {
+        "oneOf" : [
+          {
+            "enum" : [
+              "leased"
+            ],
+            "type" : "string"
+          },
+          {
+            "const" : "refused",
+            "description" : "Not enough memory, or the queue wait ran out. `output` says why and\nwhat to do; the CLI exits 2.",
+            "type" : "string"
+          }
+        ]
+      },
+      "Lease" : {
+        "description" : "`fios_core::model::Lease`.",
+        "properties" : {
+          "deviceSet" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "description" : "ISO 8601.",
+            "type" : "string"
+          },
+          "leasedAt" : {
+            "description" : "ISO 8601.",
+            "type" : "string"
+          },
+          "owner" : {
+            "type" : "string"
+          },
+          "ownerProcess" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/$defs/ProcessRef"
+              },
+              {
+                "type" : "null"
+              }
+            ],
+            "default" : null,
+            "description" : "The process whose exit ends the lease."
+          },
+          "preparer" : {
+            "$ref" : "#/$defs/ProcessRef"
+          },
+          "profileName" : {
+            "type" : "string"
+          },
+          "status" : {
+            "$ref" : "#/$defs/LeaseStatus"
+          },
+          "udid" : {
+            "description" : "The simulator, or \"pending-<uuid>\" while fast-ios creates it.",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "udid",
+          "owner",
+          "preparer",
+          "deviceSet",
+          "leasedAt",
+          "expiresAt",
+          "profileName",
+          "status"
+        ],
+        "type" : "object"
+      },
+      "LeaseEndReason" : {
+        "description" : "Why a lease ended.",
+        "oneOf" : [
+          {
+            "enum" : [
+              "released",
+              "expired",
+              "owner_exited",
+              "other"
+            ],
+            "type" : "string"
+          },
+          {
+            "const" : "connection_closed",
+            "description" : "The connection it was bound to closed (a crashed agent).",
+            "type" : "string"
+          },
+          {
+            "const" : "preparer_died",
+            "description" : "The fast-ios process preparing it died mid-boot.",
+            "type" : "string"
+          },
+          {
+            "const" : "simulator_gone",
+            "description" : "The simulator was deleted.",
+            "type" : "string"
+          }
+        ]
+      },
+      "LeaseGrant" : {
+        "properties" : {
+          "boundTo" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/$defs/BoundTo"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "lease" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/$defs/Lease"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "output" : {
+            "$ref" : "#/$defs/Output",
+            "description" : "The `lease --json` object."
+          },
+          "status" : {
+            "$ref" : "#/$defs/GrantStatus"
+          }
+        },
+        "required" : [
+          "status",
+          "output"
+        ],
+        "type" : "object"
+      },
+      "LeaseList" : {
+        "properties" : {
+          "deviceSet" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "leases" : {
+            "items" : {
+              "$ref" : "#/$defs/LeaseView"
+            },
+            "type" : "array"
+          },
+          "memory" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/$defs/MemoryStatus"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "output" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/$defs/Output"
+              },
+              {
+                "type" : "null"
+              }
+            ],
+            "description" : "The `leases --json` object, when the engine builds one."
+          },
+          "pool" : {
+            "items" : {
+              "$ref" : "#/$defs/PoolDevice"
+            },
+            "type" : "array"
+          },
+          "queue" : {
+            "items" : {
+              "$ref" : "#/$defs/LeaseTicket"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "leases",
+          "pool",
+          "queue"
+        ],
+        "type" : "object"
+      },
+      "LeaseReleaseOutcome" : {
+        "properties" : {
+          "output" : {
+            "$ref" : "#/$defs/Output",
+            "description" : "The `release --json` object."
+          },
+          "released" : {
+            "description" : "False when it was not leased.",
+            "type" : "boolean"
+          },
+          "udid" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "udid",
+          "released",
+          "output"
+        ],
+        "type" : "object"
+      },
+      "LeaseRenewOutcome" : {
+        "properties" : {
+          "expiresAt" : {
+            "type" : "string"
+          },
+          "udid" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "udid",
+          "expiresAt"
+        ],
+        "type" : "object"
+      },
+      "LeaseStatus" : {
+        "description" : "\"preparing\" or \"ready\".",
+        "enum" : [
+          "preparing",
+          "ready"
+        ],
+        "type" : "string"
+      },
+      "LeaseTicket" : {
+        "description" : "`fios_core::model::LeaseTicket`: one waiting lease call.",
+        "properties" : {
+          "deviceSet" : {
+            "default" : null,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "enqueuedAt" : {
+            "description" : "ISO 8601.",
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "type" : "string"
+          },
+          "process" : {
+            "$ref" : "#/$defs/ProcessRef"
+          }
+        },
+        "required" : [
+          "id",
+          "process",
+          "owner",
+          "enqueuedAt"
+        ],
+        "type" : "object"
+      },
+      "LeaseView" : {
+        "description" : "A lease with what the daemon knows about who holds it.",
+        "properties" : {
+          "boundTo" : {
+            "$ref" : "#/$defs/BoundTo"
+          },
+          "lease" : {
+            "$ref" : "#/$defs/Lease"
+          },
+          "name" : {
+            "description" : "The simulator's name, when it still exists.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "remainingSeconds" : {
+            "description" : "Seconds until the time to live passes (0 when it has).",
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "lease",
+          "boundTo",
+          "remainingSeconds"
+        ],
+        "type" : "object"
+      },
+      "LogLevel" : {
+        "enum" : [
+          "info",
+          "warn",
+          "error"
+        ],
+        "type" : "string"
+      },
+      "MemoryStatus" : {
+        "description" : "The Mac's memory: the kernel's pressure level and what the VM can hand\nout without paging (free + inactive + speculative + purgeable pages).\nRead with `fios_host::memory::status()`.",
+        "properties" : {
+          "availableMB" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "pressure" : {
+            "description" : "\"normal\", \"warning\" or \"critical\".",
+            "type" : "string"
+          },
+          "totalMB" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "availableMB",
+          "totalMB",
+          "pressure"
+        ],
+        "type" : "object"
+      },
+      "Output" : {
+        "additionalProperties" : true,
+        "description" : "The JSON object the command prints with --json in direct mode, schemaVersion included.",
+        "properties" : {
+          "schemaVersion" : {
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "Pong" : {
+        "properties" : {
+          "connections" : {
+            "format" : "uint32",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "daemonVersion" : {
+            "type" : "string"
+          },
+          "inFlight" : {
+            "description" : "Requests running now, on every connection.",
+            "format" : "uint32",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "uptimeSeconds" : {
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "daemonVersion",
+          "uptimeSeconds",
+          "inFlight",
+          "connections"
+        ],
+        "type" : "object"
+      },
+      "PoolConfig" : {
+        "description" : "The warm pool's settings.",
+        "properties" : {
+          "idleMinutes" : {
+            "description" : "Minutes a free, running pool simulator is kept; None means 30.",
+            "format" : "uint32",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "size" : {
+            "description" : "Free booted simulators to keep warm.",
+            "format" : "uint32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "size"
+        ],
+        "type" : "object"
+      },
+      "PoolDevice" : {
+        "description" : "`fios_core::model::PoolDevice`: a simulator fast-ios created for leasing.",
+        "properties" : {
+          "adopted" : {
+            "description" : "True when the simulator existed before fast-ios leased it.",
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "description" : "ISO 8601.",
+            "type" : "string"
+          },
+          "deviceSet" : {
+            "type" : "string"
+          },
+          "deviceType" : {
+            "type" : "string"
+          },
+          "draining" : {
+            "default" : false,
+            "type" : "boolean"
+          },
+          "idleSince" : {
+            "default" : null,
+            "description" : "ISO 8601; absent until its first lease ends.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "runtime" : {
+            "type" : "string"
+          },
+          "udid" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "udid",
+          "name",
+          "deviceSet",
+          "runtime",
+          "deviceType",
+          "createdAt",
+          "adopted"
+        ],
+        "type" : "object"
+      },
+      "PoolReport" : {
+        "properties" : {
+          "booted" : {
+            "default" : [
+
+            ],
+            "description" : "Simulators this call booted.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "config" : {
+            "$ref" : "#/$defs/PoolConfig"
+          },
+          "free" : {
+            "description" : "Free booted pool simulators.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "output" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/$defs/Output"
+              },
+              {
+                "type" : "null"
+              }
+            ],
+            "description" : "The `pool --json` object, when the call changed the pool."
+          },
+          "shortBecause" : {
+            "description" : "Why the pool is short of its size; None when it is full.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "config",
+          "free"
+        ],
+        "type" : "object"
+      },
+      "ProcessRef" : {
+        "description" : "A process, identified by pid plus start time so a reused pid is not\nmistaken for the original owner. Liveness: `fios_host::process::is_alive`.",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "pid" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "startTime" : {
+            "description" : "Seconds since 1970.",
+            "format" : "double",
+            "type" : "number"
+          }
+        },
+        "required" : [
+          "pid",
+          "startTime",
+          "name"
+        ],
+        "type" : "object"
+      },
+      "Progress" : {
+        "description" : "One step of a running request.",
+        "properties" : {
+          "data" : {
+            "description" : "A structured step, such as one heal event (the NDJSON line `heal\n--json` prints)."
+          },
+          "message" : {
+            "description" : "A line for a person, as the CLI would print it to stderr.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type" : "object"
+      },
+      "RepairOutcome" : {
+        "description" : "What a repair attempt came to (Healer's event names).",
+        "enum" : [
+          "repaired",
+          "repair-failed",
+          "cap-reached",
+          "ignored",
+          "other"
+        ],
+        "type" : "string"
+      },
+      "Reply" : {
+        "description" : "A request's outcome: `{\"ok\": {...}}` or `{\"error\": {...}}`.",
+        "oneOf" : [
+          {
+            "additionalProperties" : false,
+            "properties" : {
+              "ok" : {
+                "$ref" : "#/$defs/Response"
+              }
+            },
+            "required" : [
+              "ok"
+            ],
+            "type" : "object"
+          },
+          {
+            "additionalProperties" : false,
+            "properties" : {
+              "error" : {
+                "$ref" : "#/$defs/ErrorBody"
+              }
+            },
+            "required" : [
+              "error"
+            ],
+            "type" : "object"
+          }
+        ]
+      },
+      "Response" : {
+        "oneOf" : [
+          {
+            "properties" : {
+              "method" : {
+                "const" : "pong",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/Pong"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "status",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/Output"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "leases",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/LeaseList"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "lease_acquired",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/LeaseGrant"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "lease_released",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/LeaseReleaseOutcome"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "lease_renewed",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/LeaseRenewOutcome"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "pool",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/PoolReport"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "slim",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/Output"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "off",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/Output"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "shutdown",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/Output"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "boot",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/Output"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "run",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/Output"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "shot",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/Output"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "heal",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/Output"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "repairs",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/Output"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "savings",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/Output"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "measure",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/Output"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "subscribed",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/Subscribed"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "unsubscribed",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/Unsubscribed"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "properties" : {
+              "method" : {
+                "const" : "shutting_down",
+                "type" : "string"
+              },
+              "result" : {
+                "$ref" : "#/$defs/ShuttingDown"
+              }
+            },
+            "required" : [
+              "method",
+              "result"
+            ],
+            "type" : "object"
+          },
+          {
+            "description" : "A response this build does not know (a newer daemon).",
+            "properties" : {
+              "method" : {
+                "const" : "unknown",
+                "type" : "string"
+              }
+            },
+            "required" : [
+              "method"
+            ],
+            "type" : "object"
+          }
+        ]
+      },
+      "ShuttingDown" : {
+        "properties" : {
+          "inFlight" : {
+            "description" : "Requests still running; they get a grace period, then are cancelled.",
+            "format" : "uint32",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "pid" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "restart" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [
+          "pid",
+          "inFlight",
+          "restart"
+        ],
+        "type" : "object"
+      },
+      "SimulatorMemory" : {
+        "description" : "Memory of one booted simulator.",
+        "properties" : {
+          "bytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "processes" : {
+            "format" : "uint32",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "udid" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "udid",
+          "processes",
+          "bytes"
+        ],
+        "type" : "object"
+      },
+      "SimulatorView" : {
+        "description" : "One simulator in the daemon's world model.",
+        "properties" : {
+          "deviceSet" : {
+            "description" : "The device set folder; None is the default set.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "deviceTypeIdentifier" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "disabledCount" : {
+            "description" : "Services turned off.",
+            "format" : "uint",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "fromPool" : {
+            "description" : "fast-ios created it for leasing.",
+            "type" : "boolean"
+          },
+          "isAvailable" : {
+            "default" : true,
+            "type" : "boolean"
+          },
+          "leasedBy" : {
+            "description" : "Owner of the lease on it, if any.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "light" : {
+            "description" : "Light (services off), full, or None while not known yet.",
+            "type" : [
+              "boolean",
+              "null"
+            ]
+          },
+          "memoryMB" : {
+            "description" : "Memory of its processes at the last sample, in MB.",
+            "format" : "int64",
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "processes" : {
+            "format" : "uint32",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "runtimeIdentifier" : {
+            "description" : "\"com.apple.CoreSimulator.SimRuntime.iOS-27-0\"",
+            "type" : "string"
+          },
+          "state" : {
+            "description" : "simctl's state: \"Booted\", \"Shutdown\", \"Booting\", \"Shutting Down\".",
+            "type" : "string"
+          },
+          "udid" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "udid",
+          "name",
+          "state",
+          "runtimeIdentifier"
+        ],
+        "type" : "object"
+      },
+      "SlimReason" : {
+        "description" : "Why a simulator was made light.",
+        "oneOf" : [
+          {
+            "enum" : [
+              "other"
+            ],
+            "type" : "string"
+          },
+          {
+            "const" : "new_device",
+            "description" : "A new simulator, before its first start (the device-set watcher).",
+            "type" : "string"
+          },
+          {
+            "const" : "restore_lost",
+            "description" : "Its overrides were gone (macOS empties /private/var/tmp at restart).",
+            "type" : "string"
+          },
+          {
+            "const" : "live",
+            "description" : "It was running full; made light in place.",
+            "type" : "string"
+          },
+          {
+            "const" : "pending",
+            "description" : "It was running when auto mode turned on, and has stopped since.",
+            "type" : "string"
+          },
+          {
+            "const" : "requested",
+            "description" : "A client asked (`slim`, `lease`, `run`).",
+            "type" : "string"
+          }
+        ]
+      },
+      "Subscribed" : {
+        "properties" : {
+          "instance" : {
+            "type" : "string"
+          },
+          "lastSeq" : {
+            "description" : "The newest sequence number so far.",
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "missed" : {
+            "description" : "Events after `sinceSeq` that are no longer buffered (or from another\ninstance): the client should resynchronise from `snapshot` or `status`.",
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : [
+              "integer",
+              "null"
+            ]
+          },
+          "replayed" : {
+            "default" : 0,
+            "description" : "Events replayed after `sinceSeq`, sent right after this reply.",
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "snapshot" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/$defs/WorldSnapshot"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "subscription" : {
+            "description" : "The id events of this subscription carry. Equal to the request id.",
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "subscription",
+          "instance",
+          "lastSeq"
+        ],
+        "type" : "object"
+      },
+      "Unsubscribed" : {
+        "properties" : {
+          "existed" : {
+            "type" : "boolean"
+          },
+          "subscription" : {
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        },
+        "required" : [
+          "subscription",
+          "existed"
+        ],
+        "type" : "object"
+      },
+      "Welcome" : {
+        "description" : "Daemon → client, first message when the client is accepted.",
+        "properties" : {
+          "capabilities" : {
+            "default" : [
+
+            ],
+            "description" : "Optional features: \"events\", \"leases.connection\", \"mcp.http\", ….",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "connection" : {
+            "description" : "This connection's number in the daemon's logs and lease listings.",
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "daemonVersion" : {
+            "description" : "The fast-ios release the daemon runs.",
+            "type" : "string"
+          },
+          "instance" : {
+            "description" : "Changes every time the daemon starts. Event sequence numbers are only\ncomparable within one instance.",
+            "type" : "string"
+          },
+          "pid" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "protocol" : {
+            "description" : "The protocol both sides speak from now on.",
+            "format" : "uint32",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "startedAt" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "protocol",
+          "daemonVersion",
+          "pid",
+          "instance",
+          "startedAt",
+          "connection"
+        ],
+        "type" : "object"
+      },
+      "WorldSnapshot" : {
+        "description" : "Everything a client needs to draw the current state.",
+        "properties" : {
+          "leases" : {
+            "items" : {
+              "$ref" : "#/$defs/LeaseView"
+            },
+            "type" : "array"
+          },
+          "memory" : {
+            "anyOf" : [
+              {
+                "$ref" : "#/$defs/MemoryStatus"
+              },
+              {
+                "type" : "null"
+              }
+            ]
+          },
+          "pool" : {
+            "items" : {
+              "$ref" : "#/$defs/PoolDevice"
+            },
+            "type" : "array"
+          },
+          "refreshedAt" : {
+            "description" : "When simctl was last read; None before the first scan.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "simulators" : {
+            "items" : {
+              "$ref" : "#/$defs/SimulatorView"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [
+          "simulators",
+          "leases",
+          "pool"
+        ],
+        "type" : "object"
+      }
+    },
+    "$schema" : "https://json-schema.org/draft/2020-12/schema",
+    "description" : "Daemon → client.",
+    "oneOf" : [
+      {
+        "$ref" : "#/$defs/Welcome",
+        "description" : "The handshake succeeded.",
+        "properties" : {
+          "type" : {
+            "const" : "welcome",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "type"
+        ],
+        "type" : "object"
+      },
+      {
+        "description" : "The handshake failed (protocol mismatch, no hello). The daemon\ncloses the connection after this.",
+        "properties" : {
+          "error" : {
+            "$ref" : "#/$defs/ErrorBody"
+          },
+          "type" : {
+            "const" : "rejected",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "type",
+          "error"
+        ],
+        "type" : "object"
+      },
+      {
+        "description" : "The answer to request `id`. Exactly one per request.",
+        "properties" : {
+          "id" : {
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "reply" : {
+            "$ref" : "#/$defs/Reply"
+          },
+          "type" : {
+            "const" : "response",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "type",
+          "id",
+          "reply"
+        ],
+        "type" : "object"
+      },
+      {
+        "description" : "A step of request `id` while it runs: a log line, a heal event, a\nbuild phase. Zero or more, all before the response.",
+        "properties" : {
+          "id" : {
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "progress" : {
+            "$ref" : "#/$defs/Progress"
+          },
+          "type" : {
+            "const" : "progress",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "type",
+          "id",
+          "progress"
+        ],
+        "type" : "object"
+      },
+      {
+        "description" : "An event of subscription `subscription`.",
+        "properties" : {
+          "event" : {
+            "$ref" : "#/$defs/EventEnvelope"
+          },
+          "subscription" : {
+            "format" : "uint64",
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "type" : {
+            "const" : "event",
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "type",
+          "subscription",
+          "event"
+        ],
+        "type" : "object"
+      }
+    ],
+    "title" : "ServerMessage"
+  }
+}

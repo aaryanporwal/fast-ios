@@ -1,0 +1,37 @@
+[package]
+name = "fios-engine"
+description = "The engine behind every front end: the MCP tools in direct mode and the daemon's Engine, over the engine crates."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fios-core.workspace = true
+fios-host.workspace = true
+fios-inspect.workspace = true
+fios-sim.workspace = true
+fios-lease.workspace = true
+fios-cache.workspace = true
+fios-shot.workspace = true
+fios-ops.workspace = true
+fios-proto.workspace = true
+fios-daemon.workspace = true
+fios-mcp.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+serde.workspace = true
+# Exact floats when daemon answers are decoded and encoded again: the tools
+# return the same bytes through the daemon as in direct mode.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+tracing.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+fios-fake.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true
