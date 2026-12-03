@@ -340,6 +340,191 @@ impl Resolver {
     }
 }
 
+/// The `log stream` predicate for [`run_for_user_apps`]: only failure lines.
+pub const USER_APPS_PREDICATE: &str = "eventMessage CONTAINS \"service named\" OR eventMessage CONTAINS \"was invalidated\" OR eventMessage CONTAINS \"Connection Invalid\"";
+
+/// One heal run on one simulator, fed log output by whoever follows the
+/// log: [`run`] and [`run_for_user_apps`] spawn `log stream` themselves; the
+/// daemon can feed lines from a stream it owns. Feed it with
+/// [`HealSession::on_log_chunk`] (raw bytes) or [`HealSession::on_log_line`].
+pub struct HealSession {
+    device: SimDevice,
+    subject: String,
+    subject_process: Option<String>,
+    predicate: String,
+    options: HealOptions,
+    map: ServiceMap,
+    resolver: Resolver,
+    decider: HealDecider,
+    splitter: LineSplitter,
+}
+
+impl HealSession {
+    /// Heals one app: only its executable's lines count.
+    pub async fn for_app(
+        device: &SimDevice,
+        bundle_id: &str,
+        executable: &str,
+        options: &HealOptions,
+    ) -> Result<Self, FiosError> {
+        let resolver = Resolver::App { executable: executable.into(), bundle_id: bundle_id.into() };
+        Self::new(device, bundle_id, Some(executable), format!("process == \"{executable}\""), resolver, options).await
+    }
+
+    /// Heals every user app installed on the simulator.
+    pub async fn for_user_apps(device: &SimDevice, options: &HealOptions) -> Result<Self, FiosError> {
+        let resolver = Resolver::UserApps(UserApps::new(&device.udid));
+        Self::new(device, "user apps", None, USER_APPS_PREDICATE.into(), resolver, options).await
+    }
+
+    async fn new(
+        device: &SimDevice,
+        subject: &str,
+        subject_process: Option<&str>,
+        predicate: String,
+        resolver: Resolver,
+        options: &HealOptions,
+    ) -> Result<Self, FiosError> {
+        if !device.is_booted() {
+            return Err(FiosError::simulator(format!(
+                "{} is not running. Start it first, then run heal again.",
+                device.name
+            )));
+        }
+        let map = fios_sim::service_map::load(&device.runtime_identifier).await?;
+        Ok(Self {
+            device: device.clone(),
+            subject: subject.into(),
+            subject_process: subject_process.map(str::to_string),
+            predicate,
+            options: options.clone(),
+            map,
+            resolver,
+            decider: HealDecider::new(options.cooldown, options.max_repairs),
+            splitter: LineSplitter::default(),
+        })
+    }
+
+    /// The simulator being healed.
+    pub fn device(&self) -> &SimDevice {
+        &self.device
+    }
+
+    /// The `log stream --predicate` that keeps only the lines that matter.
+    pub fn predicate(&self) -> &str {
+        &self.predicate
+    }
+
+    /// `simctl spawn <udid> log stream --style compact --level debug --predicate …`, unchecked.
+    pub async fn log_command(&self) -> shell::Cmd {
+        simctl::command([
+            "spawn",
+            &self.device.udid,
+            "log",
+            "stream",
+            "--style",
+            "compact",
+            "--level",
+            "debug",
+            "--predicate",
+            &self.predicate,
+        ])
+        .await
+        .unchecked()
+    }
+
+    /// The "healing" event that opens the run.
+    pub fn started(&self) -> HealEvent {
+        let mut e = HealEvent::new("healing", &self.device.udid, &self.subject);
+        e.process = self.subject_process.clone();
+        e.why = Some(format!(
+            "following the log of {}; cool-down {} s, at most {} repairs",
+            self.subject_process.as_deref().unwrap_or("every installed app"),
+            self.options.cooldown.as_secs(),
+            self.options.max_repairs
+        ));
+        e
+    }
+
+    /// The "stopped" event that closes the run.
+    pub fn stopped(&self) -> HealEvent {
+        let mut e = HealEvent::new("stopped", &self.device.udid, &self.subject);
+        e.why = Some(format!("turned on {} service(s)", self.decider.repairs()));
+        e
+    }
+
+    /// Services turned on so far.
+    pub fn repairs(&self) -> usize {
+        self.decider.repairs()
+    }
+
+    /// Raw `log stream` output, in any chunks: each complete failure line is
+    /// handled; the rest are dropped without allocating.
+    pub async fn on_log_chunk(&mut self, chunk: &[u8], emit: Emit<'_>) {
+        let mut failures: Vec<Failure> = Vec::new();
+        self.splitter.push(chunk, |l| failures.extend(failure_in(l, None)));
+        for f in failures {
+            self.on_failure(&f, emit).await;
+        }
+    }
+
+    /// The stream ended: a last line without a newline is handled.
+    pub async fn on_log_end(&mut self, emit: Emit<'_>) {
+        if let Some(f) = self.splitter.finish().and_then(|l| failure_in(&l, None)) {
+            self.on_failure(&f, emit).await;
+        }
+    }
+
+    /// One whole log line.
+    pub async fn on_log_line(&mut self, line: &[u8], emit: Emit<'_>) {
+        if let Some(f) = failure_in(line, None) {
+            self.on_failure(&f, emit).await;
+        }
+    }
+
+    /// One failure: decide, repair, learn, record, emit.
+    pub async fn on_failure(&mut self, f: &Failure, emit: Emit<'_>) {
+        handle(&self.device, f, &mut self.resolver, &self.map, &mut self.decider, emit).await;
+    }
+
+    /// Follows the simulator's log until it ends or `options.duration`
+    /// passes, between the "healing" and "stopped" events.
+    pub async fn follow(&mut self, emit: Emit<'_>) {
+        emit(self.started());
+        let (tx, mut rx) = mpsc::channel::<Vec<u8>>(64);
+        let process = shell::stream(self.log_command().await, tx);
+        let duration = self.options.duration;
+        let deadline = async {
+            match duration {
+                Some(d) => tokio::time::sleep(d).await,
+                None => std::future::pending().await,
+            }
+        };
+        tokio::pin!(process, deadline);
+        let mut process_done = false;
+        loop {
+            tokio::select! {
+                biased;
+                _ = &mut deadline => break,
+                chunk = rx.recv() => match chunk {
+                    Some(c) => self.on_log_chunk(&c, emit).await,
+                    None => {
+                        self.on_log_end(emit).await;
+                        break;
+                    }
+                },
+                r = &mut process, if !process_done => {
+                    process_done = true;
+                    if let Err(e) = r {
+                        tracing::debug!("log stream for {} ended: {e}", self.device.udid);
+                    }
+                }
+            }
+        }
+        emit(self.stopped());
+    }
+}
+
 /// Heals one app: follows only its process.
 pub async fn run(
     device: &SimDevice,
@@ -348,107 +533,16 @@ pub async fn run(
     options: &HealOptions,
     emit: Emit<'_>,
 ) -> Result<(), FiosError> {
-    let predicate = format!("process == \"{executable}\"");
-    let mut resolver = Resolver::App { executable: executable.into(), bundle_id: bundle_id.into() };
-    follow(device, bundle_id, Some(executable), &predicate, &mut resolver, options, emit).await
+    HealSession::for_app(device, bundle_id, executable, options).await?.follow(emit).await;
+    Ok(())
 }
-
-/// The `log stream` predicate for [`run_for_user_apps`]: only failure lines.
-pub const USER_APPS_PREDICATE: &str = "eventMessage CONTAINS \"service named\" OR eventMessage CONTAINS \"was invalidated\" OR eventMessage CONTAINS \"Connection Invalid\"";
 
 /// Heals every app the user installed on the simulator (what the helper
 /// runs). The log is filtered to failure lines on the simulator side, and a
 /// line counts only when its process is an installed user app; the service
 /// is learned for that app's bundle id.
 pub async fn run_for_user_apps(device: &SimDevice, options: &HealOptions, emit: Emit<'_>) -> Result<(), FiosError> {
-    let mut resolver = Resolver::UserApps(UserApps::new(&device.udid));
-    follow(device, "user apps", None, USER_APPS_PREDICATE, &mut resolver, options, emit).await
-}
-
-async fn follow(
-    device: &SimDevice,
-    subject: &str,
-    subject_process: Option<&str>,
-    predicate: &str,
-    resolver: &mut Resolver,
-    options: &HealOptions,
-    emit: Emit<'_>,
-) -> Result<(), FiosError> {
-    if !device.is_booted() {
-        return Err(FiosError::simulator(format!(
-            "{} is not running. Start it first, then run heal again.",
-            device.name
-        )));
-    }
-    let map = fios_sim::service_map::load(&device.runtime_identifier).await?;
-
-    let mut started = HealEvent::new("healing", &device.udid, subject);
-    started.process = subject_process.map(str::to_string);
-    started.why = Some(format!(
-        "following the log of {}; cool-down {} s, at most {} repairs",
-        subject_process.unwrap_or("every installed app"),
-        options.cooldown.as_secs(),
-        options.max_repairs
-    ));
-    emit(started);
-
-    let cmd = simctl::command([
-        "spawn",
-        &device.udid,
-        "log",
-        "stream",
-        "--style",
-        "compact",
-        "--level",
-        "debug",
-        "--predicate",
-        predicate,
-    ])
-    .await
-    .unchecked();
-    let (tx, mut rx) = mpsc::channel::<Vec<u8>>(64);
-    let process = shell::stream(cmd, tx);
-    let deadline = async {
-        match options.duration {
-            Some(d) => tokio::time::sleep(d).await,
-            None => std::future::pending().await,
-        }
-    };
-    tokio::pin!(process, deadline);
-
-    let mut decider = HealDecider::new(options.cooldown, options.max_repairs);
-    let mut splitter = LineSplitter::default();
-    let mut process_done = false;
-    let mut failures: Vec<Failure> = Vec::new();
-    'stream: loop {
-        tokio::select! {
-            biased;
-            _ = &mut deadline => break,
-            chunk = rx.recv() => {
-                let ended = chunk.is_none();
-                match chunk {
-                    // Only failure lines allocate; the rest are dropped unread.
-                    Some(c) => splitter.push(&c, |l| failures.extend(failure_in(l, None))),
-                    None => failures.extend(splitter.finish().and_then(|l| failure_in(&l, None))),
-                }
-                for f in std::mem::take(&mut failures) {
-                    handle(device, &f, resolver, &map, &mut decider, emit).await;
-                }
-                if ended {
-                    break 'stream;
-                }
-            }
-            r = &mut process, if !process_done => {
-                process_done = true;
-                if let Err(e) = r {
-                    tracing::debug!("log stream for {} ended: {e}", device.udid);
-                }
-            }
-        }
-    }
-    let mut stopped = HealEvent::new("stopped", &device.udid, subject);
-    stopped.why = Some(format!("turned on {} service(s)", decider.repairs()));
-    emit(stopped);
+    HealSession::for_user_apps(device, options).await?.follow(emit).await;
     Ok(())
 }
 
