@@ -945,7 +945,8 @@ impl Engine for FiosEngine {
             folder: device.folder.clone(),
             is_shutdown: device.is_shutdown,
         };
-        if let Some(disabled) = helper.on_new_device(&d) {
+        // Zero: it was light already (the folder was reported twice).
+        if let Some(disabled) = helper.on_new_device(&d).filter(|&n| n > 0) {
             cx.emit(Event::SimulatorSlimmed {
                 udid: device.udid,
                 profile: "general".into(),

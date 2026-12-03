@@ -1093,6 +1093,9 @@ impl Helper {
         let result = disabled_store::apply(&device.udid, &profile.disable_set())
             .and_then(|change| state_store::record(&device.udid, &profile).map(|_| change));
         match result {
+            // Already light (the same folder reported twice): nothing to say,
+            // and a "0 services off" line would hide the real one.
+            Ok(change) if change.disabled.is_empty() => Some(0),
             Ok(change) => {
                 self.log(format!(
                     "{}: new simulator made light before its first start ({} services off)",
