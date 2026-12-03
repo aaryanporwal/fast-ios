@@ -8,6 +8,7 @@ members = [
     "crates/fios-lease",
     "crates/fios-cache",
     "crates/fios-shot",
+    "crates/fios-lane",
     "crates/fios-ops",
     "crates/fios-proto",
     "crates/fios-fake",
@@ -30,6 +31,7 @@ default-members = [
     "crates/fios-lease",
     "crates/fios-cache",
     "crates/fios-shot",
+    "crates/fios-lane",
     "crates/fios-ops",
     "crates/fios-proto",
     "crates/fios-fake",
@@ -58,6 +60,7 @@ fios-sim = { path = "crates/fios-sim" }
 fios-lease = { path = "crates/fios-lease" }
 fios-cache = { path = "crates/fios-cache" }
 fios-shot = { path = "crates/fios-shot" }
+fios-lane = { path = "crates/fios-lane" }
 fios-ops = { path = "crates/fios-ops" }
 fios-proto = { path = "crates/fios-proto" }
 fios-engine = { path = "crates/fios-engine" }

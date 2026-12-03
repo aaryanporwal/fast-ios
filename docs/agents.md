@@ -264,6 +264,14 @@ fast-ios leases --json        # who holds what, the pool, the queue, memory
   start made to hang each round), all 3 agents launched the app in both
   rounds.
 
+## Lanes: one simulator, many copies of the app
+
+`fast-ios lane start MyApp.app --sim <UDID> --count 4` starts four copies
+of the app in one booted simulator. Each has its own screen, `HOME` and
+input: `lane shot`, `lane tree`, `lane tap --id <identifier>`, `lane type`.
+Give each agent a lane instead of a lease when they test the same app.
+What it costs and what does not work in a lane: [lanes.md](lanes.md).
+
 ## Shot: see the screen in one call
 
 `fast-ios shot` is for an agent that changed some UI and needs to see it.

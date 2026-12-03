@@ -70,6 +70,11 @@ claude plugin marketplace add aaryanporwal/fast-ios
 claude plugin install fast-ios@fast-ios
 ```
 
+Several agents, one simulator: `fast-ios lane start MyApp.app --count 4` runs
+four copies of the app at once, each with its own screen, state, taps and
+typing, at 26–30 MB per copy instead of a simulator each. No app changes.
+Caveats first: [docs/lanes.md](docs/lanes.md).
+
 Codex, `AGENTS.md` and leases: [docs/agents.md](docs/agents.md).
 
 ## Measured
@@ -93,6 +98,7 @@ source (the toolchain is pinned in [`rust-toolchain.toml`](rust-toolchain.toml);
 
 [Commands](docs/commands.md) ·
 [Agents](docs/agents.md) ·
+[Lanes](docs/lanes.md) ·
 [How it works](docs/how-it-works.md) ·
 [Benchmarks](docs/benchmarks.md) ·
 [App cache](docs/app-cache.md) ·

@@ -416,9 +416,20 @@ fn exit_status_code(status: &std::process::ExitStatus) -> i32 {
 /// thread reaps it when it exits. Everything else uses [`run`], whose
 /// children die with the future.
 pub fn spawn_detached(program: &str, args: &[String]) -> bool {
+    spawn_detached_with_env(program, args, &[])
+}
+
+/// [`spawn_detached`] with extra environment variables (`simctl spawn`
+/// passes `SIMCTL_CHILD_*` ones into the simulator).
+pub fn spawn_detached_with_env(program: &str, args: &[String], env: &[(String, String)]) -> bool {
     use std::process::{Command, Stdio};
     let mut command = Command::new(program);
-    command.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    command
+        .args(args)
+        .envs(env.iter().map(|(k, v)| (k, v)))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
