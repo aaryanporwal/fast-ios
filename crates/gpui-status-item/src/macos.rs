@@ -6,17 +6,19 @@ use std::ptr::NonNull;
 
 use block2::RcBlock;
 use objc2::rc::Retained;
-use objc2::runtime::AnyObject;
+use objc2::runtime::{AnyObject, Bool};
 use objc2::{AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSBitmapImageFileType,
-    NSBitmapImageRep, NSBox, NSBoxType, NSButton, NSCellImagePosition, NSColor, NSEvent, NSEventMask, NSFont,
-    NSFontAttributeName, NSFontWeightRegular, NSForegroundColorAttributeName, NSImage, NSScreen, NSStatusBar,
-    NSStatusBarButton, NSStatusItem, NSStatusItemBehavior, NSVariableStatusItemLength, NSView, NSWindow,
-    NSWindowOcclusionState,
+    NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSAutoresizingMaskOptions,
+    NSBezierPath, NSBitmapImageFileType, NSBitmapImageRep, NSBox, NSBoxType, NSButton, NSCellImagePosition, NSColor,
+    NSEvent, NSEventMask, NSFont, NSFontAttributeName, NSFontWeightRegular, NSForegroundColorAttributeName, NSImage,
+    NSImageResizingMode, NSScreen, NSStatusBar, NSStatusBarButton, NSStatusItem, NSStatusItemBehavior,
+    NSVariableStatusItemLength, NSView, NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState,
+    NSVisualEffectView, NSWindow, NSWindowOcclusionState, NSWindowOrderingMode,
 };
 use objc2_foundation::{
-    NSAttributedString, NSData, NSDictionary, NSNumber, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
+    NSAttributedString, NSData, NSDictionary, NSEdgeInsets, NSNumber, NSObject, NSObjectProtocol, NSPoint, NSRect,
+    NSSize, NSString,
 };
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
@@ -344,30 +346,55 @@ pub(crate) fn invalidate_shadow(handle: &impl HasWindowHandle) {
     }
 }
 
-pub(crate) fn round_blur(handle: &impl HasWindowHandle, radius: f64) {
+/// Puts an `NSVisualEffectView` with the menu material under the window's
+/// content: what is behind the window is blurred and tinted as in a menu
+/// or a SwiftUI `MenuBarExtra` window, clipped to rounded corners by a
+/// stretchable mask image (the clipping AppKit honours for behind-window
+/// blending; a layer corner radius is not reliably applied to it).
+pub(crate) fn add_menu_material(handle: &impl HasWindowHandle, radius: f64, dark: Option<bool>) {
     let Some(window) = ns_window(handle) else { return };
     let Some(content) = window.contentView() else { return };
+    let Some(mtm) = MainThreadMarker::new() else { return };
     let effect_class = objc2::class!(NSVisualEffectView);
     let subviews = content.subviews();
     for i in 0..subviews.count() {
-        let view = subviews.objectAtIndex(i);
         // SAFETY: `isKindOfClass:` is defined on every NSObject.
-        let is_effect: bool = unsafe { msg_send![&*view, isKindOfClass: effect_class] };
-        if !is_effect {
-            continue;
-        }
-        view.setWantsLayer(true);
-        // SAFETY: a layer-backed view returns its CALayer (or nil, checked),
-        // and `setCornerRadius:` / `setMasksToBounds:` are CALayer
-        // properties taking a CGFloat and a BOOL.
-        unsafe {
-            let layer: *mut AnyObject = msg_send![&*view, layer];
-            if let Some(layer) = layer.as_ref() {
-                let _: () = msg_send![layer, setCornerRadius: radius];
-                let _: () = msg_send![layer, setMasksToBounds: true];
-            }
+        let is_effect: bool = unsafe { msg_send![&*subviews.objectAtIndex(i), isKindOfClass: effect_class] };
+        if is_effect {
+            // Added already (or GPUI's own blur view, which is not used).
+            return;
         }
     }
+    let effect = NSVisualEffectView::initWithFrame(NSVisualEffectView::alloc(mtm), content.bounds());
+    effect.setMaterial(NSVisualEffectMaterial::Menu);
+    effect.setBlendingMode(NSVisualEffectBlendingMode::BehindWindow);
+    // Active even while another app is frontmost, as a menu bar extra is.
+    effect.setState(NSVisualEffectState::Active);
+    effect.setAutoresizingMask(
+        NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
+    );
+    effect.setMaskImage(Some(&rounded_mask(radius)));
+    if let Some(dark) = dark {
+        // SAFETY: immutable AppKit constants.
+        let name = unsafe { if dark { NSAppearanceNameDarkAqua } else { NSAppearanceNameAqua } };
+        effect.setAppearance(NSAppearance::appearanceNamed(name).as_deref());
+    }
+    content.addSubview_positioned_relativeTo(&effect, NSWindowOrderingMode::Below, None);
+}
+
+/// A black rounded rectangle whose corners stay `radius` while the middle
+/// stretches: a mask for a view of any size.
+fn rounded_mask(radius: f64) -> Retained<NSImage> {
+    let edge = 2.0 * radius + 1.0;
+    let handler = RcBlock::new(move |rect: NSRect| -> Bool {
+        NSColor::blackColor().set();
+        NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(rect, radius, radius).fill();
+        Bool::YES
+    });
+    let image = NSImage::imageWithSize_flipped_drawingHandler(NSSize::new(edge, edge), false, &handler);
+    image.setCapInsets(NSEdgeInsets { top: radius, left: radius, bottom: radius, right: radius });
+    image.setResizingMode(NSImageResizingMode::Stretch);
+    image
 }
 
 pub(crate) fn set_height_keeping_top(handle: &impl HasWindowHandle, height: f64) -> bool {

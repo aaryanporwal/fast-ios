@@ -161,6 +161,28 @@ pub fn max_popup_height(anchor: &Anchor, placement: Placement) -> f64 {
     (anchor.visible.max_y() - placement.margin - top).max(0.0)
 }
 
+/// The height a popup opens with: the height it had when it last closed
+/// (or the initial height), never taller than `max_height` and never zero.
+pub fn open_height(last_height: f64, max_height: f64) -> f64 {
+    last_height.min(max_height).max(1.0)
+}
+
+/// The window height for content `content_height` points tall in a popup
+/// whose top edge is at `top`: the content's height, rounded up to whole
+/// points, but stopping `margin` above `visible_bottom` (the bottom of the
+/// display's visible frame). The limit is ignored when it would leave less
+/// than 100 points, so a popup opened in a strange place still shows.
+pub fn fitted_height(content_height: f64, top: f64, visible_bottom: f64, margin: f64) -> f64 {
+    let room = visible_bottom - top - margin;
+    let wanted = if room > 100.0 { content_height.min(room) } else { content_height };
+    wanted.ceil()
+}
+
+/// True when a window `current` points tall must be resized to `wanted`.
+pub fn needs_resize(current: f64, wanted: f64) -> bool {
+    wanted > 1.0 && (wanted - current).abs() > 0.5
+}
+
 /// Converts an AppKit rectangle (bottom-left origin, global screen space) to
 /// display-local, top-left coordinates for the screen whose AppKit frame is
 /// `screen`.
@@ -263,6 +285,40 @@ mod tests {
         assert!(!a.item_is_clear());
         a.item.size.width = 0.0;
         assert!(!a.item_is_clear());
+    }
+
+    #[test]
+    fn opens_at_the_last_height_within_the_screen() {
+        assert_eq!(open_height(420.0, 931.0), 420.0);
+        assert_eq!(open_height(612.0, 931.0), 612.0);
+        assert_eq!(open_height(1200.0, 931.0), 931.0);
+        assert_eq!(open_height(0.0, 931.0), 1.0);
+    }
+
+    #[test]
+    fn content_taller_than_the_initial_height_gets_its_full_height() {
+        // A 690 pt panel opened at 420 pt under a 37 pt menu bar on a
+        // 982 pt display: the window takes the whole content height.
+        let top = 43.0;
+        assert_eq!(fitted_height(690.0, top, 982.0, 8.0), 690.0);
+        assert!(needs_resize(420.0, fitted_height(690.0, top, 982.0, 8.0)));
+        // Fractional layout heights round up, so nothing is cut off.
+        assert_eq!(fitted_height(243.25, top, 982.0, 8.0), 244.0);
+    }
+
+    #[test]
+    fn content_stops_above_the_bottom_of_the_screen() {
+        assert_eq!(fitted_height(2000.0, 43.0, 982.0, 8.0), 931.0);
+        // Too little room to be a real limit: the content height wins.
+        assert_eq!(fitted_height(300.0, 900.0, 982.0, 8.0), 300.0);
+    }
+
+    #[test]
+    fn small_differences_do_not_resize() {
+        assert!(!needs_resize(420.0, 420.3));
+        assert!(needs_resize(420.0, 421.0));
+        assert!(needs_resize(420.0, 244.0));
+        assert!(!needs_resize(420.0, 0.0));
     }
 
     #[test]

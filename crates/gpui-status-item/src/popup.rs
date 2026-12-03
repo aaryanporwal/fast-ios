@@ -1,13 +1,14 @@
 //! The GPUI side: a popup window that opens under the status item.
 
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui::{
     App, AppContext as _, Bounds, Context, DisplayId, Entity, EventEmitter, IntoElement, ParentElement as _, Pixels,
     Render, Styled as _, Subscription, WeakEntity, Window, WindowBackgroundAppearance, WindowBounds, WindowHandle,
-    WindowKind, WindowOptions, canvas, div, point, px, size,
+    WindowId, WindowKind, WindowOptions, canvas, div, point, px, size,
 };
 
 use crate::geometry::{self, Placement};
@@ -31,10 +32,16 @@ pub struct PopupOptions {
     /// Keep the popup open when it loses focus or another app is clicked.
     /// For tests and screenshots; Escape and the item still close it.
     pub keep_open: bool,
-    /// Blur what is behind the window, as menus do, clipped to rounded
-    /// corners of this radius. The content then draws a translucent
-    /// background over the blur. `None` keeps the window transparent.
+    /// Put the system menu material (an `NSVisualEffectView`, blurring
+    /// what is behind the window, as menus and menu bar extras do) under
+    /// the content, clipped to rounded corners of this radius. The content
+    /// then draws no background of its own, or a faint one. `None` keeps
+    /// the window fully transparent.
     pub blur_corner_radius: Option<f64>,
+    /// Draws the material dark (`Some(true)`) or light (`Some(false)`)
+    /// whatever the system appearance, for an app that pins its own
+    /// appearance. `None` follows the system.
+    pub dark_material: Option<bool>,
 }
 
 impl Default for PopupOptions {
@@ -45,6 +52,7 @@ impl Default for PopupOptions {
             placement: Placement::default(),
             keep_open: false,
             blur_corner_radius: None,
+            dark_material: None,
         }
     }
 }
@@ -164,7 +172,7 @@ impl<V: Render> StatusItemPopup<V> {
         let anchor = self.item.anchor().ok_or(OpenError::NotPlaced)?;
         let max_height = geometry::max_popup_height(&anchor, self.options.placement);
         let popup_size =
-            geometry::Size { width: self.options.width, height: self.last_height.min(max_height).max(1.0) };
+            geometry::Size { width: self.options.width, height: geometry::open_height(self.last_height, max_height) };
         let origin = geometry::popup_origin(&anchor, popup_size, self.options.placement);
         let bounds = Bounds {
             origin: point(px(origin.x as f32), px(origin.y as f32)),
@@ -180,11 +188,11 @@ impl<V: Render> StatusItemPopup<V> {
             is_resizable: false,
             is_minimizable: false,
             display_id: Some(DisplayId::new(u64::from(anchor.display_id))),
-            window_background: if self.options.blur_corner_radius.is_some() {
-                WindowBackgroundAppearance::Blurred
-            } else {
-                WindowBackgroundAppearance::Transparent
-            },
+            // Non-opaque with a clear background either way: the menu
+            // material, when asked for, is a view of our own under the
+            // content (GPUI's `Blurred` strips the material's tint and
+            // leaves a plain blur that a menu-coloured surface hides).
+            window_background: WindowBackgroundAppearance::Transparent,
             ..WindowOptions::default()
         };
         let build = self.build.clone();
@@ -239,12 +247,21 @@ impl<V: Render> StatusItemPopup<V> {
                     .detach();
             })));
         }
-        // The shadow follows the rounded content only once it has drawn.
         let blur_radius = self.options.blur_corner_radius;
-        let _ = handle.update(cx, |_, window, _| {
+        let dark_material = self.options.dark_material;
+        let window_id = handle.window_id();
+        let _ = handle.update(cx, |_, window, cx| {
             if let Some(radius) = blur_radius {
-                crate::round_blur(window, radius);
+                crate::add_menu_material(window, radius, dark_material);
             }
+            // `open_window` laid the content out once already. When it is
+            // taller or shorter than the height the window opened with,
+            // take that height now, before the first frame is presented, so
+            // the panel never shows cut off at its old height.
+            if let Some(height) = take_pending_fit(window_id) {
+                fit_window_height(window, height, cx);
+            }
+            // The shadow follows the rounded content only once it has drawn.
             window.on_next_frame(|window, _| crate::invalidate_shadow(window));
         });
         cx.emit(PopupEvent::Opened);
@@ -274,6 +291,9 @@ impl<V: Render> StatusItemPopup<V> {
     }
 
     fn finish_close(&mut self, height: Option<f64>, cx: &mut Context<'_, Self>) {
+        if let Some(handle) = self.window {
+            take_pending_fit(handle.window_id());
+        }
         self.window = None;
         self.closed_at = Some(Instant::now());
         if let Some(height) = height.filter(|h| *h > 1.0) {
@@ -287,14 +307,34 @@ impl<V: Render> StatusItemPopup<V> {
     }
 }
 
+thread_local! {
+    /// Heights [`content_height_probe`] measured that the window has not
+    /// taken yet, by window.
+    static PENDING_FITS: RefCell<HashMap<WindowId, Pixels>> = RefCell::new(HashMap::new());
+}
+
+fn take_pending_fit(window: WindowId) -> Option<Pixels> {
+    PENDING_FITS.with(|fits| fits.borrow_mut().remove(&window))
+}
+
 /// Sets a window's height, keeping its top edge in place on macOS (where
-/// GPUI's `resize` keeps the bottom edge). Use from a popup's content when
-/// its height changes; [`content_height_probe`] calls it for you.
-pub fn fit_window_height(window: &mut Window, height: Pixels) {
+/// GPUI's `resize` keeps the bottom edge), and lays the window out again at
+/// the new size straight away. Use from a popup's content when its height
+/// changes; [`content_height_probe`] calls it for you.
+///
+/// GPUI learns about a native resize from a callback that cannot run while
+/// the app is already updating (it is skipped, and the window keeps drawing
+/// at its old size until something else makes GPUI read its bounds again).
+/// So after the native resize this tells the window its bounds changed
+/// itself, which also marks it for a redraw in the same frame.
+pub fn fit_window_height(window: &mut Window, height: Pixels, cx: &mut App) {
     let height = f64::from(height.as_f32()).ceil();
     if !crate::set_height_keeping_top(window, height) {
         let width = window.bounds().size.width;
         window.resize(size(width, px(height as f32)));
+    }
+    if geometry::needs_resize(f64::from(window.viewport_size().height.as_f32()), height) {
+        window.bounds_changed(cx);
     }
 }
 
@@ -313,17 +353,23 @@ pub fn content_height_probe() -> impl IntoElement {
     div().absolute().top_0().left_0().size_full().child(
         canvas(
             |bounds, window, cx| {
-                let mut wanted = bounds.size.height;
-                // Never past the bottom of the screen's visible area.
-                if let Some(display) = window.display(cx) {
-                    let room = display.visible_bounds().bottom() - window.bounds().top() - px(8.0);
-                    if room > px(100.0) {
-                        wanted = wanted.min(room);
-                    }
-                }
-                let current = window.viewport_size().height;
-                if (wanted - current).abs() > px(0.5) && wanted > px(1.0) {
-                    window.on_next_frame(move |window, _| fit_window_height(window, wanted));
+                let top = f64::from(window.bounds().top().as_f32());
+                let visible_bottom = window
+                    .display(cx)
+                    .map(|display| f64::from(display.visible_bounds().bottom().as_f32()))
+                    .unwrap_or(f64::MAX);
+                let wanted = geometry::fitted_height(f64::from(bounds.size.height.as_f32()), top, visible_bottom, 8.0);
+                let current = f64::from(window.viewport_size().height.as_f32());
+                if geometry::needs_resize(current, wanted) {
+                    let wanted = px(wanted as f32);
+                    let id = window.window_handle().window_id();
+                    PENDING_FITS.with(|fits| fits.borrow_mut().insert(id, wanted));
+                    // Layout is under way; resize once it is done.
+                    window.on_next_frame(move |window, cx| {
+                        if let Some(height) = take_pending_fit(id) {
+                            fit_window_height(window, height, cx);
+                        }
+                    });
                 }
             },
             |_, _, _, _| {},

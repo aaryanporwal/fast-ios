@@ -49,6 +49,7 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "NSAppearance",
     "NSApplication",
     "NSAttributedString",
+    "NSBezierPath",
     "NSBitmapImageRep",
     "NSButton",
     "NSButtonCell",
@@ -70,6 +71,7 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "NSStatusItem",
     "NSText",
     "NSView",
+    "NSVisualEffectView",
     "NSWindow",
 ] }
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFCGTypes"] }

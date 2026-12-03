@@ -40,7 +40,13 @@ pub fn render(
             v_flex()
                 .items_end()
                 .gap(px(1.))
-                .child(div().text_size(text::CALLOUT).text_color(p.text).child(bytes::mb(m.bytes)))
+                .child(
+                    div()
+                        .text_size(text::CALLOUT)
+                        .line_height(text::line(text::CALLOUT))
+                        .text_color(p.text)
+                        .child(bytes::mb(m.bytes)),
+                )
                 .child(secondary(p, text::CAPTION, format!("{} processes", m.processes)))
                 .into_any_element(),
         )
@@ -70,7 +76,8 @@ pub fn render(
                 .flex_1()
                 .min_w_0()
                 .gap(px(1.))
-                .child(widgets::label(p, text::BODY, FontWeight::SEMIBOLD, row.name.clone()).truncate())
+                // `.body.weight(.medium)`.
+                .child(widgets::label(p, text::BODY, FontWeight::MEDIUM, row.name.clone()).truncate())
                 .child(secondary(p, text::CAPTION, busy_note.clone().unwrap_or_else(|| row.subtitle())).truncate()),
         )
         .children(trailing.map(|t| div().pl(px(8.)).child(t)))
@@ -119,11 +126,19 @@ fn detail(
             .items_start()
             .gap(px(4.))
             .child(div().pt(px(1.)).child(widgets::icon(IconName::Lock, px(11.), p.orange)))
-            .child(div().flex_1().min_w_0().text_size(text::CAPTION).text_color(p.orange).child(format!(
-                "Leased by {} until {}. Changing it now can break their run.",
-                lease.owner,
-                state::format_time(lease.expires_at)
-            )))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_size(text::CAPTION)
+                    .line_height(text::line(text::CAPTION))
+                    .text_color(p.orange)
+                    .child(format!(
+                        "Leased by {} until {}. Changing it now can break their run.",
+                        lease.owner,
+                        state::format_time(lease.expires_at)
+                    )),
+            )
     });
     v_flex()
         .gap(px(10.))
@@ -176,6 +191,7 @@ fn profile(p: &Palette, row: &Simulator, model: &BarModel) -> AnyElement {
                                 .flex_1()
                                 .min_w_0()
                                 .text_size(text::CAPTION)
+                                .line_height(text::line(text::CAPTION))
                                 .text_color(tint)
                                 .child(state::repair_text(repair, chrono::Utc::now())),
                         )

@@ -27,6 +27,8 @@
 //!   clicks, closes on Escape, when the window loses focus, or on a click in
 //!   another app, keeps the item highlighted while open, and resizes the
 //!   window to its content while keeping the top edge under the menu bar.
+//!   It can put the system menu material under the content
+//!   ([`add_menu_material`]).
 //!
 //! - [`login_item`] (feature `login-item`) turns "Open at login" on and off
 //!   for the running app bundle, which most menu bar apps offer.
@@ -276,14 +278,18 @@ pub fn invalidate_shadow(window: &impl HasWindowHandle) {
     let _ = window;
 }
 
-/// Clips the blur behind a window (GPUI's `WindowBackgroundAppearance::
-/// Blurred`, an `NSVisualEffectView` under the content) to rounded corners,
-/// so it matches content drawn with that corner radius.
-pub fn round_blur(window: &impl HasWindowHandle, radius: f64) {
+/// Puts the system menu material under a window's content: an
+/// `NSVisualEffectView` that blurs and tints what is behind the window, as
+/// menus and menu bar extras do, clipped to rounded corners of `radius`.
+/// The window must be transparent (GPUI's
+/// `WindowBackgroundAppearance::Transparent`) and its content must leave
+/// the material visible. `dark` pins the material's appearance; `None`
+/// follows the system. Does nothing when the window has one already.
+pub fn add_menu_material(window: &impl HasWindowHandle, radius: f64, dark: Option<bool>) {
     #[cfg(target_os = "macos")]
-    macos::round_blur(window, radius);
+    macos::add_menu_material(window, radius, dark);
     #[cfg(not(target_os = "macos"))]
-    let _ = (window, radius);
+    let _ = (window, radius, dark);
 }
 
 /// Changes a window's height while its top edge stays where it is (AppKit
