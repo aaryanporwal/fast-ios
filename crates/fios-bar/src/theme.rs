@@ -96,8 +96,11 @@ pub struct Palette {
     pub dark: bool,
     /// The menu window's surface, opaque (rings drawn against it).
     pub panel: Hsla,
-    /// The menu window's surface over the blur behind it, like the menu
-    /// material: translucent, but opaque enough to read on any desktop.
+    /// The menu window's surface over the system menu material (an
+    /// `NSVisualEffectView` under the content, which blurs and tints the
+    /// desktop itself): clear, so the material shows as it does in the
+    /// SwiftUI app. Where the material is missing (Reduce Transparency) the
+    /// system draws it opaque on its own.
     pub panel_material: Hsla,
     /// A normal window's background (onboarding, the panel in a window).
     pub window: Hsla,
@@ -145,7 +148,7 @@ impl Palette {
                 // The menu material in dark mode is close to black, not the
                 // grey of a window.
                 panel: c(0x1E1E20FF),
-                panel_material: c(0x1E1E20E0),
+                panel_material: c(0x00000000),
                 window: c(0x1F1F21FF),
                 panel_border: c(0xFFFFFF26),
                 text: c(0xFFFFFFD9),
@@ -166,7 +169,7 @@ impl Palette {
             Palette {
                 dark,
                 panel: c(0xF4F4F5FF),
-                panel_material: c(0xF4F4F5E0),
+                panel_material: c(0x00000000),
                 window: c(0xECECECFF),
                 panel_border: c(0x0000001F),
                 text: c(0x000000D9),
@@ -197,9 +200,23 @@ pub mod text {
     use gpui::{DefiniteLength, relative};
 
     use super::{Pixels, px};
-    /// Line height as a multiple of the font size. AppKit sets 13 pt text
-    /// on 16 pt lines; GPUI's default (about 1.6) makes every row taller.
+    /// Line height as a multiple of the font size, for the onboarding.
+    /// GPUI's default (about 1.6) makes every row taller.
     pub const LINE_HEIGHT: DefiniteLength = relative(1.25);
+
+    /// SF Pro's ascender plus descender as a multiple of the font size
+    /// ((1950 + 494) / 2048 units). SwiftUI sets one line of text on this
+    /// height, with no extra leading.
+    pub const SF_LINE: f32 = 2444. / 2048.;
+
+    /// The height SwiftUI gives one line of system text at `size`: the font's
+    /// ascender plus descender, rounded up to whole Retina pixels (half
+    /// points). 10 pt text is 12 pt tall, 11 pt 13.5, 12 pt 14.5, 13 pt 16,
+    /// 15 pt 18 and 28 pt 33.5. The panel sets every text element on this,
+    /// so its height adds up as the Swift app's did.
+    pub fn line(size: Pixels) -> Pixels {
+        px((size.as_f32() * SF_LINE * 2.).ceil() / 2.)
+    }
     /// `.caption`.
     pub const CAPTION: Pixels = px(10.);
     /// `.subheadline`.
@@ -210,6 +227,9 @@ pub mod text {
     pub const BODY: Pixels = px(13.);
     /// `.title3`.
     pub const TITLE3: Pixels = px(15.);
+    /// `.headline`: the body size, bold (on macOS `.headline` is bold, not
+    /// semibold as on iOS).
+    pub const HEADLINE: Pixels = px(13.);
     /// Page titles in the onboarding.
     pub const TITLE: Pixels = px(24.);
     /// The big saved figure.
@@ -335,6 +355,26 @@ mod tests {
         assert_ne!(blue, green);
         assert!(Palette::new(false, Accent::Yellow).on_accent.l < 0.5);
         assert!(Palette::new(false, Accent::Blue).on_accent.l > 0.5);
+    }
+
+    #[test]
+    fn line_heights_match_swiftui() {
+        let line = |s: f32| text::line(px(s)).as_f32();
+        assert_eq!(line(10.), 12.);
+        assert_eq!(line(11.), 13.5);
+        assert_eq!(line(12.), 14.5);
+        assert_eq!(line(13.), 16.);
+        assert_eq!(line(15.), 18.);
+        assert_eq!(line(28.), 33.5);
+    }
+
+    #[test]
+    fn the_popup_surface_leaves_the_material_visible() {
+        for dark in [false, true] {
+            let p = Palette::new(dark, Accent::Blue);
+            assert!(p.panel_material.a < 0.1, "{dark}");
+            assert_eq!(p.panel.a, 1.0);
+        }
     }
 
     #[test]

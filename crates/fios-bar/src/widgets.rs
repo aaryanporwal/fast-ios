@@ -28,14 +28,35 @@ pub fn rule(p: &Palette) -> impl IntoElement {
     div().h(px(1.)).flex_none().w_full().bg(p.separator)
 }
 
-/// Secondary text at `size`.
+/// Secondary text at `size`, on SwiftUI's line height for that size.
 pub fn secondary(p: &Palette, size: Pixels, s: impl Into<SharedString>) -> gpui::Div {
-    div().text_size(size).text_color(p.text_secondary).child(s.into())
+    div().text_size(size).line_height(text::line(size)).text_color(p.text_secondary).child(s.into())
 }
 
-/// Primary text at `size` and `weight`.
+/// Primary text at `size` and `weight`, on SwiftUI's line height.
 pub fn label(p: &Palette, size: Pixels, weight: FontWeight, s: impl Into<SharedString>) -> gpui::Div {
-    div().text_size(size).font_weight(weight).text_color(p.text).child(s.into())
+    div().text_size(size).line_height(text::line(size)).font_weight(weight).text_color(p.text).child(s.into())
+}
+
+/// A regular-size push button, as SwiftUI draws `Button("…")` on macOS: 20
+/// pt tall with the title in the 13 pt body font. gpui-component's sizes
+/// are in rems of 13 px, so its `small` button is 19.5 px with 11.4 px text
+/// and its medium one 26 px; this keeps its colours and states.
+pub fn push_button(id: &'static str, title: impl Into<SharedString>) -> Button {
+    Button::new(id)
+        .child(div().text_size(text::BODY).line_height(text::line(text::BODY)).child(title.into()))
+        .h(px(PUSH_BUTTON_HEIGHT))
+        .px(px(10.))
+}
+
+/// The height of a regular push button.
+pub const PUSH_BUTTON_HEIGHT: f32 = 20.;
+
+/// A box `height` points tall with `icon` centred in it: an SF Symbol's
+/// frame is taller than its point size (the symbol sits on the font's line
+/// metrics), so a symbol-sized box keeps the layout of the Swift app.
+pub fn symbol_frame(icon: impl IntoElement, height: f32) -> gpui::Div {
+    div().h(px(height)).flex().items_center().justify_center().child(icon)
 }
 
 /// An icon at `size` in `color`.
@@ -64,7 +85,8 @@ pub fn notice(
                 .flex_1()
                 .min_w_0()
                 .gap(px(4.))
-                .child(label(p, text::CALLOUT, FontWeight::SEMIBOLD, title))
+                // `.callout.weight(.medium)`.
+                .child(label(p, text::CALLOUT, FontWeight::MEDIUM, title))
                 .child(secondary(p, text::CAPTION, detail))
                 .when_some(button, |this, (id, title, on_click)| {
                     this.child(h_flex().pt(px(2.)).child(

@@ -36,6 +36,8 @@ pub const WIDTH: f32 = 360.;
 pub const LIST_MAX_HEIGHT: f32 = 470.;
 /// The popup's corner radius.
 pub const CORNER_RADIUS: f32 = 12.;
+/// The Options button's gear.
+pub const GEAR_ICON_SIZE: f32 = 14.;
 
 /// The panel's view state. Everything shown comes from the entities in
 /// [`Bar`]; this holds only what is local to one open panel.
@@ -168,7 +170,8 @@ impl Render for PanelView {
             .bg(if self.in_window { p.window } else { p.panel_material })
             .text_color(p.text)
             .text_size(text::BODY)
-            .line_height(text::LINE_HEIGHT)
+            // Elements without a line height of their own get SF's, unrounded.
+            .line_height(relative(text::SF_LINE))
             .when(!self.in_window, |this| this.rounded(px(CORNER_RADIUS)).border_1().border_color(p.panel_border));
 
         let root = v_flex().id("panel").size_full().track_focus(&self.focus).on_key_down(cx.listener(Self::on_key));
@@ -264,7 +267,8 @@ fn keep_light_row(p: &Palette, keep_light: &KeepLight, model: &BarModel, cx: &mu
                         .flex_1()
                         .min_w_0()
                         .gap(px(1.))
-                        .child(widgets::label(p, text::BODY, FontWeight::SEMIBOLD, "Keep simulators light"))
+                        // `.body.weight(.medium)`.
+                        .child(widgets::label(p, text::BODY, FontWeight::MEDIUM, "Keep simulators light"))
                         .child(secondary(p, text::CAPTION, keep_light.subtitle(model))),
                 )
                 .child(div().flex_none().pl(px(8.)).child(control)),
@@ -371,21 +375,27 @@ fn usage_bar(p: &Palette, s: &Savings) -> AnyElement {
         .into_any_element()
 }
 
-/// The idle header (title and one sentence) as placeholder bars, as the
-/// Swift app drew `SavingsHeader` redacted.
+/// One redacted line of text, as SwiftUI's `.redacted(reason:
+/// .placeholder)` draws it: the line keeps the text's height (SwiftUI's
+/// line height for `size`) and shows a rounded bar about as wide as the
+/// text instead of the words.
+fn placeholder_line(size: gpui::Pixels, width: f32) -> AnyElement {
+    let line = text::line(size);
+    let bar = line - px(3.);
+    div().h(line).flex().items_center().child(Skeleton::new().w(px(width)).h(bar).rounded(px(3.))).into_any_element()
+}
+
+/// The idle header redacted, as the Swift app drew `SavingsHeader` while
+/// loading: "No simulators running" (`.title3` semibold) over its two-line
+/// `.callout` sentence, as bars of the same size, with the same paddings.
 fn loading_header() -> AnyElement {
     v_flex()
         .gap(px(10.))
         .px(px(16.))
         .pt(px(14.))
         .pb(px(12.))
-        .child(Skeleton::new().w(px(170.)).h(px(15.)).rounded(px(4.)))
-        .child(
-            v_flex()
-                .gap(px(4.))
-                .child(Skeleton::new().w_full().h(px(11.)).rounded(px(3.)))
-                .child(Skeleton::new().w(px(210.)).h(px(11.)).rounded(px(3.))),
-        )
+        .child(placeholder_line(text::TITLE3, 160.))
+        .child(v_flex().child(placeholder_line(text::CALLOUT, 300.)).child(placeholder_line(text::CALLOUT, 92.)))
         .into_any_element()
 }
 
@@ -395,32 +405,37 @@ fn section_title(p: &Palette, title: &'static str) -> AnyElement {
         .pt(px(6.))
         .pb(px(3.))
         .text_size(text::SUBHEADLINE)
+        .line_height(text::line(text::SUBHEADLINE))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(p.text_secondary)
         .child(title)
         .into_any_element()
 }
 
+/// Swift `LoadingList`: a "Running" section and three rows, all redacted,
+/// so no words show, only bars where the text would be. The rows are the
+/// Swift rows' size: a 28 pt circle, the name (`.body` medium) and a
+/// caption 4 pt apart, and the memory figure.
 fn loading_list(p: &Palette) -> AnyElement {
     v_flex()
         .gap(px(1.))
         .px(px(6.))
         .py(px(6.))
-        .child(section_title(p, "Running"))
+        .child(div().px(px(10.)).pt(px(6.)).pb(px(3.)).child(placeholder_line(text::SUBHEADLINE, 46.)))
         .children((0..3).map(|_| {
             h_flex()
                 .gap(px(10.))
                 .px(px(10.))
                 .py(px(6.))
-                .child(Skeleton::new().size(px(28.)).rounded_full())
+                .child(div().size(px(28.)).flex_none().rounded_full().bg(p.fill))
                 .child(
                     v_flex()
                         .flex_1()
-                        .gap(px(3.))
-                        .child(Skeleton::new().w(px(96.)).h(px(12.)).rounded(px(3.)))
-                        .child(Skeleton::new().w(px(150.)).h(px(9.)).rounded(px(3.))),
+                        .gap(px(4.))
+                        .child(placeholder_line(text::BODY, 88.))
+                        .child(placeholder_line(text::CAPTION, 122.)),
                 )
-                .child(Skeleton::new().w(px(52.)).h(px(10.)).rounded(px(3.)))
+                .child(placeholder_line(text::BODY, 50.))
         }))
         .into_any_element()
 }
@@ -461,6 +476,13 @@ impl PanelView {
 
 // MARK: States
 
+/// The height of an SF Symbol's frame at a light-weight point size, as the
+/// Swift app's empty and error states laid it out: 30 pt `iphone.slash` is
+/// 33 pt tall, 28 pt `exclamationmark.triangle` 30.5 pt.
+pub fn symbol_frame_height(size: f32) -> f32 {
+    (size * 1.087 * 2.).ceil() / 2.
+}
+
 fn centered_state(
     p: &Palette,
     symbol: impl Into<Icon>,
@@ -476,9 +498,9 @@ fn centered_state(
         .px(px(24.))
         .py(px(22.))
         .w_full()
-        .child(Icon::new(symbol).size(px(size)).text_color(tint))
-        // `.headline`.
-        .child(widgets::label(p, text::BODY, FontWeight::SEMIBOLD, title))
+        .child(widgets::symbol_frame(Icon::new(symbol).size(px(size)).text_color(tint), symbol_frame_height(size)))
+        // `.headline`, which is bold on macOS.
+        .child(widgets::label(p, text::HEADLINE, FontWeight::BOLD, title))
         .child(secondary(p, text::CALLOUT, detail).text_center())
 }
 
@@ -494,10 +516,8 @@ fn empty_state(p: &Palette, keep_light_on: bool) -> AnyElement {
         .when_some(crate::app_setup::simulator_app(), |this, app| {
             this.child(
                 h_flex().pt(px(2.)).child(
-                    Button::new("open-simulator")
-                        .label("Open Simulator")
+                    widgets::push_button("open-simulator", "Open Simulator")
                         .secondary()
-                        .small()
                         .on_click(move |_, _, _| crate::app_setup::open_path(&app)),
                 ),
             )
@@ -521,7 +541,9 @@ fn error_state(p: &Palette, message: &str) -> AnyElement {
             .p(px(8.))
             .rounded(px(6.))
             .bg(widgets::group_bg(p))
-            .text_size(text::SUBHEADLINE)
+            // `.caption.monospaced()`: 10 pt, on the caption's line height.
+            .text_size(text::CAPTION)
+            .line_height(text::line(text::CAPTION))
             .font_family("Menlo")
             .text_color(p.text.opacity(0.75))
             .line_clamp(3)
@@ -531,12 +553,11 @@ fn error_state(p: &Palette, message: &str) -> AnyElement {
         h_flex()
             .gap(px(8.))
             .pt(px(2.))
-            .child(Button::new("copy-details").label("Copy Details").secondary().small().on_click(move |_, _, cx| {
+            // Regular push buttons, the second the default (accent) one.
+            .child(widgets::push_button("copy-details", "Copy Details").secondary().on_click(move |_, _, cx| {
                 cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy.clone()));
             }))
-            .child(
-                Button::new("retry").label("Try Again").primary().small().on_click(|_, _, cx| Bar::get(cx).refresh()),
-            ),
+            .child(widgets::push_button("retry", "Try Again").primary().on_click(|_, _, cx| Bar::get(cx).refresh())),
     )
     .into_any_element()
 }
@@ -568,7 +589,8 @@ fn banner_view(p: &Palette, title: &str, detail: &str) -> AnyElement {
                 .flex_1()
                 .min_w_0()
                 .gap(px(2.))
-                .child(widgets::label(p, text::CALLOUT, FontWeight::SEMIBOLD, title.to_string()))
+                // `.callout.weight(.medium)`.
+                .child(widgets::label(p, text::CALLOUT, FontWeight::MEDIUM, title.to_string()))
                 .child(secondary(p, text::CAPTION, detail.to_string()).line_clamp(3)),
         )
         .child(
@@ -636,9 +658,11 @@ impl PanelView {
             return self.quit_question(p, keep_light, cx);
         }
         let (claude_working, claude_state) = (claude.is_working(), claude.status);
-        // `gearshape` at the body size, as a borderless menu button draws it.
+        // `gearshape` at the body size, as a borderless menu button draws it:
+        // the SF Symbol's gear is about 12 pt across, which the Lucide cog
+        // (drawn inside a 24-unit grid with a 2-unit margin) reaches at 14.
         let options = Button::new("options")
-            .child(widgets::icon(IconName::Settings, px(16.), p.text))
+            .child(widgets::icon(IconName::Settings, px(GEAR_ICON_SIZE), p.text))
             .ghost()
             .small()
             .tooltip("Options")
@@ -737,5 +761,31 @@ fn claude_menu_item(working: bool, status: ClaudeStatus) -> PopupMenuItem {
         ClaudeStatus::NotConnected => {
             PopupMenuItem::new("Connect Claude Code").on_click(|_, _, cx| Bar::get(cx).connect_claude(cx))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn symbol_frames_are_the_swift_heights() {
+        // From the 0.4.2 panels: the empty state's 30 pt symbol and the
+        // error state's 28 pt one.
+        assert_eq!(symbol_frame_height(30.), 33.);
+        assert_eq!(symbol_frame_height(28.), 30.5);
+    }
+
+    /// The loading state's body (header, divider, list) adds up as the
+    /// Swift app's did: 83 + 1 + 169.5 pt.
+    #[test]
+    fn loading_body_height_matches_swift() {
+        let line = |s| text::line(s).as_f32();
+        let header = 14. + line(text::TITLE3) + 10. + 2. * line(text::CALLOUT) + 12.;
+        let row = 6. + (line(text::BODY) + 4. + line(text::CAPTION)).max(28.) + 6.;
+        let list = 6. + (6. + line(text::SUBHEADLINE) + 3.) + 3. * (1. + row) + 6.;
+        assert_eq!(header, 83.);
+        assert_eq!(row, 44.);
+        assert_eq!(list, 169.5);
     }
 }

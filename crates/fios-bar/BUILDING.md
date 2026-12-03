@@ -117,9 +117,8 @@ Status item and popup:
    Swift app did when run outside its bundle.
 2. Clicking the tiger opens the panel directly under it, centred, 6 pt below
    the bottom of the menu bar (not of the shorter button), with rounded
-   corners, a hairline border and a shadow that follows the corners. Behind
-   the panel the desktop is blurred like a menu, and the blur is clipped to
-   the same corners. The item stays highlighted while it is open.
+   corners, a hairline border and a shadow that follows the corners. The
+   item stays highlighted while it is open.
 3. Clicking the tiger again closes it (and does not reopen it). Escape, a click
    on the desktop or in another app, and switching apps close it too.
    `--keep-open` keeps it open through all but the tiger and Escape.
@@ -130,8 +129,9 @@ Status item and popup:
    crowded menu bar that hides the tiger under the notch, opening fast-ios again
    from Finder or Spotlight shows the panel in a normal window
    (`FASTIOSBAR_DEBUG=1` prints `icon-visible=false`).
-7. Expanding a row grows the panel downwards with its top edge fixed; the list
-   scrolls past 470 pt with an overlay scroll bar while it scrolls
+7. Expanding a row grows the panel downwards with its top edge fixed, and the
+   rows below appear in the same frame (no gap at the old bottom edge); the
+   list scrolls past 470 pt with an overlay scroll bar while it scrolls
    (`--fixture long`); the panel never runs off the bottom of the screen.
 8. After closing, Activity Monitor shows the memory of the panel's window
    released (the window is dropped on every close).
@@ -164,10 +164,59 @@ App and system:
 16. Quit with the helper on asks once (in the footer) and remembers the answer;
     "Turn Off and Quit" quits after the helper is off.
 17. Side by side with the Swift app (the fast-ios 0.4.2 release from
-    GitHub): the empty panel and the error panel are the same height (244
-    and 330 pt with the Swift app's texts), titles are as heavy, and the
-    loading placeholders are visible grey bars.
+    GitHub), see "Fixes from the first Mac run" below for the heights,
+    weights and sizes to compare.
 18. `--label-snapshots /tmp/labels` writes six PNGs that look like the real
     item.
 19. `--open-menu` prints a `panel-window` number that `screencapture -l` can
     capture, and a `status-rect` matching the item.
+
+### Fixes from the first Mac run
+
+Measure heights with `screencapture -l <panel-window>` (the PNG is twice
+the height in points on Retina) or Accessibility Inspector.
+
+20. Tall panels paint at once. `--fixture long --open-menu` and
+    `--fixture banner --open-menu`: the whole panel (taller than 420 pt) is
+    drawn in the first frame you see, with no blank or missing lower part,
+    not even for a moment; quit and reopen several times (the popup reopens
+    at its last height, so also try `--fixture empty` first, then
+    `--fixture long`). Expand and collapse rows: the panel follows within a
+    frame. Cause and fix: the popup resized its `NSWindow` from inside a GPUI
+    update, so GPUI's resize callback could not run and the window kept
+    laying out at its opening height (420 pt) until some later event made
+    it read its bounds again. `fit_window_height` now tells the window its
+    bounds changed itself, and the height measured in `open_window`'s first
+    layout is applied before the first frame is presented. With
+    `FASTIOSBAR_LOG=debug`, GPUI logs "handling resize for window" errors on
+    each resize; they are expected and harmless (the skipped callback).
+21. Heights against 0.4.2, same fixture texts, helper on, no Claude Code
+    row: `--fixture empty` 244 pt, `--fixture error` 330 pt,
+    `--fixture loading` 349 pt (the port is computed to 348 to 349). Every
+    text in the panel now sits on SwiftUI's line height for its size (10 pt
+    on 12, 11 on 13.5, 12 on 14.5, 13 on 16, 15 on 18), the empty and error
+    symbols have the Swift symbol frames (33 and 30.5 pt), the error
+    message is 10 pt monospaced as `.caption.monospaced()`, and the
+    buttons are regular push buttons (20 pt). If a height is still off,
+    note which state and by how much.
+22. Loading (`--fixture loading`): no words at all, only grey bars, the
+    "Running" section title included; three rows of a grey circle, two
+    stacked bars and a short bar at the right, under a two-line header
+    placeholder, as the Swift app's redacted list.
+23. Weights and sizes: "No simulators yet" and "Can't read your simulators"
+    are bold (`.headline` is bold on macOS); "Keep simulators light", row
+    names, notice and banner titles are medium; section titles and the
+    "No simulators running" header semibold. "Copy Details", "Try Again" and
+    "Open Simulator" are as big as 0.4.2's (13 pt titles, 20 pt tall), "Try
+    Again" in the accent colour. The gear in the footer is no bigger than
+    0.4.2's `gearshape` (about 12 pt across).
+24. Blur: the panel shows the menu material, like 0.4.2's window and the
+    system's own menus. Put a colourful window or wallpaper behind it: the
+    colours show through blurred, in light and dark mode, and the material's
+    corners match the panel's rounded border with nothing square behind
+    them. With "Reduce transparency" on (Accessibility > Display) the panel
+    is a solid menu colour. `--appearance dark` on a light system shows the
+    dark material. How: the popup is a non-opaque window with a clear
+    background and an `NSVisualEffectView` (material `.menu`, behind-window
+    blending, always active, rounded mask image) under GPUI's view; the
+    panel surface itself is clear.

@@ -62,8 +62,11 @@ pub fn init(cx: &mut App) {
     let options = bar.options.clone();
     let popup_options = PopupOptions {
         keep_open: options.keep_open,
-        // The menu material: a blur behind the panel's translucent surface.
+        // The menu material under the panel, as a SwiftUI MenuBarExtra
+        // window has; the panel draws only a faint tint over it.
         blur_corner_radius: Some(f64::from(crate::panel::CORNER_RADIUS)),
+        // `--appearance` pins the material too, so pinned text stays legible.
+        dark_material: options.appearance.map(|a| a == crate::options::Appearance::Dark),
         ..PopupOptions::default()
     };
     let popup = match StatusItemPopup::new(cx, popup_options, panel_root(false)) {
