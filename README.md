@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src=".github/tiger.png" width="120" alt="The fast-ios tiger">
+<img src=".github/tiger.png" width="140" alt="The fast-ios tiger logo">
 
 # fast-ios
 
