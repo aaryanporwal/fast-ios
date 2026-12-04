@@ -310,6 +310,11 @@ pub fn apply(cx: &mut App, appearance: WindowAppearance, accent: Option<Accent>)
         theme.accent_foreground = palette.text;
         // A white knob in both appearances, as the system switch has.
         theme.tokens.switch_thumb = gpui::white().into();
+        // gpui-component's `Root` fills every window with this before our
+        // views draw. Clear, so the popup's menu material shows through;
+        // the views that need a solid surface (the onboarding window, the
+        // panel in a normal window) draw `Palette::window` themselves.
+        theme.tokens.background = gpui::transparent_black().into();
     });
     cx.refresh_windows();
 }

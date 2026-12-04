@@ -219,4 +219,6 @@ the height in points on Retina) or Accessibility Inspector.
     dark material. How: the popup is a non-opaque window with a clear
     background and an `NSVisualEffectView` (material `.menu`, behind-window
     blending, always active, rounded mask image) under GPUI's view; the
-    panel surface itself is clear.
+    panel surface itself is clear, and so is gpui-component's `Root`
+    background (`theme.tokens.background`), which otherwise paints the
+    whole window opaque over the material.
