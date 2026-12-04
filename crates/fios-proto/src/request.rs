@@ -449,6 +449,10 @@ pub struct RepairsParams {
 pub struct SavingsParams {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_set: Option<String>,
+    /// Read light state from disk only, without asking each simulator's
+    /// launchd: for the `savings` field added to other tools' results.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub quick: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

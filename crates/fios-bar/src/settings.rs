@@ -98,6 +98,7 @@ impl Settings {
         let flag = |v: Option<String>| v.is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
         let menu_bar_shows = match shows.as_deref() {
             Some("count") => LabelMode::Count,
+            Some("using") => LabelMode::Using,
             Some("icon") => LabelMode::Icon,
             _ => LabelMode::Saved,
         };

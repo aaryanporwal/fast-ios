@@ -499,8 +499,10 @@ impl RecordingLink {
         Self { seen: Mutex::new(Vec::new()), answer }
     }
 
+    /// The last request, apart from the `savings` read that follows the
+    /// tools that report it.
     fn last(&self) -> Request {
-        self.seen.lock().unwrap().last().cloned().expect("a request")
+        self.seen.lock().unwrap().iter().rev().find(|r| !matches!(r, Request::Savings(_))).cloned().expect("a request")
     }
 }
 

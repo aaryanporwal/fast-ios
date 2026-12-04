@@ -156,6 +156,7 @@ pub async fn run(ctx: &Ctx, words: &[String]) -> Result<i32> {
                     output::error(s(&r, key));
                 }
             }
+            output::savings_progress(&r);
         }
         "lane_list" => {
             let lanes = lanes_of(&r);
@@ -168,6 +169,7 @@ pub async fn run(ctx: &Ctx, words: &[String]) -> Result<i32> {
                 lines.push(format!("Lanes simulator: {}", s(&r, "sharedSimulator")));
             }
             output::line(lines.join("\n"));
+            output::savings(&r);
         }
         "lane_shot" => output::line(s(&r, "path")),
         "lane_tree" => {
@@ -201,6 +203,7 @@ pub async fn run(ctx: &Ctx, words: &[String]) -> Result<i32> {
                 text += &format!(" Released the lanes simulator {}.", s(&r, "released"));
             }
             output::line(text);
+            output::savings(&r);
         }
     }
     Ok(exit::OK)

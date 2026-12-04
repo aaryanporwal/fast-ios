@@ -87,6 +87,33 @@ pub fn progress(text: &str) {
     err_line(format!("{} {}", s.dim("fast-ios:"), s.code(text)));
 }
 
+/// The `savings` sentence of a tool result (what the simulators use now and
+/// what fast-ios saves), if the result has one.
+pub fn savings_text(result: &Value) -> Option<&str> {
+    result.get("savings")?.get("summary")?.as_str().filter(|s| !s.is_empty())
+}
+
+/// "Memory: Simulators use 3.1 GB now; fast-ios saves about 8.4 GB (…)."
+pub fn savings_line(text: &str, s: style::Styler) -> String {
+    format!("{} {}", s.bold("Memory:"), text)
+}
+
+/// The savings line of a tool result on stdout, for commands whose stdout
+/// is for people.
+pub fn savings(result: &Value) {
+    if let Some(t) = savings_text(result) {
+        line(savings_line(t, style::out()));
+    }
+}
+
+/// The savings line of a tool result on stderr, for commands whose stdout
+/// is one value for scripts (`lease`, `run`, `lane start`).
+pub fn savings_progress(result: &Value) {
+    if let Some(t) = savings_text(result) {
+        progress(&format!("Memory: {t}"));
+    }
+}
+
 /// An error on stderr in the CLI's form: `fast-ios: <message>`.
 pub fn error(message: &str) {
     err_line(style::styled_error(message, style::err()));

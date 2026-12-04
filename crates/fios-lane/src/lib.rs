@@ -413,6 +413,18 @@ pub fn list() -> Vec<Lane> {
     out
 }
 
+/// Each running lane's simulator UDID and app pid, for
+/// [`fios_sim::savings::summary`].
+pub fn running() -> Vec<(String, i32)> {
+    list().into_iter().filter(Lane::alive).map(|l| (l.udid, l.pid)).collect()
+}
+
+/// What the running simulators use and what fast-ios saves, lanes included
+/// (`fios_sim::savings::summary` with the lanes running now).
+pub async fn savings(live: bool) -> Result<fios_sim::savings::Summary> {
+    fios_sim::savings::summary(&running(), live).await
+}
+
 /// The lane with this id, or the only live one when `id` is None.
 pub fn find(id: Option<&str>) -> Result<Lane> {
     let all = list();

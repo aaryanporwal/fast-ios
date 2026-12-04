@@ -301,7 +301,12 @@ pub async fn read(helper: HelperStatus) -> Result<Snapshot, FiosError> {
     Ok(Snapshot {
         load: LoadState::Loaded,
         simulators: rows_out,
-        savings: savings::total(&each).as_ref().map(rows::savings_from_total),
+        savings: rows::savings_from_summary(&savings::summarize_measured(
+            &booted,
+            &memory,
+            savings::total(&each),
+            &fios_lane::running(),
+        )),
         helper: Some(helper),
         default_profile: rows::default_profile(&state),
         device_set: simctl::device_set().map(Into::into),

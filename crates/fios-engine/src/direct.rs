@@ -389,6 +389,21 @@ impl ToolBackend for DirectBackend {
     async fn lane(&self, call: LaneCall, cx: ToolContext) -> ToolResult<serde_json::Value> {
         crate::lanes::call(self, call, cx).await
     }
+
+    async fn savings(&self, cx: ToolContext) -> ToolResult<serde_json::Value> {
+        savings_value(&cx).await
+    }
+}
+
+/// The `savings` object for a tool result, read in this process on the
+/// call's device set (either backend). Light state comes from disk only, so
+/// it adds no process to the call.
+pub async fn savings_value(cx: &ToolContext) -> ToolResult<serde_json::Value> {
+    scoped(cx, async {
+        let summary = fios_lane::savings(false).await?;
+        Ok(fios_core::json::to_value(&summary.report())?)
+    })
+    .await
 }
 
 impl ResourceBackend for DirectBackend {

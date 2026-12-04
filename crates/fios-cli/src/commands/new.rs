@@ -454,6 +454,9 @@ pub async fn run(ctx: &Ctx, words: &[String]) -> Result<i32> {
     if s(&out, "simulatorSource") == "leased" {
         output::progress(&format!("When you are done: `fast-ios release {udid}`."));
     }
+    if let Some(v) = engine::savings(ctx).await {
+        output::savings_progress(&serde_json::json!({ "savings": v }));
+    }
     // stdout is the UDID alone, for UDID=$(fast-ios run)
     output::line(udid);
     Ok(exit::OK)
@@ -531,6 +534,9 @@ pub async fn doctor(ctx: &Ctx) -> Result<i32> {
     let d = engine::doctor(ctx).await?;
     let (lines, ok) = doctor_lines(&d, style::out());
     output::lines(lines);
+    if let Some(v) = engine::savings(ctx).await {
+        output::savings(&serde_json::json!({ "savings": v }));
+    }
     Ok(if ok { exit::OK } else { exit::FAILURE })
 }
 

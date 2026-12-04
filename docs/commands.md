@@ -49,13 +49,16 @@ Automatic: on. Every simulator stays light.
 Simulators: 2, 2 light, 1 running.
   My iPhone (iOS 27.0) is running light, using 773 MB
 Saving about 2.0 GB compared with full simulators.
+Memory: simulators use 773 MB now; without fast-ios they would use about 2.8 GB.
 
 Next: nothing to do. `fast-ios help` lists everything else.
 ```
 
 (Real output, 15 Nov 2026, iPhone 18 Pro on iOS 27.0, one minute after it
 started. It names only running simulators; `fast-ios status` lists all of
-them. "Saving" compares with a full simulator measured at 2,845 MB.)
+them. "Saving" compares with a full simulator measured at 2,845 MB. The
+"Memory" line was added later and is shown here with the same figures. With
+lanes running, a "Lanes save" line says how many simulators they spare.)
 
 To undo everything:
 

@@ -325,10 +325,23 @@ pub enum BaselineSource {
 /// The published reference figure, in the words `Savings.estimateDescription` used.
 pub const ESTIMATE_DESCRIPTION: &str = "a full iPhone 18 Pro on iOS 27.0 (2,845 MB), measured on another Mac";
 
-/// Saved across running light simulators (FastIOSCore's `Savings.Total`).
+/// What lanes spare: simulators not booted because copies of the app share
+/// one (`fios_core::savings::Summary`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct LaneSaving {
+    /// Lanes running.
+    pub lanes: u32,
+    /// Every lane but the first in each simulator.
+    pub simulators_avoided: u32,
+    /// Those simulators at the size the shared one uses without its lanes.
+    pub saved: u64,
+}
+
+/// Everything fast-ios saves now: running light simulators against full
+/// ones (`current`, `full`, `count`), plus what lanes spare.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Savings {
-    /// Full minus now, summed.
+    /// Light simulators' full minus now, plus what lanes spare.
     pub saved: u64,
     /// What they use now.
     pub current: u64,
@@ -340,9 +353,16 @@ pub struct Savings {
     pub settling: bool,
     /// The weakest source among them.
     pub source: BaselineSource,
+    /// What lanes spare; zero without lanes.
+    pub lanes: LaneSaving,
 }
 
 impl Savings {
+    /// The light simulators' part of `saved`.
+    pub fn light_saved(&self) -> u64 {
+        self.saved.saturating_sub(self.lanes.saved)
+    }
+
     /// The figure is the published estimate, not a measurement on this Mac.
     pub fn is_estimate(&self) -> bool {
         matches!(self.source, BaselineSource::Estimated)
@@ -582,7 +602,15 @@ mod tests {
 
     #[test]
     fn savings_fraction() {
-        let s = Savings { saved: 2, current: 1, full: 4, count: 1, settling: false, source: BaselineSource::Estimated };
+        let s = Savings {
+            saved: 2,
+            current: 1,
+            full: 4,
+            count: 1,
+            settling: false,
+            source: BaselineSource::Estimated,
+            lanes: LaneSaving::default(),
+        };
         assert!((s.fraction_in_use() - 0.25).abs() < 1e-6);
         assert!(s.is_estimate());
         let empty = Savings { full: 0, ..s };

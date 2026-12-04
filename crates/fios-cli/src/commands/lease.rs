@@ -108,6 +108,7 @@ pub async fn run(ctx: &Ctx, command: &str, words: &[String]) -> Result<i32> {
                 s(&r, "profile"),
                 s(&r, "expiresAt")
             ));
+            output::savings_progress(&r);
         }
         "release" => {
             if s(&r, "status") != "released" {
@@ -118,8 +119,12 @@ pub async fn run(ctx: &Ctx, command: &str, words: &[String]) -> Result<i32> {
                 return Ok(exit::FAILURE);
             }
             output::line(format!("Released {}.", s(&r, "udid")));
+            output::savings_progress(&r);
         }
-        _ => output::lines(leases_lines(&r)),
+        _ => {
+            output::lines(leases_lines(&r));
+            output::savings(&r);
+        }
     }
     Ok(exit::OK)
 }

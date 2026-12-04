@@ -215,6 +215,14 @@ pub trait ToolBackend: Send + Sync + 'static {
     /// Long: boots up to `size` simulators.
     fn pool(&self, args: PoolArgs, cx: ToolContext) -> impl Future<Output = ToolResult<Self::Pool>> + Send;
     fn doctor(&self, args: DoctorArgs, cx: ToolContext) -> impl Future<Output = ToolResult<Self::Doctor>> + Send;
+    /// What the simulators use now and what fast-ios saves, as the
+    /// `savings` object [`crate::tools::dispatch`] adds to the results of
+    /// [`crate::tools::WITH_SAVINGS`]. Read on this Mac in the calling
+    /// process, like lanes. The default (no engine) is null: no field.
+    fn savings(&self, cx: ToolContext) -> impl Future<Output = ToolResult<serde_json::Value>> + Send {
+        let _ = cx;
+        async { Ok(serde_json::Value::Null) }
+    }
     /// The lane tools. Lanes are processes on this Mac, so a backend runs
     /// them in the calling process; only the lease behind `lane_start`
     /// without a simulator goes through [`ToolBackend::lease`]. The default

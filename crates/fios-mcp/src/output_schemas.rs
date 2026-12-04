@@ -83,6 +83,95 @@ fn app_memory() -> Value {
     object(&[("name", string()), ("memoryMB", integer())], &["name", "memoryMB"])
 }
 
+/// What the simulators use now and what fast-ios saves
+/// (`fios_core::savings::SummaryReport`).
+fn savings() -> Value {
+    object(
+        &[
+            ("usingBytes", integer_d("Every running simulator's memory now, lanes included.")),
+            (
+                "savedBytes",
+                integer_d(
+                    "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                ),
+            ),
+            (
+                "withoutFastIosBytes",
+                integer_d("usingBytes + savedBytes: the same simulators and app copies without fast-ios."),
+            ),
+            ("running", integer_d("Running simulators.")),
+            ("measured", integer_d("Running simulators whose memory was read; usingBytes adds up only these.")),
+            (
+                "light",
+                nullable_object(object(
+                    &[
+                        ("savedBytes", integer()),
+                        ("count", integer_d("Running light simulators.")),
+                        ("currentBytes", integer()),
+                        ("fullBytes", integer_d("What they would use full.")),
+                        ("settling", boolean()),
+                    ],
+                    &["savedBytes", "count", "currentBytes", "fullBytes", "settling"],
+                )),
+            ),
+            (
+                "lanes",
+                object(
+                    &[
+                        ("count", integer_d("Lanes running.")),
+                        (
+                            "simulatorsAvoided",
+                            integer_d(
+                                "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                            ),
+                        ),
+                        (
+                            "savedBytes",
+                            integer_d("Those simulators at the size the shared one uses now without its lanes."),
+                        ),
+                    ],
+                    &["count", "simulatorsAvoided", "savedBytes"],
+                ),
+            ),
+            (
+                "basis",
+                string_d(
+                    "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                ),
+            ),
+            ("estimate", nullable_d("string", "The published figure used when nothing was measured on this Mac.")),
+            ("settling", boolean_d("A simulator started under 3 minutes ago; its memory is still climbing.")),
+            ("summary", string_d("The same figures in one sentence, for people.")),
+        ],
+        &[
+            "usingBytes",
+            "savedBytes",
+            "withoutFastIosBytes",
+            "running",
+            "measured",
+            "light",
+            "lanes",
+            "basis",
+            "estimate",
+            "settling",
+            "summary",
+        ],
+    )
+}
+
+/// `schema` with an optional `savings` field.
+fn plus_savings(mut schema: Value) -> Value {
+    if let Some(props) = schema.get_mut("properties").and_then(Value::as_object_mut) {
+        props.insert(
+            "savings".into(),
+            json!({"type": ["object", "null"], "properties": savings()["properties"], "required": savings()["required"],
+                   "additionalProperties": false,
+                   "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read."}),
+        );
+    }
+    schema
+}
+
 /// `{"type": ["object", "null"], "properties": <the object's properties>}`.
 fn nullable_object(of: Value) -> Value {
     json!({"type": ["object", "null"], "properties": of["properties"].clone()})
@@ -144,6 +233,10 @@ fn cached_app() -> Value {
 }
 
 pub fn status() -> Value {
+    plus_savings(status_without_savings())
+}
+
+fn status_without_savings() -> Value {
     object(
         &[
             ("schemaVersion", integer()),
@@ -212,6 +305,10 @@ pub fn profile() -> Value {
 }
 
 pub fn slim() -> Value {
+    plus_savings(slim_without_savings())
+}
+
+fn slim_without_savings() -> Value {
     object(
         &[
             ("schemaVersion", integer()),
@@ -229,6 +326,10 @@ pub fn slim() -> Value {
 }
 
 pub fn off() -> Value {
+    plus_savings(off_without_savings())
+}
+
+fn off_without_savings() -> Value {
     object(
         &[
             ("schemaVersion", integer()),
@@ -290,6 +391,10 @@ pub fn catalog() -> Value {
 }
 
 pub fn lease() -> Value {
+    plus_savings(lease_without_savings())
+}
+
+fn lease_without_savings() -> Value {
     object(
         &[
             ("schemaVersion", integer()),
@@ -335,6 +440,10 @@ pub fn lease() -> Value {
 }
 
 pub fn release() -> Value {
+    plus_savings(release_without_savings())
+}
+
+fn release_without_savings() -> Value {
     object(
         &[("schemaVersion", integer()), ("udid", string()), ("status", string_d("released or not-leased"))],
         &["schemaVersion", "udid", "status"],
@@ -342,6 +451,10 @@ pub fn release() -> Value {
 }
 
 pub fn leases() -> Value {
+    plus_savings(leases_without_savings())
+}
+
+fn leases_without_savings() -> Value {
     object(
         &[
             ("schemaVersion", integer()),
@@ -517,6 +630,10 @@ pub fn shot() -> Value {
 }
 
 pub fn run() -> Value {
+    plus_savings(run_without_savings())
+}
+
+fn run_without_savings() -> Value {
     object(
         &[
             ("schemaVersion", integer()),
@@ -620,6 +737,10 @@ pub fn pool() -> Value {
 }
 
 pub fn doctor() -> Value {
+    plus_savings(doctor_without_savings())
+}
+
+fn doctor_without_savings() -> Value {
     object(
         &[
             ("schemaVersion", integer()),
@@ -671,6 +792,10 @@ fn open_object(properties: &[(&str, Value)], required: &[&str]) -> Value {
 }
 
 pub fn lane_start() -> Value {
+    plus_savings(lane_start_without_savings())
+}
+
+fn lane_start_without_savings() -> Value {
     open_object(
         &[
             ("schemaVersion", integer()),
@@ -696,6 +821,10 @@ pub fn lane_start() -> Value {
 }
 
 pub fn lane_list() -> Value {
+    plus_savings(lane_list_without_savings())
+}
+
+fn lane_list_without_savings() -> Value {
     open_object(
         &[
             ("schemaVersion", integer()),
@@ -759,6 +888,10 @@ pub fn lane_type() -> Value {
 }
 
 pub fn lane_stop() -> Value {
+    plus_savings(lane_stop_without_savings())
+}
+
+fn lane_stop_without_savings() -> Value {
     open_object(
         &[
             ("schemaVersion", integer()),

@@ -72,7 +72,7 @@ use fios_mcp::resources::{self, ResourceBody, ResourceChange, ResourceEntry, Scr
 use fios_mcp::{Phase, Progress, ResourceBackend, ResourceHub, ServeOptions, ToolBackend, ToolContext, ToolResult};
 use fios_proto::handshake::{ClientInfo, ClientKind};
 use fios_proto::message::Progress as DaemonProgress;
-use fios_proto::request::{LeaseBind, Request};
+use fios_proto::request::{LeaseBind, Request, SavingsParams};
 use fios_proto::response::Response;
 use serde_json::Value;
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -451,6 +451,15 @@ impl<L: DaemonLink> ToolBackend for DaemonBackend<L> {
 
     async fn lane(&self, call: LaneCall, cx: ToolContext) -> ToolResult<Value> {
         crate::lanes::call(self, call, cx).await
+    }
+
+    /// The daemon's own figure (`summary` of its `savings` request), so a
+    /// result says what the daemon sees. A daemon without it: no field.
+    async fn savings(&self, cx: ToolContext) -> ToolResult<Value> {
+        let set = self.device_set(&cx)?;
+        let request = Request::Savings(SavingsParams { device_set: set, quick: true });
+        let out = self.call(&cx, request, "savings").await?;
+        Ok(out.get("summary").cloned().unwrap_or(Value::Null))
     }
 }
 

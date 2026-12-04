@@ -86,7 +86,13 @@ fn keys(v: &Value) -> Vec<String> {
 /// Same keys at the top and in the first row of each named list.
 fn assert_keys_like_golden(name: &str, out: &Value, lists: &[&str]) {
     let g = golden(name);
-    assert_eq!(keys(out), keys(&g), "{name}: top-level keys");
+    // `savings` is new since the Swift goldens: what the simulators use and save.
+    let ours: Vec<String> = keys(out).into_iter().filter(|k| k != "savings").collect();
+    let theirs: Vec<String> = keys(&g).into_iter().filter(|k| k != "savings").collect();
+    assert_eq!(ours, theirs, "{name}: top-level keys");
+    if fios_mcp::tools::WITH_SAVINGS.contains(&name) {
+        assert!(out["savings"]["summary"].is_string(), "{name}: savings\n{out:#}");
+    }
     for list in lists {
         let ours = out[list].get(0).unwrap_or_else(|| panic!("{name}: {list} is empty"));
         let theirs = g[list].get(0).unwrap_or_else(|| panic!("golden {name}: {list} is empty"));
@@ -307,6 +313,8 @@ async fn lease_leases_then_leases_lists_it_like_swift() {
 
     let released = sim.run(call("release", json!({"udid": udid, "deviceSet": set}), ToolContext::new())).await.unwrap();
     assert_schema("release", &released);
+    let mut released = released;
+    assert!(released.as_object_mut().unwrap().remove("savings").is_some(), "release says what is saved");
     assert_eq!(released, json!({"schemaVersion": 1, "udid": udid, "status": "released"}));
     let again = sim.run(call("release", json!({"udid": udid}), ToolContext::new())).await.unwrap();
     assert_eq!(again["status"], "not-leased");

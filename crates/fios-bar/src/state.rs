@@ -367,11 +367,28 @@ impl BarModel {
 
     /// "2 light simulators running."
     pub fn savings_summary(s: &Savings) -> String {
-        if s.count == 1 {
-            "1 light simulator running.".into()
-        } else {
-            format!("{} light simulators running.", s.count)
+        let mut parts = Vec::new();
+        match s.count {
+            0 => {}
+            1 => parts.push("1 light simulator running.".to_string()),
+            n => parts.push(format!("{n} light simulators running.")),
         }
+        if s.lanes.simulators_avoided > 0 {
+            let n = s.lanes.simulators_avoided;
+            parts.push(format!(
+                "{} lanes share a simulator: {n} fewer simulator{} running.",
+                s.lanes.lanes,
+                if n == 1 { "" } else { "s" }
+            ));
+        }
+        parts.join(" ")
+    }
+
+    /// Every running simulator's memory now, lanes included; None until one
+    /// is measured.
+    pub fn using_now(&self) -> Option<u64> {
+        let measured: Vec<u64> = self.booted().iter().filter_map(|r| r.memory.map(|m| m.bytes)).collect();
+        (!measured.is_empty()).then(|| measured.iter().sum())
     }
 
     /// Running simulators whose state changes at their next start.
@@ -391,6 +408,15 @@ impl BarModel {
 
     /// How the saved figure is worked out.
     pub fn basis_text(s: &Savings) -> String {
+        const LANES: &str = "Lanes: every lane after the first in a simulator counts as one simulator not started, at the size the shared simulator uses now without its lanes.";
+        if s.count == 0 {
+            return LANES.into();
+        }
+        let light = Self::light_basis_text(s);
+        if s.lanes.saved > 0 { format!("{light} {LANES}") } else { light }
+    }
+
+    fn light_basis_text(s: &Savings) -> String {
         match s.source {
             BaselineSource::Measured(date) => format!(
                 "Saved is full minus now. The full figure was measured on this simulator while it ran full, {}. The fast-ios command uses the same figure.",
@@ -418,21 +444,27 @@ impl BarModel {
         if self.booted().is_empty() {
             return "Start one below or from Xcode. Light simulators need far less memory.".into();
         }
+        let reason = self.idle_reason();
+        match (self.using_now(), reason) {
+            (Some(b), Some(r)) => format!("Simulators use {} now. {r}", bytes::short(b)),
+            (Some(b), None) => format!("Simulators use {} now. Working out the saving.", bytes::short(b)),
+            (None, Some(r)) => r,
+            (None, None) => "Measuring memory. This takes a few seconds after boot.".into(),
+        }
+    }
+
+    fn idle_reason(&self) -> Option<String> {
         if let Some(row) = self.turning_light().first() {
-            return format!(
+            return Some(format!(
                 "{} runs full until it restarts, then light. Make it light now; it keeps running.",
                 row.name
-            );
+            ));
         }
-        let full = self.running_full().len();
-        if full > 0 {
-            return if full == 1 {
-                "1 simulator is running full. Make it light to free memory.".into()
-            } else {
-                format!("{full} simulators are running full. Make them light to free memory.")
-            };
+        match self.running_full().len() {
+            0 => None,
+            1 => Some("1 simulator is running full. Make it light to free memory.".into()),
+            full => Some(format!("{full} simulators are running full. Make them light to free memory.")),
         }
-        "Measuring memory. This takes a few seconds after boot.".into()
     }
 
     /// "Light for MyApp" or "Light with the Last Set": the More menu's first

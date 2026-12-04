@@ -39,5 +39,28 @@
     }
   ],
   "ok" : true,
+  "savings" : {
+    "basis" : "measured on the same model",
+    "estimate" : null,
+    "lanes" : {
+      "count" : 0,
+      "savedBytes" : 0,
+      "simulatorsAvoided" : 0
+    },
+    "light" : {
+      "count" : 1,
+      "currentBytes" : 2051245240,
+      "fullBytes" : 13461201936,
+      "savedBytes" : 11409956696,
+      "settling" : false
+    },
+    "measured" : 1,
+    "running" : 1,
+    "savedBytes" : 11409956696,
+    "settling" : false,
+    "summary" : "Simulators use 1.9 GB now; fast-ios saves about 10.6 GB (10.6 GB by 1 light simulator). Without it: 12.5 GB.",
+    "usingBytes" : 2051245240,
+    "withoutFastIosBytes" : 13461201936
+  },
   "schemaVersion" : 1
 }

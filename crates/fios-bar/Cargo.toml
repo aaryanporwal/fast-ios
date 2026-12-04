@@ -16,6 +16,7 @@ path = "src/main.rs"
 fios-core.workspace = true
 fios-host.workspace = true
 fios-sim.workspace = true
+fios-lane.workspace = true
 fios-proto.workspace = true
 # Only the client (`fios_daemon::client`) is used; the crate holds no engine
 # crates, so the server code it brings along is small and builds everywhere.

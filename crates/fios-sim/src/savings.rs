@@ -35,12 +35,22 @@ pub async fn observe(
     running: &[SimDevice],
     measured: &BTreeMap<String, SimMeasurement>,
 ) -> BTreeMap<String, Observation> {
+    observe_with(running, measured, true).await
+}
+
+/// [`observe`]; `live: false` skips asking each simulator's launchd and
+/// reads only its overrides on disk, so it runs no process.
+pub async fn observe_with(
+    running: &[SimDevice],
+    measured: &BTreeMap<String, SimMeasurement>,
+    live: bool,
+) -> BTreeMap<String, Observation> {
     let udids: Vec<String> = running.iter().map(|d| d.udid.clone()).collect();
     let ages = measure::boot_age(&udids).await;
     let state = state_store::load();
     let mut out = BTreeMap::new();
     for d in running {
-        let live = if d.is_booted() { simctl::live_disabled(&d.udid).await } else { None };
+        let live = if live && d.is_booted() { simctl::live_disabled(&d.udid).await } else { None };
         let o = Observation::new(
             d,
             disabled_store::disabled_labels(&d.udid),
@@ -65,6 +75,47 @@ pub fn record<'a>(observations: impl IntoIterator<Item = &'a Observation>) -> Ba
         tracing::warn!("could not save {}: {e}", path().display());
     }
     store
+}
+
+/// What every running simulator in the current device set uses now and
+/// what fast-ios saves: light simulators against full ones, and the
+/// simulators that `lanes` (each running lane's simulator UDID and app pid)
+/// spare. Records really-full simulators on the way, as [`record`] does.
+/// `live: false` reads light state from disk only (no process), for output
+/// that adds the figure to another command's result.
+pub async fn summary(lanes: &[(String, i32)], live: bool) -> Result<Summary, FiosError> {
+    let running: Vec<SimDevice> =
+        simctl::list_devices().await?.into_iter().filter(|d| d.is_available && d.is_booted()).collect();
+    let udids: Vec<String> = running.iter().map(|d| d.udid.clone()).collect();
+    let measured = measure::many(&udids).await;
+    let observations = observe_with(&running, &measured, live).await;
+    let store = record(observations.values());
+    let now = fios_host::clock::now();
+    let each: Vec<Saving> = observations.values().filter_map(|o| saving_for(o, &store, now)).collect();
+    Ok(summarize_measured(&udids, &measured, total(&each), lanes))
+}
+
+/// [`summarize`] from measurements: `udids` are the running simulators.
+pub fn summarize_measured(
+    udids: &[String],
+    measured: &BTreeMap<String, SimMeasurement>,
+    light: Option<Total>,
+    lanes: &[(String, i32)],
+) -> Summary {
+    let mut hosts: BTreeMap<String, LaneHost> = BTreeMap::new();
+    for (udid, pid) in lanes.iter().filter(|(u, _)| udids.contains(u)) {
+        let h = hosts.entry(udid.clone()).or_insert_with(|| LaneHost {
+            udid: udid.clone(),
+            lanes: 0,
+            lane_bytes: 0,
+            simulator_bytes: measured.get(udid).map(|m| m.bytes),
+        });
+        h.lanes += 1;
+        h.lane_bytes += fios_host::process::footprint(*pid).unwrap_or(0);
+    }
+    let bytes: Vec<Option<i64>> = udids.iter().map(|u| measured.get(u).map(|m| m.bytes)).collect();
+    let hosts: Vec<LaneHost> = hosts.into_values().collect();
+    summarize(&bytes, light, &hosts)
 }
 
 #[cfg(test)]

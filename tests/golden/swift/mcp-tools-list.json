@@ -88,6 +88,116 @@
             },
             "type": "array"
           },
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "schemaVersion": {
             "type": "integer"
           },
@@ -397,6 +507,116 @@
             },
             "type": "array"
           },
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "schemaVersion": {
             "type": "integer"
           },
@@ -450,6 +670,116 @@
               "null"
             ]
           },
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "schemaVersion": {
             "type": "integer"
           },
@@ -495,6 +825,116 @@
           "deviceSet": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
               "null"
             ]
           },
@@ -810,6 +1250,116 @@
             },
             "type": "array"
           },
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "schemaVersion": {
             "type": "integer"
           },
@@ -920,6 +1470,116 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "schemaVersion": {
             "type": "integer"
@@ -1451,6 +2111,116 @@
               "null"
             ]
           },
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "schemaVersion": {
             "type": "integer"
           },
@@ -1575,6 +2345,116 @@
       "outputSchema": {
         "additionalProperties": false,
         "properties": {
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "schemaVersion": {
             "type": "integer"
           },
@@ -1788,6 +2668,116 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "schemaVersion": {
             "type": "integer"
@@ -2590,6 +3580,116 @@
             },
             "type": "array"
           },
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "schemaVersion": {
             "type": "integer"
           },
@@ -2995,6 +4095,116 @@
           },
           "ok": {
             "type": "boolean"
+          },
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "schemaVersion": {
             "type": "integer"
