@@ -37,9 +37,11 @@ from [`docs/demo/demo.tape`](demo/demo.tape) on the same Mac (Apple M5,
 its own. It shows one iPhone 18 Pro simulator on iOS 27.0: running full
 it used 3,108 MB; after `fast-ios on` and a restart, the same simulator
 running light used 748 MB. It is a different run from the tables, so its
-numbers differ a little. Cut from it: the shell set-up, the restart of
-the simulator (quit and started again, as fast-ios asks), and 200 s while
-its memory settled. Nothing else is cut or sped up. The captions are
+numbers differ a little. It was recorded before the Rust rewrite, when
+fast-ios asked you to quit a running simulator and start it again; today
+`fast-ios on` makes a running simulator light in place, with no restart.
+Cut from it: the shell set-up, that restart, and 200 s while its memory
+settled. Nothing else is cut or sped up. The captions are
 burned in from [`docs/demo/captions.txt`](demo/captions.txt); the site's
 video also carries them as a subtitles track. How to record it again:
 [development.md](development.md#the-demo-recording).
