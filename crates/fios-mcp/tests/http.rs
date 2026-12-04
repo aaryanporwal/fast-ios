@@ -36,7 +36,8 @@ async fn post(port: u16, session: Option<&str>, body: &Value) -> (String, String
         };
         buf.extend_from_slice(&chunk[..n]);
         let text = String::from_utf8_lossy(&buf);
-        if text.contains("\"jsonrpc\"") && text.contains("\"id\"") && (text.contains("}\n") || text.ends_with('}')) {
+        // A whole message, not a read that happens to end on a brace.
+        if text.contains("\"jsonrpc\"") && text.contains("\"id\"") && has_whole_message(&text) {
             break;
         }
         if text.contains("\r\n\r\n") && text.starts_with("HTTP/1.1 202") {
@@ -46,6 +47,13 @@ async fn post(port: u16, session: Option<&str>, body: &Value) -> (String, String
     let text = String::from_utf8_lossy(&buf).into_owned();
     let (head, body) = text.split_once("\r\n\r\n").unwrap_or((&text, ""));
     (head.to_string(), body.to_string())
+}
+
+/// The body after the headers holds one complete JSON object.
+fn has_whole_message(text: &str) -> bool {
+    let Some((_, body)) = text.split_once("\r\n\r\n") else { return false };
+    let Some(start) = body.find("{\"") else { return false };
+    serde_json::Deserializer::from_str(&body[start..]).into_iter::<Value>().next().is_some_and(|r| r.is_ok())
 }
 
 /// The first JSON-RPC message in an SSE or JSON body.

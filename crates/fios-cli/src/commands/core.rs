@@ -91,6 +91,9 @@ pub async fn slim(ctx: &Ctx, words: &[String]) -> Result<i32> {
     ));
     let result = engine::slim(ctx, &device, &view.profile, p.has("--boot"), &step_log).await?;
     output::lines(slim_report(&result, &device));
+    if let Some(v) = engine::savings(ctx).await {
+        output::savings(&serde_json::json!({ "savings": v }));
+    }
     Ok(exit::OK)
 }
 
@@ -147,6 +150,11 @@ pub fn status_lines(rows: &[StatusRow], verbose: bool, s: Styler) -> Vec<String>
 pub async fn status(ctx: &Ctx, verbose: bool) -> Result<i32> {
     let rows = engine::status_rows(ctx).await?;
     output::lines(status_lines(&rows, verbose, style::out()));
+    if rows.iter().any(|r| r.booted)
+        && let Some(v) = engine::savings(ctx).await
+    {
+        output::savings(&serde_json::json!({ "savings": v }));
+    }
     Ok(exit::OK)
 }
 

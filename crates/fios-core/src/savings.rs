@@ -212,6 +212,213 @@ pub fn total(savings: &[Saving]) -> Option<Total> {
     Some(t)
 }
 
+/// Lanes running in one simulator, measured now.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LaneHost {
+    pub udid: String,
+    /// Lanes running in it.
+    pub lanes: usize,
+    /// Their apps' phys_footprint, summed.
+    pub lane_bytes: i64,
+    /// The whole simulator now, its lanes included; None when not measured.
+    pub simulator_bytes: Option<i64>,
+}
+
+impl LaneHost {
+    /// Without lanes every copy would need a simulator of its own: all but
+    /// the first lane spare one each.
+    pub fn simulators_avoided(&self) -> usize {
+        self.lanes.saturating_sub(1)
+    }
+
+    /// The shared simulator without its lanes: what each simulator not
+    /// booted would use, at the size this one uses now.
+    pub fn base_bytes(&self) -> Option<i64> {
+        self.simulator_bytes.map(|b| (b - self.lane_bytes).max(0))
+    }
+
+    pub fn saved(&self) -> i64 {
+        self.base_bytes().unwrap_or(0) * self.simulators_avoided() as i64
+    }
+}
+
+/// Everything fast-ios saves right now, and what the simulators use: one
+/// figure for the CLI, the MCP tools and the menu bar app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Summary {
+    /// Every running simulator now, lanes included.
+    pub using: i64,
+    /// Running simulators.
+    pub running: usize,
+    /// Running simulators whose memory was read; `using` adds up only these.
+    pub measured: usize,
+    /// Running light simulators against full ones.
+    pub light: Option<Total>,
+    /// Lanes running.
+    pub lanes: usize,
+    /// Simulators the lanes spare.
+    pub simulators_avoided: usize,
+    /// What those simulators would use.
+    pub lane_saved: i64,
+}
+
+impl Summary {
+    pub fn light_saved(&self) -> i64 {
+        self.light.map_or(0, |t| t.saved)
+    }
+
+    pub fn saved(&self) -> i64 {
+        self.light_saved() + self.lane_saved
+    }
+
+    /// What the same work would use without fast-ios.
+    pub fn without_fast_ios(&self) -> i64 {
+        self.using + self.saved()
+    }
+
+    pub fn settling(&self) -> bool {
+        self.light.is_some_and(|t| t.settling)
+    }
+
+    /// "measured", "measured on the same model" or "estimated": how the
+    /// light part's full size is known. Lanes are always measured.
+    pub fn basis(&self) -> &'static str {
+        match self.light.filter(|t| t.saved > 0).map(|t| t.source) {
+            Some(BaselineSource::Estimated) => "estimated",
+            Some(BaselineSource::SameModel(_)) => "measured on the same model",
+            _ => "measured",
+        }
+    }
+
+    /// One sentence: what the simulators use now and what fast-ios saves.
+    pub fn sentence(&self) -> String {
+        if self.running == 0 {
+            return "No simulators running, so nothing to save right now.".into();
+        }
+        if self.measured == 0 {
+            return match self.running {
+                1 => "1 simulator running; its memory is not measured yet.".into(),
+                n => format!("{n} simulators running; their memory is not measured yet."),
+            };
+        }
+        let using = format!("Simulators use {} now", gb(self.using));
+        if self.saved() <= 0 {
+            return format!("{using}; fast-ios saves nothing yet (none runs light, no lanes).");
+        }
+        let mut parts = Vec::new();
+        if let Some(t) = self.light.filter(|t| t.saved > 0) {
+            parts.push(format!(
+                "{} by {} light simulator{}",
+                gb(t.saved),
+                t.count,
+                if t.count == 1 { "" } else { "s" }
+            ));
+        }
+        if self.lane_saved > 0 {
+            parts.push(format!(
+                "{} by {} lanes sharing a simulator instead of {} more",
+                gb(self.lane_saved),
+                self.lanes,
+                self.simulators_avoided
+            ));
+        }
+        let estimate = if self.basis() == "estimated" { ", estimated" } else { "" };
+        format!(
+            "{using}; fast-ios saves about {} ({}{estimate}). Without it: {}.",
+            gb(self.saved()),
+            parts.join(", "),
+            gb(self.without_fast_ios())
+        )
+    }
+
+    /// The `savings` object in JSON output and MCP results.
+    pub fn report(&self) -> SummaryReport {
+        SummaryReport {
+            using_bytes: self.using,
+            saved_bytes: self.saved(),
+            without_fast_ios_bytes: self.without_fast_ios(),
+            running: self.running,
+            measured: self.measured,
+            light: self.light.map(|t| LightReport {
+                saved_bytes: t.saved,
+                count: t.count,
+                current_bytes: t.current,
+                full_bytes: t.full,
+                settling: t.settling,
+            }),
+            lanes: LanesReport {
+                count: self.lanes,
+                simulators_avoided: self.simulators_avoided,
+                saved_bytes: self.lane_saved,
+            },
+            basis: self.basis().into(),
+            estimate: (self.basis() == "estimated").then(|| ESTIMATE_DESCRIPTION.to_string()),
+            settling: self.settling(),
+            summary: self.sentence(),
+        }
+    }
+}
+
+/// "850 MB", "2.1 GB".
+pub fn gb(bytes: i64) -> String {
+    crate::memory_advice::format_mb(bytes.max(0) / 1_048_576)
+}
+
+/// Adds up what the running simulators use (`running_bytes`, one entry
+/// each, None when not measured), the light saving, and what the lanes in
+/// `hosts` spare.
+pub fn summarize(running_bytes: &[Option<i64>], light: Option<Total>, hosts: &[LaneHost]) -> Summary {
+    Summary {
+        using: running_bytes.iter().flatten().sum(),
+        running: running_bytes.len(),
+        measured: running_bytes.iter().flatten().count(),
+        light,
+        lanes: hosts.iter().map(|h| h.lanes).sum(),
+        simulators_avoided: hosts.iter().map(LaneHost::simulators_avoided).sum(),
+        lane_saved: hosts.iter().map(LaneHost::saved).sum(),
+    }
+}
+
+/// [`Summary`] as JSON: the `savings` field.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SummaryReport {
+    /// Every running simulator now, lanes included.
+    pub using_bytes: i64,
+    /// Light simulators plus lanes.
+    pub saved_bytes: i64,
+    /// usingBytes + savedBytes.
+    pub without_fast_ios_bytes: i64,
+    pub running: usize,
+    /// Running simulators whose memory was read.
+    pub measured: usize,
+    pub light: Option<LightReport>,
+    pub lanes: LanesReport,
+    pub basis: String,
+    pub estimate: Option<String>,
+    pub settling: bool,
+    /// The same figures in one sentence.
+    pub summary: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LightReport {
+    pub saved_bytes: i64,
+    pub count: usize,
+    pub current_bytes: i64,
+    pub full_bytes: i64,
+    pub settling: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LanesReport {
+    pub count: usize,
+    pub simulators_avoided: usize,
+    pub saved_bytes: i64,
+}
+
 /// One measured full size in stock-baselines.json.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -379,5 +586,61 @@ mod tests {
         assert_eq!(t.source, BaselineSource::Estimated);
         assert!(total(&[]).is_none());
         assert!(saving_for(&obs(true, Some(400.0)), &BaselineStore::default(), now()).is_none(), "full is no saving");
+    }
+
+    #[test]
+    fn lanes_spare_all_but_one_simulator() {
+        let mb = 1_048_576;
+        let host = LaneHost { udid: "U".into(), lanes: 4, lane_bytes: 120 * mb, simulator_bytes: Some(3_070 * mb) };
+        assert_eq!(host.simulators_avoided(), 3);
+        assert_eq!(host.saved(), 3 * 2_950 * mb);
+        let one = LaneHost { lanes: 1, ..host.clone() };
+        assert_eq!(one.saved(), 0, "one lane is one simulator");
+        let unmeasured = LaneHost { simulator_bytes: None, ..host.clone() };
+        assert_eq!(unmeasured.saved(), 0);
+
+        let s = summarize(&[Some(3_070 * mb), Some(9_000 * mb)], None, std::slice::from_ref(&host));
+        assert_eq!(s.using, 12_070 * mb);
+        assert_eq!(s.saved(), 3 * 2_950 * mb);
+        assert_eq!(s.without_fast_ios(), s.using + s.saved());
+        assert_eq!(s.basis(), "measured");
+        assert_eq!(
+            s.sentence(),
+            "Simulators use 11.8 GB now; fast-ios saves about 8.6 GB (8.6 GB by 4 lanes sharing a simulator instead of 3 more). Without it: 20.4 GB."
+        );
+        let r = s.report();
+        assert_eq!(r.lanes.simulators_avoided, 3);
+        assert_eq!(r.estimate, None);
+        let v = crate::json::to_value(&r).unwrap();
+        assert!(v.get("withoutFastIosBytes").is_some(), "{v}");
+    }
+
+    #[test]
+    fn summary_sentences() {
+        assert_eq!(Summary::default().sentence(), "No simulators running, so nothing to save right now.");
+        let full = summarize(&[Some(9_919 * 1_048_576)], None, &[]);
+        assert_eq!(
+            full.sentence(),
+            "Simulators use 9.7 GB now; fast-ios saves nothing yet (none runs light, no lanes)."
+        );
+        let t = Total {
+            saved: 2_000 * 1_048_576,
+            current: 845 * 1_048_576,
+            full: 2_845 * 1_048_576,
+            count: 1,
+            settling: false,
+            source: BaselineSource::Estimated,
+        };
+        let light = summarize(&[Some(845 * 1_048_576)], Some(t), &[]);
+        assert_eq!(
+            light.sentence(),
+            "Simulators use 845 MB now; fast-ios saves about 2.0 GB (2.0 GB by 1 light simulator, estimated). Without it: 2.8 GB."
+        );
+        assert_eq!(light.report().estimate.as_deref(), Some(ESTIMATE_DESCRIPTION));
+        assert_eq!(summarize(&[None], None, &[]).sentence(), "1 simulator running; its memory is not measured yet.");
+        assert_eq!(
+            summarize(&[None, None], None, &[]).sentence(),
+            "2 simulators running; their memory is not measured yet."
+        );
     }
 }

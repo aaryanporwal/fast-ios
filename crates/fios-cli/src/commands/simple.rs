@@ -67,6 +67,35 @@ pub fn saving_line(t: &engine::Saving, st: Styler) -> String {
     line
 }
 
+/// What lanes save and the whole picture: what the running simulators use
+/// now, and what they would use without fast-ios.
+pub fn memory_lines(s: &fios_core::savings::Summary, st: Styler) -> Vec<String> {
+    use fios_core::savings::gb;
+    let mut out = Vec::new();
+    if s.running == 0 {
+        return out;
+    }
+    if s.lane_saved > 0 {
+        out.push(format!(
+            "Lanes save {}: {} copies of your app share one simulator instead of starting {} more.",
+            st.accent(&format!("about {}", gb(s.lane_saved))),
+            s.lanes,
+            s.simulators_avoided
+        ));
+    }
+    let using = st.bold(&gb(s.using));
+    out.push(if s.saved() > 0 {
+        format!(
+            "{} simulators use {using} now; without fast-ios they would use about {}.",
+            st.bold("Memory:"),
+            gb(s.without_fast_ios())
+        )
+    } else {
+        format!("{} simulators use {using} now.", st.bold("Memory:"))
+    });
+    out
+}
+
 /// `fast-ios` alone, in words.
 pub fn home_lines(h: &Home, verbose: bool, device_set: Option<&str>, st: Styler, width: Option<usize>) -> Vec<String> {
     let mut out = vec![format!("{} {}", st.accent("fast-ios"), st.dim(crate::VERSION))];
@@ -136,6 +165,7 @@ pub fn home_lines(h: &Home, verbose: bool, device_set: Option<&str>, st: Styler,
     if let Some(saving) = h.saving.as_ref().filter(|s| s.saved_bytes > 0) {
         out.push(saving_line(saving, st));
     }
+    out.extend(memory_lines(&h.summary, st));
     // What the pool holds and why.
     if !h.pool.is_empty() {
         out.push(format!("{} {}", st.bold("Pool:"), st.dim("simulators fast-ios made for `run` and `lease`")));
@@ -252,7 +282,11 @@ pub async fn on(ctx: &Ctx, verbose: bool) -> Result<i32> {
     if ctx.json {
         return Ok(match engine::turn_on(ctx, &|_| {}).await {
             Ok(r) => {
-                output::json(&on_json(&r));
+                let mut v = on_json(&r);
+                if let Some(s) = engine::savings(ctx).await {
+                    v["savings"] = s;
+                }
+                output::json(&v);
                 exit::OK
             }
             Err(e) => fail_switch(ctx, &e),
@@ -266,6 +300,9 @@ pub async fn on(ctx: &Ctx, verbose: bool) -> Result<i32> {
     };
     let sentence = engine::light_sentence()?;
     output::lines(on_lines(&r, &sentence, verbose, &config, style::out()));
+    if let Some(v) = engine::savings(ctx).await {
+        output::savings(&json!({ "savings": v }));
+    }
     Ok(exit::OK)
 }
 

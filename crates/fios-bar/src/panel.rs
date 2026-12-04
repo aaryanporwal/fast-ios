@@ -312,7 +312,7 @@ impl PanelView {
                                     .child(widgets::icon(IconName::Info, px(11.), p.text_secondary)),
                             ),
                     )
-                    .child(usage_bar(p, &s))
+                    .child(usage_bar(p, &s, model.using_now()))
                     .child(secondary(p, text::CALLOUT, BarModel::savings_summary(&s)))
                     .children(model.changing_note().map(|n| secondary(p, text::CAPTION, n)))
                     .when(self.show_basis, |this| {
@@ -350,8 +350,20 @@ impl PanelView {
     }
 }
 
-/// Now against full, as one bar, labelled at both ends.
-fn usage_bar(p: &Palette, s: &Savings) -> AnyElement {
+/// What the running simulators use now against what they would use
+/// without fast-ios, as one bar, labelled at both ends. Before every
+/// simulator is measured: the light ones against full.
+fn usage_bar(p: &Palette, s: &Savings, using: Option<u64>) -> AnyElement {
+    let (fraction, left, right) = match using {
+        Some(using) => {
+            let without = using + s.saved;
+            let f = if without == 0 { 1.0 } else { (using as f64 / without as f64).min(1.0) as f32 };
+            (f, format!("In use {}", bytes::short(using)), format!("Without fast-ios {}", bytes::short(without)))
+        }
+        None => {
+            (s.fraction_in_use(), format!("In use {}", bytes::mb(s.current)), format!("Full {}", bytes::mb(s.full)))
+        }
+    };
     v_flex()
         .gap(px(4.))
         .child(
@@ -360,17 +372,17 @@ fn usage_bar(p: &Palette, s: &Savings) -> AnyElement {
                 .w_full()
                 .rounded_full()
                 .bg(p.fill)
-                .child(div().h_full().min_w(px(6.)).w(relative(s.fraction_in_use())).rounded_full().bg(p.accent)),
+                .child(div().h_full().min_w(px(6.)).w(relative(fraction)).rounded_full().bg(p.accent)),
         )
         .child(
             h_flex()
                 .child(h_flex().gap(px(4.)).child(div().size(px(6.)).rounded_full().bg(p.accent)).child(secondary(
                     p,
                     text::CAPTION,
-                    format!("In use {}", bytes::mb(s.current)),
+                    left,
                 )))
                 .child(div().flex_1())
-                .child(secondary(p, text::CAPTION, format!("Full {}", bytes::mb(s.full)))),
+                .child(secondary(p, text::CAPTION, right)),
         )
         .into_any_element()
 }

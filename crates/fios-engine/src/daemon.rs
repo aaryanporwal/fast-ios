@@ -847,11 +847,14 @@ impl Engine for FiosEngine {
                     savings.push(s);
                 }
             }
+            let total = fios_sim::savings::total(&savings);
+            let summary = fios_sim::savings::summarize_measured(&udids, &measured, total, &fios_lane::running());
             output(&SavingsOutput {
                 schema_version: SCHEMA_VERSION,
                 device_set: simctl::device_set(),
                 simulators: rows,
-                total: fios_sim::savings::total(&savings).as_ref().map(outputs::total),
+                total: total.as_ref().map(outputs::total),
+                summary: summary.report(),
             })
         })
         .await

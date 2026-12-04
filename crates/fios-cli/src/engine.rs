@@ -728,6 +728,9 @@ pub struct Home {
     pub light: usize,
     pub running: Vec<HomeRow>,
     pub saving: Option<Saving>,
+    /// Every running simulator's memory and everything fast-ios saves,
+    /// lanes included.
+    pub summary: fios_core::savings::Summary,
     pub pool: Vec<String>,
     pub agent_label: String,
     pub plist_path: String,
@@ -861,7 +864,9 @@ pub async fn home(ctx: &Ctx) -> Result<Home> {
             .iter()
             .filter_map(|d| observations.get(&d.udid).and_then(|o| savings::saving_for(o, &store, now)))
             .collect();
-        h.saving = savings::total(&each).map(|t| Saving::of(&t));
+        let total = savings::total(&each);
+        h.saving = total.as_ref().map(Saving::of);
+        h.summary = savings::summarize_measured(&booted, &mem, total, &fios_lane::running());
         for d in &running {
             let o = observations.get(&d.udid);
             let full = o
@@ -1159,6 +1164,14 @@ pub async fn shot(ctx: &Ctx, options: &ShotOptions, log: Log<'_>) -> Result<Valu
     let o = options.engine();
     let result = scoped(ctx, fios_shot::shot::run_with_log(&o, log)).await?;
     value(&result)
+}
+
+/// What the running simulators use now and what fast-ios saves (light
+/// simulators and lanes), as the `savings` object tool results carry. None
+/// when simctl cannot be read.
+pub async fn savings(ctx: &Ctx) -> Option<Value> {
+    let summary = scoped(ctx, fios_lane::savings(true)).await.ok()?;
+    value(&summary.report()).ok()
 }
 
 /// `fast-ios doctor` (with the switch check); returns DoctorOutput as JSON.

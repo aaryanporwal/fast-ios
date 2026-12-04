@@ -92,6 +92,9 @@ pub struct SavingsOutput {
     pub simulators: Vec<SimulatorSaving>,
     /// Null when no light simulator runs.
     pub total: Option<SavingsTotal>,
+    /// Every running simulator's memory and everything fast-ios saves,
+    /// lanes included.
+    pub summary: fios_core::savings::SummaryReport,
 }
 
 /// `heal --json` without an app: every event of the run, for every user app.

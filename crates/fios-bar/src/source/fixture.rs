@@ -506,7 +506,15 @@ pub fn savings_for(simulators: &[Simulator], source: BaselineSource) -> Option<S
     let mut total: Option<Savings> = None;
     for sim in simulators.iter().filter(|s| s.is_booted() && s.light.is_light_now()) {
         let Some(memory) = sim.memory else { continue };
-        let t = total.get_or_insert(Savings { saved: 0, current: 0, full: 0, count: 0, settling: false, source });
+        let t = total.get_or_insert(Savings {
+            saved: 0,
+            current: 0,
+            full: 0,
+            count: 0,
+            settling: false,
+            source,
+            lanes: Default::default(),
+        });
         t.current += memory.bytes;
         t.full += FULL_BYTES;
         t.saved += FULL_BYTES.saturating_sub(memory.bytes);

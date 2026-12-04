@@ -48,6 +48,40 @@ samples (`MyApp.app`, `com.example.myapp`); nothing else is changed.
 }
 ```
 
+**`savings`.** The results of `status` (and `fast-ios --json`), `slim`,
+`off`, `lease`, `release`, `leases`, `run`, `doctor`, `lane start`,
+`lane list` and `lane stop`, and `on --json`, carry what the running
+simulators use now and what fast-ios saves. The MCP tools of the same names
+return the same field. Unlike other fields it is left out when it cannot
+be read (and older releases never send it); it never fails the command. Sample with one light simulator and four lanes in it:
+
+```json
+"savings" : {
+  "basis" : "measured",
+  "estimate" : null,
+  "lanes" : { "count" : 4, "savedBytes" : 9277800448, "simulatorsAvoided" : 3 },
+  "light" : { "count" : 1, "currentBytes" : 3219128320, "fullBytes" : 10400825344, "savedBytes" : 7181697024, "settling" : false },
+  "measured" : 1,
+  "running" : 1,
+  "savedBytes" : 16459497472,
+  "settling" : false,
+  "summary" : "Simulators use 3.0 GB now; fast-ios saves about 15.3 GB (6.7 GB by 1 light simulator, 8.6 GB by 4 lanes sharing a simulator instead of 3 more). Without it: 18.3 GB.",
+  "usingBytes" : 3219128320,
+  "withoutFastIosBytes" : 19678625792
+}
+```
+
+(Illustrative figures, not one run.) `usingBytes` adds up every running
+simulator's processes (phys_footprint), lanes included. `light` compares
+each running light simulator with the same simulator full: measured on
+this Mac when it ran full, else the same model and iOS version, else the
+published estimate (`basis`, `estimate`). `lanes` counts every lane after
+the first in a simulator as one simulator not started, at the size the
+shared simulator uses now without its lanes; lanes are compared with light
+leases, not full simulators, so that part is a floor. `summary` is the same
+in one sentence. The CLI prints it as a `Memory:` line (on stderr for
+`lease`, `release`, `run` and `lane start`, whose stdout is for scripts).
+
 `fast-ios profile MyApp.app --json`
 
 ```json

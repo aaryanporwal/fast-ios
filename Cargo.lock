@@ -1793,6 +1793,7 @@ dependencies = [
  "fios-core",
  "fios-daemon",
  "fios-host",
+ "fios-lane",
  "fios-proto",
  "fios-sim",
  "futures",

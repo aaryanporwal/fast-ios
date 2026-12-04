@@ -45,7 +45,7 @@ fn controller(cx: &App) -> Option<Entity<StatusController>> {
 fn label_for(cx: &App, mode: LabelMode) -> Label {
     let bar = Bar::get(cx);
     let model = bar.model.read(cx);
-    let content = label::content(model.running_light().len(), model.savings.as_ref(), mode);
+    let content = label::content(model.running_light().len(), model.savings.as_ref(), model.using_now(), mode);
     Label { image: Some(tiger::menu_bar_image(content.filled)), text: content.text, tooltip: Some(content.description) }
 }
 

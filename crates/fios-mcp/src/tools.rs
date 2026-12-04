@@ -319,7 +319,41 @@ pub fn decode<T: DeserializeOwned>(name: &str, arguments: &Map<String, Value>) -
 /// Runs one tool: validates and decodes the arguments, applies the call's
 /// device set, calls the backend, and encodes the output as the JSON that
 /// `--json` prints and MCP returns as `structuredContent`.
+/// The tools whose result also says what the simulators use now and what
+/// fast-ios saves (field `savings`).
+pub const WITH_SAVINGS: [&str; 11] =
+    ["status", "slim", "off", "lease", "release", "leases", "run", "doctor", "lane_start", "lane_list", "lane_stop"];
+
 pub async fn dispatch<B: ToolBackend>(
+    backend: &B,
+    name: &str,
+    arguments: &Map<String, Value>,
+    cx: ToolContext,
+) -> Result<Value, FiosError> {
+    let after = cx.clone();
+    let mut out = dispatch_tool(backend, name, arguments, cx).await?;
+    if WITH_SAVINGS.contains(&name)
+        && let Some(obj) = out.as_object_mut()
+        && !obj.contains_key("savings")
+    {
+        let mut after = after;
+        if let Some(set) = arguments.get("deviceSet").and_then(Value::as_str) {
+            after.device_set = Some(set.to_string());
+        }
+        // A figure that cannot be read leaves the field out; it never fails
+        // the tool. (The only field that may be missing: older releases and
+        // backends without an engine never send it.)
+        match backend.savings(after).await {
+            Ok(v) if !v.is_null() => {
+                obj.insert("savings".into(), v);
+            }
+            _ => {}
+        }
+    }
+    Ok(out)
+}
+
+async fn dispatch_tool<B: ToolBackend>(
     backend: &B,
     name: &str,
     arguments: &Map<String, Value>,

@@ -12,8 +12,8 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::model::{
-    BaselineSource, DeviceKind, LeaseInfo, LightStatus, Memory, OffGroup, ProfileInfo, Repair, Savings, SimState,
-    Simulator,
+    BaselineSource, DeviceKind, LaneSaving, LeaseInfo, LightStatus, Memory, OffGroup, ProfileInfo, Repair, Savings,
+    SimState, Simulator,
 };
 
 /// What fast-ios says for a simulator slimmed by another tool.
@@ -102,31 +102,71 @@ impl StatusDoc {
     }
 }
 
-/// The saved figure from `savings --json`. Reads a `total` object when there
-/// is one, else the top level: `savedBytes`, `currentBytes`, `fullBytes`,
-/// `count`, `settling`, `source` ("measured", "sameModel", "estimated") and
-/// `measuredAt`. None when nothing is saved.
+/// The saved figure from `savings --json`: its `summary` (light simulators
+/// and lanes) joined with its `total` (the light simulators' sizes and how
+/// their full size is known). An older daemon sends no summary: the total
+/// alone, else the top level. None when nothing is saved.
 pub fn savings_from_output(output: &Value) -> Option<Savings> {
     let o = output.get("total").filter(|t| t.is_object()).unwrap_or(output);
-    let int = |k: &str| o.get(k).and_then(Value::as_i64);
-    let count = int("count")? as u32;
-    if count == 0 {
+    let int = |v: &Value, k: &str| v.get(k).and_then(Value::as_i64);
+    let lanes = output
+        .pointer("/summary/lanes")
+        .map(|l| LaneSaving {
+            lanes: int(l, "count").unwrap_or(0).max(0) as u32,
+            simulators_avoided: int(l, "simulatorsAvoided").unwrap_or(0).max(0) as u32,
+            saved: int(l, "savedBytes").unwrap_or(0).max(0) as u64,
+        })
+        .unwrap_or_default();
+    let count = int(o, "count").unwrap_or(0).max(0) as u32;
+    if count == 0 && lanes.saved == 0 {
         return None;
     }
-    let saved = int("savedBytes")?.max(0) as u64;
-    let current = int("currentBytes").unwrap_or(0).max(0) as u64;
-    let full = int("fullBytes").unwrap_or((saved + current) as i64).max(0) as u64;
+    let light_saved = if count == 0 { 0 } else { int(o, "savedBytes")?.max(0) as u64 };
+    let current = int(o, "currentBytes").unwrap_or(0).max(0) as u64;
+    let full = int(o, "fullBytes").unwrap_or((light_saved + current) as i64).max(0) as u64;
     let at = o.get("measuredAt").and_then(Value::as_str).and_then(fios_core::json::date::parse);
-    let source = match (o.get("source").and_then(Value::as_str), at) {
+    // The daemon says `basis` ("measured", "measured on the same model",
+    // "estimated"); older outputs said `source` ("sameModel").
+    let kind = o.get("basis").or_else(|| o.get("source")).and_then(Value::as_str);
+    let source = match (kind, at) {
         (Some("measured"), Some(at)) => BaselineSource::Measured(at),
-        (Some("sameModel"), Some(at)) => BaselineSource::SameModel(at),
+        (Some("sameModel" | "measured on the same model"), Some(at)) => BaselineSource::SameModel(at),
+        _ if count == 0 => BaselineSource::Measured(fios_host::clock::now()),
         _ => BaselineSource::Estimated,
     };
     let settling = o.get("settling").and_then(Value::as_bool).unwrap_or(false);
-    Some(Savings { saved, current, full, count, settling, source })
+    Some(Savings { saved: light_saved + lanes.saved, current, full, count, settling, source, lanes })
 }
 
-/// From the engine's own total (direct mode).
+/// From the engine's own summary (direct mode). None when nothing is saved.
+pub fn savings_from_summary(s: &fios_core::savings::Summary) -> Option<Savings> {
+    let lanes = LaneSaving {
+        lanes: s.lanes as u32,
+        simulators_avoided: s.simulators_avoided as u32,
+        saved: s.lane_saved.max(0) as u64,
+    };
+    if s.light.is_none() && lanes.saved == 0 {
+        return None;
+    }
+    let mut out = match &s.light {
+        Some(t) => savings_from_total(t),
+        // Lanes only: their figure is measured now.
+        None => Savings {
+            saved: 0,
+            current: 0,
+            full: 0,
+            count: 0,
+            settling: false,
+            source: BaselineSource::Measured(fios_host::clock::now()),
+            lanes: LaneSaving::default(),
+        },
+    };
+    out.saved += lanes.saved;
+    out.lanes = lanes;
+    Some(out)
+}
+
+/// The light simulators' saving from the engine's own total.
 pub fn savings_from_total(t: &fios_core::savings::Total) -> Savings {
     let source = match t.source {
         fios_core::savings::BaselineSource::Measured(d) => BaselineSource::Measured(d),
@@ -140,6 +180,7 @@ pub fn savings_from_total(t: &fios_core::savings::Total) -> Savings {
         count: t.count as u32,
         settling: t.settling,
         source,
+        lanes: LaneSaving::default(),
     }
 }
 

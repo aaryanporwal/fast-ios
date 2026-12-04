@@ -742,7 +742,7 @@ impl OnboardingView {
                     .child(secondary(
                         p,
                         text::CALLOUT,
-                        "fast-ios lives in the menu bar at the top right of your screen. Click the tiger to see your simulators and the memory saved.",
+                        "fast-ios lives in the menu bar at the top right of your screen. Click the tiger to see your simulators, the memory they use and the memory fast-ios saves.",
                     ))
                     .child(secondary(
                         p,

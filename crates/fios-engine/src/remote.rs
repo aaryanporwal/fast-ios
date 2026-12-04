@@ -452,6 +452,10 @@ impl<L: DaemonLink> ToolBackend for DaemonBackend<L> {
     async fn lane(&self, call: LaneCall, cx: ToolContext) -> ToolResult<Value> {
         crate::lanes::call(self, call, cx).await
     }
+
+    async fn savings(&self, cx: ToolContext) -> ToolResult<Value> {
+        crate::direct::savings_value(&cx).await
+    }
 }
 
 impl<L: DaemonLink> ResourceBackend for DaemonBackend<L> {
