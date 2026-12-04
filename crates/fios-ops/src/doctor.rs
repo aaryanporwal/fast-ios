@@ -480,8 +480,9 @@ mod tests {
             serde_json::from_str(&std::fs::read_to_string(repo_file("tests/golden/swift/json/doctor.json")).unwrap())
                 .unwrap();
         // Sorted: a whole-workspace build turns on serde_json's preserve_order.
+        // `savings` is added by the tool layer, not doctor itself.
         let keys = |v: &serde_json::Value| {
-            let mut k = v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+            let mut k = v.as_object().unwrap().keys().filter(|k| *k != "savings").cloned().collect::<Vec<_>>();
             k.sort();
             k
         };

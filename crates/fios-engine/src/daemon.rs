@@ -836,7 +836,7 @@ impl Engine for FiosEngine {
                 simctl::list_devices().await?.into_iter().filter(|d| d.is_available && d.is_booted()).collect();
             let udids: Vec<String> = running.iter().map(|d| d.udid.clone()).collect();
             let measured = measure::many(&udids).await;
-            let observations = fios_sim::savings::observe(&running, &measured).await;
+            let observations = fios_sim::savings::observe_with(&running, &measured, !p.quick).await;
             let store = fios_sim::savings::record(observations.values());
             let now = leases::now();
             let mut savings = Vec::new();

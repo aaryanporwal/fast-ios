@@ -88,7 +88,8 @@ fn assert_keys_like_golden(name: &str, out: &Value, lists: &[&str]) {
     let g = golden(name);
     // `savings` is new since the Swift goldens: what the simulators use and save.
     let ours: Vec<String> = keys(out).into_iter().filter(|k| k != "savings").collect();
-    assert_eq!(ours, keys(&g), "{name}: top-level keys");
+    let theirs: Vec<String> = keys(&g).into_iter().filter(|k| k != "savings").collect();
+    assert_eq!(ours, theirs, "{name}: top-level keys");
     if fios_mcp::tools::WITH_SAVINGS.contains(&name) {
         assert!(out["savings"]["summary"].is_string(), "{name}: savings\n{out:#}");
     }

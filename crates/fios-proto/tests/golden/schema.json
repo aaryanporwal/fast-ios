@@ -1061,6 +1061,10 @@
               "string",
               "null"
             ]
+          },
+          "quick" : {
+            "description" : "Read light state from disk only, without asking each simulator's\nlaunchd: for the `savings` field added to other tools' results.",
+            "type" : "boolean"
           }
         },
         "type" : "object"
