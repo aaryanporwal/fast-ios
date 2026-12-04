@@ -3,8 +3,7 @@
 //! options, and `--help` explains them.
 //!
 //! `daemon` and `events` stay out of the listed help until the docs give
-//! them a place: adding them to the command table would change the golden
-//! `fast-ios help` and `help --json` output of 0.4.2.
+//! them a place.
 
 use std::sync::OnceLock;
 

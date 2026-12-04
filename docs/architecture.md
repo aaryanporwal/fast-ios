@@ -32,7 +32,7 @@ Dependencies point one way, top to bottom:
 | `fios-proto` | The daemon's socket protocol. |
 | `fios-fake` | A deterministic fake Mac for tests: scripted simctl, launchctl, xcodebuild, clock. |
 | `fios-daemon` | `fiosd`: the world in memory, socket server, connection-scoped leases, event bus, new-device watching, the LaunchAgent, the client side with direct-mode fallback, and the mount hook for extra servers (MCP over HTTP). The simulator work is behind its `Engine` trait. |
-| `fios-mcp` | The MCP server (rmcp): 16 tools, resources, progress notifications, stdio, and a Streamable HTTP service (feature `http`) for the daemon to mount. |
+| `fios-mcp` | The MCP server (rmcp): 23 tools, resources, progress notifications, stdio, and a Streamable HTTP service (feature `http`) for the daemon to mount. |
 | `fios-engine` | The engine behind every front end: `DirectBackend`, the MCP tools and resources over the engine crates in this process (direct mode); `DaemonBackend` (`remote`), the same tools as requests to the daemon (`fast-ios mcp` and the CLI's tool commands when it runs); `FiosEngine`, the daemon's `Engine` over the engine crates; and `McpHttp` (`mount`), MCP over Streamable HTTP inside the daemon. |
 | `fios-cli` | The `fast-ios` binary. |
 | `fios-bar` | The menu bar app, drawn with GPUI ([BUILDING.md](../crates/fios-bar/BUILDING.md)). |
@@ -83,7 +83,7 @@ Dependencies point one way, top to bottom:
   booting, made light or full, repairs, leases, the pool, memory samples,
   log lines) and keeps recent ones for subscribers that reconnect.
   `fast-ios events` prints them.
-- **MCP.** `fast-ios mcp` serves the 16 tools over stdio. With a daemon,
+- **MCP.** `fast-ios mcp` serves the 23 tools over stdio. With a daemon,
   the tools the protocol has a request for (`status`, `slim`, `off`,
   `measure`, `lease`, `release`, `leases`, `pool`, `heal`, `repairs`,
   `shot`, `run`) go to it over one connection, and `profile`, `catalog`,

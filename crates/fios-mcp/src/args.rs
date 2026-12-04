@@ -1,4 +1,4 @@
-//! Typed arguments of the 16 tools. Each struct is the tool's input schema:
+//! Typed arguments of the 23 tools. Each struct is the tool's input schema:
 //! field docs are the property descriptions, `Option` and `#[serde(default)]`
 //! fields are optional, the rest are required. [`crate::schema::input_schema`]
 //! turns them into what `tools/list` shows.
@@ -308,6 +308,87 @@ pub struct PoolArgs {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DoctorArgs {}
+
+/// `lane` in the lane tools.
+const LANE_ARG: &str =
+    "The lane id from lane_start or lane_list, such as \"l-1a2b3c4d\". Default: the only lane running.";
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LaneStartArgs {
+    /// A built simulator .app folder (installed first) or the bundle id of an installed app.
+    pub app: String,
+    /// The booted simulator to start the copies on: a UDID, a unique name, or "booted". Default: the simulator fast-ios leases for lanes, leased on first use and shared by every later lane_start.
+    pub simulator: Option<String>,
+    /// How many copies to start at once, 1 to 32. Default 1.
+    pub count: Option<i64>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LaneListArgs {}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LaneShotArgs {
+    #[schemars(description = LANE_ARG)]
+    pub lane: Option<String>,
+    /// Where to write the PNG. Default: screen.png in the lane's folder.
+    pub out: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LaneTreeArgs {
+    #[schemars(description = LANE_ARG)]
+    pub lane: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LaneTapArgs {
+    #[schemars(description = LANE_ARG)]
+    pub lane: Option<String>,
+    /// Accessibility identifier of the element to tap.
+    pub id: Option<String>,
+    /// Accessibility label of the element to tap, when it has no identifier.
+    pub label: Option<String>,
+    /// x of the point to tap, in points. Give x and y instead of id or label.
+    pub x: Option<f64>,
+    /// y of the point to tap, in points.
+    pub y: Option<f64>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LaneTypeArgs {
+    #[schemars(description = LANE_ARG)]
+    pub lane: Option<String>,
+    /// The text to type into the focused text field (tap the field first).
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LaneStopArgs {
+    #[schemars(description = LANE_ARG)]
+    pub lane: Option<String>,
+    /// Stop every lane.
+    #[serde(default)]
+    pub all: bool,
+}
+
+/// One call of a lane tool.
+#[derive(Debug, Clone, PartialEq)]
+pub enum LaneCall {
+    Start(LaneStartArgs),
+    List(LaneListArgs),
+    Shot(LaneShotArgs),
+    Tree(LaneTreeArgs),
+    Tap(LaneTapArgs),
+    Type(LaneTypeArgs),
+    Stop(LaneStopArgs),
+}
 
 /// The `deviceSet` argument of any tool's arguments, when it has one.
 pub trait DeviceSetArg {

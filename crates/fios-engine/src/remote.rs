@@ -1,4 +1,5 @@
-//! MCP through the daemon: the 16 tools as requests to `fast-ios daemon`.
+//! MCP through the daemon: the tools as requests to `fast-ios daemon`; the
+//! lane tools run in this process (crate::lanes) and lease through it.
 //!
 //! `fast-ios mcp` calls [`serve_stdio`]. When a daemon answers (and
 //! `FASTIOS_DAEMON` allows it), every tool the protocol has a request for
@@ -446,6 +447,10 @@ impl<L: DaemonLink> ToolBackend for DaemonBackend<L> {
 
     async fn doctor(&self, args: DoctorArgs, cx: ToolContext) -> ToolResult<Self::Doctor> {
         self.direct.doctor(args, cx).await
+    }
+
+    async fn lane(&self, call: LaneCall, cx: ToolContext) -> ToolResult<Value> {
+        crate::lanes::call(self, call, cx).await
     }
 }
 

@@ -1,0 +1,37 @@
+fast-ios lane start|list|shot|tree|tap|type|stop [...]
+
+Try this first: run copies of your app in one shared simulator, each with its own screen, state and input.
+
+The first choice for checking an app. `lane start <app.app | bundle id>
+[--count N]` starts copies of the app; with no --sim, fast-ios leases one
+simulator for lanes the first time and every later `lane start` reuses it.
+Each copy is the app's own executable with an agent injected, its own HOME,
+and an offscreen window that is never suspended. Then `shot [--out file.png]`,
+`tree`, `tap <x> <y>` or `tap --id <identifier>` / `--label <label>`, and
+`type <text>` act on one lane (--lane <id>, or the only one running). `stop
+[--lane <id> | --all]`; when the last lane stops, the lanes simulator is
+released. No app code changes. Lease a whole simulator (`fast-ios lease`, then
+`fast-ios shot`) instead for system alerts and permission prompts, push, URL
+opens, extensions and widgets, the software keyboard, Metal or video content,
+gestures beyond tap, a separate Keychain or data container, and app kinds not
+tested in a lane (Flutter, React Native, Unity). See docs/lanes.md.
+
+OPTIONS
+  --sim <udid>       With start: a booted simulator of your own. Default: the lanes simulator, leased on first use and then reused.
+  --count <n>        With start: how many copies to start at once, 1 to 32. Default: 1.
+  --lane <id>        The lane to act on. Default: the only one running.
+  --out <path>       With shot: where to write the PNG. Default: screen.png in the lane folder.
+  --id <identifier>  With tap: the accessibility identifier to tap.
+  --label <label>    With tap: the accessibility label to tap.
+  --all              With stop: stop every lane.
+  --set <path>       Use a custom CoreSimulator device set.
+  --json             Print JSON on stdout (errors too).
+  --help             Show help for the command.
+  --no-color         Plain text, no colour (also NO_COLOR=1).
+
+EXAMPLES
+  $ fast-ios lane start build/MyApp.app --count 4
+  $ fast-ios lane tap --lane l-1a2b3c4d --id incrementButton
+  $ fast-ios lane shot --lane l-1a2b3c4d --out /tmp/l1.png
+  $ fast-ios lane stop --all
+

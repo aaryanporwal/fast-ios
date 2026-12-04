@@ -6,6 +6,7 @@ pub mod apps;
 pub mod core;
 pub mod daemon;
 pub mod heal;
+pub mod lane;
 pub mod lease;
 pub mod new;
 pub mod shot;

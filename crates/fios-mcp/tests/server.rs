@@ -101,7 +101,7 @@ async fn tools_list_matches_the_swift_golden() {
     let reply = c.request("tools/list", json!({})).await;
     let tools = reply["result"]["tools"].clone();
     let list = tools.as_array().unwrap();
-    assert_eq!(list.len(), 16);
+    assert_eq!(list.len(), 23);
     for t in list {
         assert!(t["description"].as_str().unwrap().len() > 20, "{t}");
         assert_eq!(t["inputSchema"]["type"], "object", "{t}");

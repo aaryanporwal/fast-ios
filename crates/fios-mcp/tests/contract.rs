@@ -7,6 +7,13 @@ use fios_mcp::tools::{self, all, cli_arguments, input_schema_of, named};
 use serde_json::{Map, Value, json};
 
 const CONTRACT: &[(&str, &[&str], &[&str])] = &[
+    ("lane_start", &["app", "count", "simulator"], &["lanes", "schemaVersion", "simulator", "simulatorSource"]),
+    ("lane_shot", &["lane", "out"], &["lane", "path", "schemaVersion"]),
+    ("lane_tree", &["lane"], &["elements", "lane", "schemaVersion"]),
+    ("lane_tap", &["id", "label", "lane", "x", "y"], &["lane", "schemaVersion", "via"]),
+    ("lane_type", &["lane", "text"], &["lane", "schemaVersion"]),
+    ("lane_list", &[], &["lanes", "schemaVersion", "sharedSimulator"]),
+    ("lane_stop", &["all", "lane"], &["released", "schemaVersion", "stopped"]),
     ("status", &["deviceSet"], &["deviceSet", "schemaVersion", "simulators"]),
     (
         "profile",

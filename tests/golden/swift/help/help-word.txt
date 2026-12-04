@@ -1,6 +1,7 @@
 fast-ios 0.4.2: light iOS simulators.
 
 Everyday
+  lane        Try this first: run copies of your app in one shared simulator, each with its own screen, state and input.
   on          Keep every simulator light from now on.
   off         Undo fast-ios on: every simulator back to full, no background helper.
   status      List simulators: running or not, light or full, and memory of running ones.

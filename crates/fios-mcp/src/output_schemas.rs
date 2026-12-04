@@ -641,3 +641,130 @@ pub fn doctor() -> Value {
         &["schemaVersion", "ok", "checks"],
     )
 }
+
+/// One lane, as lane_start and lane_list return it.
+fn lane() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "id": string_d("The lane id, such as \"l-1a2b3c4d\": pass it as lane."),
+            "udid": string_d("The simulator the lane runs in."),
+            "bundleId": string(),
+            "executable": string(),
+            "pid": integer_d("The app's process id."),
+            "dir": string_d("The lane's folder: socket, log, HOME."),
+            "startedAt": string(),
+            "startSeconds": number(),
+            "alive": boolean_d("The pid still runs this lane's executable."),
+        },
+        "required": ["id", "udid", "bundleId", "pid", "dir", "startSeconds", "alive"],
+    })
+}
+
+/// An object whose listed fields are required and whose other fields are allowed.
+fn open_object(properties: &[(&str, Value)], required: &[&str]) -> Value {
+    let mut o = object(properties, required);
+    if let Some(m) = o.as_object_mut() {
+        m.remove("additionalProperties");
+    }
+    o
+}
+
+pub fn lane_start() -> Value {
+    open_object(
+        &[
+            ("schemaVersion", integer()),
+            ("simulator", string_d("The simulator the lanes run in.")),
+            (
+                "simulatorSource",
+                string_d(
+                    "\"given\" (simulator argument), \"shared\" (the lanes simulator, reused) or \"leased\" (leased now for lanes).",
+                ),
+            ),
+            ("lanes", array(lane())),
+            (
+                "warning",
+                nullable_d(
+                    "string",
+                    "Set when the app is of a kind not tested in a lane; says what to use if it fails.",
+                ),
+            ),
+            ("failed", nullable_d("string", "Why some copies did not start, when others did.")),
+        ],
+        &["schemaVersion", "simulator", "simulatorSource", "lanes"],
+    )
+}
+
+pub fn lane_list() -> Value {
+    open_object(
+        &[
+            ("schemaVersion", integer()),
+            ("lanes", array(lane())),
+            ("sharedSimulator", nullable_d("string", "The simulator fast-ios leased for lanes, if any.")),
+        ],
+        &["schemaVersion", "lanes", "sharedSimulator"],
+    )
+}
+
+pub fn lane_shot() -> Value {
+    open_object(
+        &[
+            ("schemaVersion", integer()),
+            ("lane", string()),
+            ("path", string_d("The PNG.")),
+            ("bytes", integer()),
+            ("width", number()),
+            ("height", number()),
+            ("scale", number()),
+        ],
+        &["schemaVersion", "lane", "path"],
+    )
+}
+
+pub fn lane_tree() -> Value {
+    open_object(
+        &[
+            ("schemaVersion", integer()),
+            ("lane", string()),
+            (
+                "elements",
+                array_d(
+                    json!({"type": "object"}),
+                    "label, identifier, value, traits, frame [x, y, width, height] in points.",
+                ),
+            ),
+        ],
+        &["schemaVersion", "lane", "elements"],
+    )
+}
+
+pub fn lane_tap() -> Value {
+    open_object(
+        &[
+            ("schemaVersion", integer()),
+            ("lane", string()),
+            ("via", string_d("focus (text field), control (touch-up action) or accessibility (activation).")),
+            ("x", number()),
+            ("y", number()),
+        ],
+        &["schemaVersion", "lane", "via"],
+    )
+}
+
+pub fn lane_type() -> Value {
+    open_object(
+        &[("schemaVersion", integer()), ("lane", string()), ("target", string_d("The class that took the text."))],
+        &["schemaVersion", "lane"],
+    )
+}
+
+pub fn lane_stop() -> Value {
+    open_object(
+        &[
+            ("schemaVersion", integer()),
+            ("stopped", array(string())),
+            ("released", nullable_d("string", "The lanes simulator, released because no lane runs on it any more.")),
+        ],
+        &["schemaVersion", "stopped", "released"],
+    )
+}

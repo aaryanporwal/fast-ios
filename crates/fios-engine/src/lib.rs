@@ -9,11 +9,14 @@
 //! - [`remote`]: `DaemonBackend`, the MCP tools as requests to the running
 //!   daemon over one connection (leases end with the MCP server), and
 //!   `serve_stdio`, the `fast-ios mcp` entry that falls back to direct mode.
+//! - [`lanes`]: the lane tools for either backend; lanes run in this
+//!   process, and only their shared simulator is leased through the backend.
 //! - [`mount`]: `McpHttp`, the daemon's MCP over Streamable HTTP mount, each
 //!   session bound to its own in-process daemon connection.
 #![forbid(unsafe_code)]
 
 pub mod daemon;
 pub mod direct;
+pub mod lanes;
 pub mod mount;
 pub mod remote;

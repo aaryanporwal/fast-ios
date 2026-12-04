@@ -33,6 +33,8 @@ fn dispatched() -> BTreeSet<String> {
     for hidden in ["help", "_agent", "daemon", "events"] {
         names.remove(hidden);
     }
+    // The lane tools are the subcommands of `fast-ios lane`.
+    names.retain(|n| !n.starts_with("lane_"));
     names
 }
 

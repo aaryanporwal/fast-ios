@@ -83,7 +83,7 @@ async fn initialize_list_and_call_over_http() {
     assert!(head.starts_with("HTTP/1.1 202"), "{head}");
 
     let (_, body) = post(port, Some(&session), &json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})).await;
-    assert_eq!(message(&body)["result"]["tools"].as_array().unwrap().len(), 16);
+    assert_eq!(message(&body)["result"]["tools"].as_array().unwrap().len(), 23);
 
     let call = json!({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "slim", "arguments": {}}});
     let (_, body) = post(port, Some(&session), &call).await;

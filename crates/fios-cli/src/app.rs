@@ -133,6 +133,7 @@ pub async fn run(ctx: &mut Ctx) -> Result<i32> {
         }
         "daemon" => return commands::daemon::daemon(ctx, &rest).await,
         "events" => return commands::daemon::events(ctx).await,
+        "lane" => return commands::lane::run(ctx, &rest).await,
         _ => {}
     }
     // heal streams events; its MCP tool is the bounded, all-at-once form.

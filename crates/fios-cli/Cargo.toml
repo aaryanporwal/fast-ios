@@ -19,6 +19,7 @@ fios-sim.workspace = true
 fios-lease.workspace = true
 fios-cache.workspace = true
 fios-shot.workspace = true
+fios-lane.workspace = true
 fios-ops.workspace = true
 fios-proto.workspace = true
 fios-daemon.workspace = true

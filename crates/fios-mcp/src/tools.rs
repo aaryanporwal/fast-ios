@@ -1,4 +1,4 @@
-//! The 16 tools: names, titles, descriptions, schemas and annotations, in
+//! The 23 tools: names, titles, descriptions, schemas and annotations, in
 //! `tools/list` order, and [`dispatch`], which validates, decodes and runs a
 //! call on a [`ToolBackend`].
 //!
@@ -86,7 +86,80 @@ pub fn listings() -> &'static [Value] {
     LIST.get_or_init(|| TOOLS.iter().map(ToolSpec::listing).collect())
 }
 
+/// What every lane tool description ends with.
+macro_rules! lane_limits {
+    () => {
+        " A lane is one copy of the app, started inside a simulator that is already running; it uses about 37 MB (28 MB in the simulator, 9 MB for its simctl process on the Mac) instead of a whole simulator (0.7 to 3 GB). Lease a whole simulator instead (the lease tool, then shot) for system alerts and permission prompts, push, URL opens, extensions and widgets, the software keyboard, Metal or video content, gestures beyond tap, a separate Keychain or data container, and app kinds not tested in a lane (Flutter, React Native, Unity, games)."
+    };
+}
+
 static TOOLS: &[ToolSpec] = &[
+    ToolSpec {
+        name: "lane_start",
+        title: "Start the app in a lane (try this first)",
+        description: concat!(
+            "The first choice for checking an app: start one or more copies of a built app (.app folder or installed bundle id), each with its own screen, state, HOME and input, in one shared simulator. Without simulator, fast-ios leases one simulator for lanes on first use and every later lane_start reuses it; pass simulator to use a booted one of your own. Returns each lane's id, pid and seconds to first window (2 to 6 s once the simulator runs). Then use lane_shot, lane_tree, lane_tap and lane_type with the lane id, and lane_stop when done. If the app does not draw in a lane, the error's nextStep gives the lease command to use instead.",
+            lane_limits!()
+        ),
+        input_schema: input_schema::<LaneStartArgs>,
+        output_schema: out::lane_start,
+        hints: CHANGES,
+        positional: &["app"],
+    },
+    ToolSpec {
+        name: "lane_shot",
+        title: "Screenshot a lane",
+        description: "Draw the lane's window into a PNG (about 0.1 s) and return its path, size and scale. No status bar and no software keyboard are drawn; Metal and video layers are not captured.",
+        input_schema: input_schema::<LaneShotArgs>,
+        output_schema: out::lane_shot,
+        hints: CHANGES_IDEMPOTENT,
+        positional: &[],
+    },
+    ToolSpec {
+        name: "lane_tree",
+        title: "Read a lane's accessibility tree",
+        description: "The accessibility elements in the lane's window: label, identifier, value, traits and frame [x, y, width, height] in points. Read-only; answers in well under a second.",
+        input_schema: input_schema::<LaneTreeArgs>,
+        output_schema: out::lane_tree,
+        hints: READ_ONLY,
+        positional: &[],
+    },
+    ToolSpec {
+        name: "lane_tap",
+        title: "Tap in a lane",
+        description: "Tap the element with this accessibility id or label, or the point x, y (in points). A text field gets focus; a control gets its touch-up action; other elements get their accessibility activation. Only taps: no swipes, long presses or other gestures.",
+        input_schema: input_schema::<LaneTapArgs>,
+        output_schema: out::lane_tap,
+        hints: CHANGES,
+        positional: &[],
+    },
+    ToolSpec {
+        name: "lane_type",
+        title: "Type into a lane",
+        description: "Insert text into the focused text field of the lane (tap the field with lane_tap first). No software keyboard is involved.",
+        input_schema: input_schema::<LaneTypeArgs>,
+        output_schema: out::lane_type,
+        hints: CHANGES,
+        positional: &["text"],
+    },
+    ToolSpec {
+        name: "lane_list",
+        title: "List lanes",
+        description: "Every lane: id, app, pid, simulator, whether it is still running, and seconds to its first window; plus the simulator fast-ios leased for lanes (sharedSimulator).",
+        input_schema: input_schema::<LaneListArgs>,
+        output_schema: out::lane_list,
+        hints: READ_ONLY,
+        positional: &[],
+    },
+    ToolSpec {
+        name: "lane_stop",
+        title: "Stop lanes",
+        description: "Stop one lane (lane) or every lane (all) and delete its folder and HOME. When the last lane stops, the simulator fast-ios leased for lanes is released (it stays booted for the next lease) and the simulator's accessibility setting is put back.",
+        input_schema: input_schema::<LaneStopArgs>,
+        output_schema: out::lane_stop,
+        hints: Hints { read_only: false, destructive: true, idempotent: true, open_world: false },
+        positional: &[],
+    },
     ToolSpec {
         name: "status",
         title: "List simulators",
@@ -144,7 +217,7 @@ static TOOLS: &[ToolSpec] = &[
     ToolSpec {
         name: "lease",
         title: "Lease a light simulator",
-        description: "Get a light, running simulator for this agent instead of booting your own. Reuses a free booted pool simulator (seconds), boots a shut-down one, or creates one (about 1 to 2 min). The lease ends at release, after ttl, or when the owner process exits (pid, else the caller). When the Mac itself is short of memory the result comes at once with status \"refused\", reason \"memory\", what uses the memory (simulators, largestApps) and nextStep; pass waitForMemory to wait instead. Behind other agents' simulators that are still starting it waits up to 5m in a first-come queue (reason \"queue\" if that runs out). Only simulators fast-ios created are leased.",
+        description: "A whole simulator, for what a lane cannot do: try lane_start first to see, tap and type in an app (about 37 MB per copy instead of 0.7 to 3 GB). Lease when you need system alerts or permission prompts, push, URL opens, extensions or widgets, the software keyboard, Metal or video content, gestures beyond tap, a separate Keychain or data container, an app kind not tested in a lane (Flutter, React Native, Unity), or your own tools (xcodebuild test, simctl). Get a light, running simulator for this agent instead of booting your own. Reuses a free booted pool simulator (seconds), boots a shut-down one, or creates one (about 1 to 2 min). The lease ends at release, after ttl, or when the owner process exits (pid, else the caller). When the Mac itself is short of memory the result comes at once with status \"refused\", reason \"memory\", what uses the memory (simulators, largestApps) and nextStep; pass waitForMemory to wait instead. Behind other agents' simulators that are still starting it waits up to 5m in a first-come queue (reason \"queue\" if that runs out). Only simulators fast-ios created are leased.",
         input_schema: input_schema::<LeaseArgs>,
         output_schema: out::lease,
         hints: CHANGES,
@@ -190,7 +263,7 @@ static TOOLS: &[ToolSpec] = &[
     ToolSpec {
         name: "shot",
         title: "Screenshot an app screen with its accessibility tree",
-        description: "Read first: the accessibility tree works only for simulators in the default device set (xcodebuild cannot see a custom set, so with deviceSet the result has a screenshot and treeStatus \"unavailable\"). Visual proof of a UI change in one call: uses the given simulator, else a running light one, else starts a stopped iPhone light; installs the app only if the build changed; relaunches it; opens url (and taps Open on iOS's \"Open in …?\" prompt); waits for the screen to settle (default at most 6 s; a spinner or other animation in under 1% of the screen is ignored, see screenStability) or for wait text; returns the PNG path, the accessibility tree as text (type, label, id, value, frame in points) and step timings. The tree takes 10 to 25 s (XCTest via xcodebuild); noTree=true skips it.",
+        description: "For a screenshot of an app in a lane, use lane_shot (about 0.1 s) and lane_tree; use shot on a whole simulator from run or lease. Read first: the accessibility tree works only for simulators in the default device set (xcodebuild cannot see a custom set, so with deviceSet the result has a screenshot and treeStatus \"unavailable\"). Visual proof of a UI change in one call: uses the given simulator, else a running light one, else starts a stopped iPhone light; installs the app only if the build changed; relaunches it; opens url (and taps Open on iOS's \"Open in …?\" prompt); waits for the screen to settle (default at most 6 s; a spinner or other animation in under 1% of the screen is ignored, see screenStability) or for wait text; returns the PNG path, the accessibility tree as text (type, label, id, value, frame in points) and step timings. The tree takes 10 to 25 s (XCTest via xcodebuild); noTree=true skips it.",
         input_schema: input_schema::<ShotArgs>,
         output_schema: out::shot,
         hints: CHANGES,
@@ -199,7 +272,7 @@ static TOOLS: &[ToolSpec] = &[
     ToolSpec {
         name: "run",
         title: "Run an app on a light simulator",
-        description: "The one call to try an app: lease a simulator from the fast-ios pool (reuses a free booted one, else boots or creates one), make it light for the app, install, launch, and return the UDID. When the Mac is short of memory it answers at once with error code memory_pressure, what uses the memory and the choices (reuse a running simulator with simulator, start anyway with maxPressure warning, or shut one down); pass waitForMemory to wait instead. Without app, finds the newest simulator build for the project in folder (Xcode DerivedData, ios/build, build/). For a project folder, the app cache reuses a stored build when the project's fingerprint matches (Expo: native inputs only, so JavaScript changes still hit); with build, a miss runs that command once, stores the app, and other agents missing on the same fingerprint wait for it (see appCache in the result and the apps tool). The lease ends after ttl or when your process exits; end it early with release.",
+        description: "To try an app on a whole simulator: lane_start is lighter and faster for seeing, tapping and typing (one copy in a shared simulator); use run when a lane cannot do it (system alerts, push, URL opens, extensions, keyboard, Metal, gestures beyond tap). Leases a simulator from the fast-ios pool (reuses a free booted one, else boots or creates one), make it light for the app, install, launch, and return the UDID. When the Mac is short of memory it answers at once with error code memory_pressure, what uses the memory and the choices (reuse a running simulator with simulator, start anyway with maxPressure warning, or shut one down); pass waitForMemory to wait instead. Without app, finds the newest simulator build for the project in folder (Xcode DerivedData, ios/build, build/). For a project folder, the app cache reuses a stored build when the project's fingerprint matches (Expo: native inputs only, so JavaScript changes still hit); with build, a miss runs that command once, stores the app, and other agents missing on the same fingerprint wait for it (see appCache in the result and the apps tool). The lease ends after ttl or when your process exits; end it early with release.",
         input_schema: input_schema::<RunArgs>,
         output_schema: out::run,
         hints: CHANGES,
@@ -280,6 +353,13 @@ pub async fn dispatch<B: ToolBackend>(
         "apps" => call!(apps, AppsArgs),
         "pool" => call!(pool, PoolArgs),
         "doctor" => call!(doctor, DoctorArgs),
+        "lane_start" => backend.lane(LaneCall::Start(decode(name, arguments)?), cx).await,
+        "lane_list" => backend.lane(LaneCall::List(decode(name, arguments)?), cx).await,
+        "lane_shot" => backend.lane(LaneCall::Shot(decode(name, arguments)?), cx).await,
+        "lane_tree" => backend.lane(LaneCall::Tree(decode(name, arguments)?), cx).await,
+        "lane_tap" => backend.lane(LaneCall::Tap(decode(name, arguments)?), cx).await,
+        "lane_type" => backend.lane(LaneCall::Type(decode(name, arguments)?), cx).await,
+        "lane_stop" => backend.lane(LaneCall::Stop(decode(name, arguments)?), cx).await,
         _ => Err(FiosError::usage(format!("Unknown tool: {name}."))),
     }
 }
@@ -409,13 +489,34 @@ mod tests {
     }
 
     #[test]
-    fn sixteen_tools_in_swift_order() {
+    fn lane_tools_first_then_swift_order() {
         let names: Vec<&str> = all().iter().map(|t| t.name).collect();
         assert_eq!(
             names,
             [
-                "status", "profile", "slim", "off", "measure", "catalog", "lease", "release", "leases", "heal",
-                "repairs", "shot", "run", "apps", "pool", "doctor"
+                "lane_start",
+                "lane_shot",
+                "lane_tree",
+                "lane_tap",
+                "lane_type",
+                "lane_list",
+                "lane_stop",
+                "status",
+                "profile",
+                "slim",
+                "off",
+                "measure",
+                "catalog",
+                "lease",
+                "release",
+                "leases",
+                "heal",
+                "repairs",
+                "shot",
+                "run",
+                "apps",
+                "pool",
+                "doctor"
             ]
         );
     }

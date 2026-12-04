@@ -462,6 +462,10 @@ pub async fn refusal(
     r.simulators = advice.simulators;
     r.largest_apps = advice.largest_apps;
     r.next_step = advice.next_step;
+    // A lane needs no new simulator: about 37 MB in one that already runs.
+    r.next_step.push_str(
+        " To see, tap and type in the app, a lane needs no new simulator: `fast-ios lane start <app> --sim <udid of a running simulator>`.",
+    );
     if req.memory_wait < 1.0 {
         r.next_step
             .push_str(" Or wait for memory with `--wait-for-memory 5m` (a line about every 30 s while it waits).");

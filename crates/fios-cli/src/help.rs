@@ -60,7 +60,7 @@ fn extra_summary(name: &str) -> Option<&'static str> {
     }
 }
 
-pub const EVERYDAY: [&str; 6] = ["on", "off", "status", "run", "shot", "doctor"];
+pub const EVERYDAY: [&str; 7] = ["lane", "on", "off", "status", "run", "shot", "doctor"];
 
 /// `fast-ios help`: the commands in two groups. `width` is the terminal's
 /// (summaries wrap under their column); None keeps each on one line.
@@ -107,6 +107,12 @@ const SHOT_USAGE: &str = r#"  fast-ios shot --app <app|folder> [--udid <simulato
 const USAGE_HEAD: &str = r#"fast-ios: lighter iOS simulators, with the services your app needs and nothing else.
 
 USAGE
+  fast-ios lane start <app|bundle id> [--count N] [--sim <udid>]
+  fast-ios lane shot|tree|tap|type|stop [--lane <id>] ...
+      Run copies of the app inside one shared simulator, each with its own
+      screen, state and input; then screenshot, read, tap and type in each.
+      The first choice for agents. Lease a whole simulator for alerts,
+      push, URL opens, extensions, the keyboard, Metal or gestures.
   fast-ios run [--app <app|folder>] [--url <url>] [--headless]
       Get a light simulator, install and open the app, show the Simulator
       window, print the UDID. With no --app, uses the newest simulator build
@@ -185,8 +191,10 @@ pub fn full_usage() -> String {
 
 /// `fast-ios help --json`.
 pub fn help_json() -> serde_json::Value {
-    let mut json_commands: Vec<String> = crate::tools::names().iter().map(|s| s.to_string()).collect();
-    json_commands.extend(["watch", "help", "bench", "update"].map(String::from));
+    // The lane tools are the subcommands of `lane`.
+    let mut json_commands: Vec<String> =
+        crate::tools::names().iter().filter(|s| !s.starts_with("lane_")).map(|s| s.to_string()).collect();
+    json_commands.extend(["lane", "watch", "help", "bench", "update"].map(String::from));
     serde_json::json!({
         "schemaVersion": fios_core::SCHEMA_VERSION,
         "usage": full_usage(),
