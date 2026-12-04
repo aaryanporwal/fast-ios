@@ -30,9 +30,11 @@ fn dispatched() -> BTreeSet<String> {
         }
     }
     // Not user commands: help itself, and the hidden ones (checked below).
-    for hidden in ["help", "_agent", "daemon", "events", "lane"] {
+    for hidden in ["help", "_agent", "daemon", "events"] {
         names.remove(hidden);
     }
+    // The lane tools are the subcommands of `fast-ios lane`.
+    names.retain(|n| !n.starts_with("lane_"));
     names
 }
 
@@ -65,7 +67,7 @@ fn every_dispatched_command_is_in_the_help_table_and_help_prints_it() {
 #[test]
 fn hidden_commands_have_help_but_stay_out_of_the_listing() {
     let listing = run(&["help"]).out;
-    for hidden in ["_agent", "daemon", "events", "lane"] {
+    for hidden in ["_agent", "daemon", "events"] {
         let r = run(&[hidden, "--help"]);
         assert_eq!(r.status, 0, "{hidden}: {}", r.err);
         assert!(r.out.starts_with(&format!("fast-ios {hidden}")), "{hidden}: {}", r.out);

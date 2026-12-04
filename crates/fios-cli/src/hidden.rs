@@ -2,9 +2,8 @@
 //! background helper's entry point and the daemon's. They take the global
 //! options, and `--help` explains them.
 //!
-//! `daemon`, `events` and `lane` stay out of the listed help until the docs give
-//! them a place: adding them to the command table would change the golden
-//! `fast-ios help` and `help --json` output of 0.4.2.
+//! `daemon` and `events` stay out of the listed help until the docs give
+//! them a place.
 
 use std::sync::OnceLock;
 
@@ -44,27 +43,6 @@ pub fn commands() -> &'static [CommandSpec] {
                 options: vec![],
                 examples: vec!["fast-ios events", "fast-ios events --json | jq ."],
                 positional: None,
-            },
-            CommandSpec {
-                name: "lane",
-                synopsis: "fast-ios lane start|list|shot|tree|tap|type|stop [...]",
-                summary: "Run several copies of one app at once in one booted simulator, each with its own screen, state and input.",
-                details: "`lane start <app.app | bundle id> [--count N]` spawns the app's own executable with an agent injected; each copy gets its own HOME and an offscreen window that is never suspended. Then `shot [--out file.png]`, `tree`, `tap <x> <y>` or `tap --id <identifier>` / `--label <label>`, and `type <text>` act on one lane (--lane <id>, or the only one running). `stop [--lane <id> | --all]`. No app code changes. Not covered: system alerts, the keyboard, push, URL opens, extensions; see docs/lanes.md.".into(),
-                options: vec![
-                    Opt { flag: "--sim", value: Some("udid"), help: "The booted simulator. Default: booted.".into() },
-                    Opt { flag: "--count", value: Some("n"), help: "With start: how many copies to start at once. Default: 1.".into() },
-                    Opt { flag: "--lane", value: Some("id"), help: "The lane to act on. Default: the only one running.".into() },
-                    Opt { flag: "--out", value: Some("path"), help: "With shot: where to write the PNG. Default: screen.png in the lane folder.".into() },
-                    Opt { flag: "--id", value: Some("identifier"), help: "With tap: the accessibility identifier to tap.".into() },
-                    Opt { flag: "--label", value: Some("label"), help: "With tap: the accessibility label to tap.".into() },
-                    Opt { flag: "--all", value: None, help: "With stop: stop every lane.".into() },
-                ],
-                examples: vec![
-                    "fast-ios lane start build/MyApp.app --count 4",
-                    "fast-ios lane tap --lane l-1a2b3c4d --id incrementButton",
-                    "fast-ios lane shot --lane l-1a2b3c4d --out /tmp/l1.png",
-                ],
-                positional: Some("subcommand"),
             },
         ]
     })

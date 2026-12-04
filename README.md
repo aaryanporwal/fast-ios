@@ -10,7 +10,7 @@
 [![macOS 15+](https://img.shields.io/badge/macOS-15%2B-black?logo=apple)](#requirements)
 [![Claude Code: install the plugin](https://img.shields.io/badge/Claude_Code-install_the_plugin-D97757)](#for-coding-agents)
 
-[Install](#install) · [Quick start](#quick-start) · [For agents](#for-coding-agents) · [Docs](#documentation)
+[Lanes](#lanes-your-app-without-a-simulator-each) · [Install](#install) · [Quick start](#quick-start) · [For agents](#for-coding-agents) · [Docs](#documentation)
 
 <img src="docs/demo/fast-ios-demo.gif" width="880" alt="Terminal: an iPhone 18 Pro simulator running full uses 3,108 MB; fast-ios on; after a restart the same simulator is light and uses 748 MB.">
 
@@ -20,11 +20,48 @@ fast-ios turns off the simulator services your app never touches (widgets,
 Siri, iCloud, Maps) before the simulator starts. If your app needs one, it
 comes back on in seconds. [How it works](docs/how-it-works.md).
 
+## Lanes: your app, without a simulator each
+
+```bash
+fast-ios lane start build/MyApp.app --count 4   # 4 copies of the app in one shared simulator
+fast-ios lane tap --lane <id> --id loginButton
+fast-ios lane shot --lane <id> --out screen.png
+fast-ios lane stop --all
+```
+
+A lane is a copy of your app inside one shared simulator, with its own
+screen, state, taps and typing. The first `lane start` leases that
+simulator; later ones reuse it. No app changes. Agents get the same as MCP
+tools (`lane_start`, `lane_tap`, …), and fast-ios tells them to try a lane
+before a simulator.
+
+Per agent, a lane uses 20x to 80x less memory than a lease, is ready 1.3x
+to 7.5x sooner than a lease that must start a simulator, and takes a
+screenshot 19x faster.
+
+| | A lane | A fast-ios lease | Improvement |
+|---|---|---|---|
+| Memory | **~37 MB** per copy: 28 MB in the simulator (4 lanes took a settled simulator from 2,961 to 3,072 MB) and 9 MB for its `simctl spawn` process on the Mac | 732–2,961 MB per simulator, idle | **20x to 80x less** (732 MB / 37 MB to 2,961 MB / 37 MB) |
+| Ready | **3.3–5.6 s** to first window (SwiftUI app), 1.7–2.8 s (UIKit apps), on a running simulator | 1.0 s from a booted pool simulator; 7.5–42 s when one must start | **1.3x to 7.5x sooner** than a lease that must start a simulator (7.5 s / 5.6 s, 42 s / 5.6 s); a lease from a booted pool simulator is faster (1.0 s) |
+| Screenshot | **0.09 s** | 7.3 s repeat `fast-ios shot`; 1.7 s `simctl io screenshot` (iPad) | **19x faster** than `simctl io screenshot` (1.7 s / 0.09 s), **81x faster** than a repeat `fast-ios shot` (7.3 s / 0.09 s) |
+
+Apple M5, iOS 27.0, one SwiftUI app and two UIKit apps (scene delegate,
+app delegate only). [Raw output](docs/bench/2026-12-04-lanes.md).
+
+**Lease a whole simulator instead** (`fast-ios lease`, then `fast-ios shot`)
+for: system alerts and permission prompts, push, URL opens, extensions and
+widgets, the software keyboard, Metal or video content, gestures beyond a
+tap, a separate Keychain or data container per copy (lanes share them), and
+Flutter, React Native or Unity apps (not tested in a lane). Lanes use
+private UIKit API and turn on app accessibility in the simulator while they
+run. All caveats: [docs/lanes.md](docs/lanes.md).
+
 ## Features
 
 - **Light simulators:** about 830 MB instead of 2.8 GB, and 93 processes instead of 277
 - **Zero workflow change:** keep using Xcode, Expo, `simctl` or your agent
 - **Self-repair:** a service your app calls is turned back on for that app
+- **Lanes:** copies of your app in one shared simulator, about 37 MB each
 - **Built for agents:** a shared simulator pool, `--json` everywhere, MCP server and Claude Code plugin
 - **Menu-bar app:** one switch to keep every simulator light
 
@@ -70,11 +107,7 @@ claude plugin marketplace add aaryanporwal/fast-ios
 claude plugin install fast-ios@fast-ios
 ```
 
-Several agents, one simulator: `fast-ios lane start MyApp.app --count 4` runs
-four copies of the app at once, each with its own screen, state, taps and
-typing, for about 28 MB per copy (4 copies added 111 MB to the simulator) instead
-of a simulator each. No app changes.
-Caveats first: [docs/lanes.md](docs/lanes.md).
+Several agents, one simulator: start with [lanes](#lanes-your-app-without-a-simulator-each).
 
 Codex, `AGENTS.md` and leases: [docs/agents.md](docs/agents.md).
 

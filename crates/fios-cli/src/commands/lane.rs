@@ -1,36 +1,120 @@
 //! `fast-ios lane start|list|shot|tree|tap|type|stop`: several copies of
-//! one app in one booted simulator. The work is in fios-lane.
+//! one app in one simulator. Each subcommand runs the MCP lane tool of the
+//! same name (`lane_start` …), so the CLI and agents share one path; this
+//! file maps the words to the tool's arguments and prints the result.
 
-use std::path::PathBuf;
-
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use fios_core::{FiosError, Result};
-use fios_lane::Lane;
 
 use crate::context::Ctx;
 use crate::errors::exit;
-use crate::{args, output};
+use crate::{args, engine, output};
 
-fn lane_json(l: &Lane) -> Value {
-    let mut v = serde_json::to_value(l).unwrap_or(Value::Null);
-    if let Some(m) = v.as_object_mut() {
-        m.insert("alive".into(), Value::Bool(l.alive()));
-    }
-    v
+fn s<'a>(v: &'a Value, key: &str) -> &'a str {
+    v.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
-fn lane_line(l: &Lane) -> String {
-    let state = if l.alive() { "running" } else { "stopped" };
-    format!("{} · {state} · {} · pid {} · {} · first window in {} s", l.id, l.bundle_id, l.pid, l.udid, l.start_seconds)
+fn lane_line(l: &Value) -> String {
+    let state = if l.get("alive").and_then(Value::as_bool) == Some(true) { "running" } else { "stopped" };
+    format!(
+        "{} · {state} · {} · pid {} · {} · first window in {} s",
+        s(l, "id"),
+        s(l, "bundleId"),
+        l.get("pid").and_then(Value::as_i64).unwrap_or(0),
+        s(l, "udid"),
+        l.get("startSeconds").and_then(Value::as_f64).unwrap_or(0.0)
+    )
 }
 
-fn print(ctx: &Ctx, v: Value, text: String) {
-    if ctx.json {
-        output::json(&v);
-    } else {
-        output::line(text);
-    }
+fn lanes_of(v: &Value) -> Vec<Value> {
+    v.get("lanes").and_then(Value::as_array).cloned().unwrap_or_default()
+}
+
+/// The tool name and its arguments for `lane <sub> …`.
+fn tool_call(sub: &str, rest: &[String], f: &args::Parsed) -> Result<(&'static str, Map<String, Value>)> {
+    let mut a = Map::new();
+    let lane = f.value("--lane");
+    let with_lane = |a: &mut Map<String, Value>| {
+        if let Some(l) = &lane {
+            a.insert("lane".into(), json!(l));
+        }
+    };
+    let tool = match sub {
+        "start" => {
+            let Some(app) = rest.first() else {
+                return Err(FiosError::usage("lane start needs an app: a .app folder or an installed bundle id"));
+            };
+            a.insert("app".into(), json!(app));
+            if let Some(sim) = f.value("--sim") {
+                a.insert("simulator".into(), json!(sim));
+            }
+            if let Some(n) = f.value("--count") {
+                let n: i64 = n
+                    .parse()
+                    .ok()
+                    .filter(|n| (1..=32).contains(n))
+                    .ok_or_else(|| FiosError::invalid(format!("--count must be a number from 1 to 32, not {n}")))?;
+                a.insert("count".into(), json!(n));
+            }
+            "lane_start"
+        }
+        "list" => "lane_list",
+        "shot" => {
+            with_lane(&mut a);
+            if let Some(out) = f.value("--out") {
+                a.insert("out".into(), json!(out));
+            }
+            "lane_shot"
+        }
+        "tree" => {
+            with_lane(&mut a);
+            "lane_tree"
+        }
+        "tap" => {
+            with_lane(&mut a);
+            match rest {
+                [x, y] => {
+                    let num = |w: &str, name: &str| {
+                        w.parse::<f64>().map_err(|_| FiosError::invalid(format!("{name} must be a number, not {w}")))
+                    };
+                    a.insert("x".into(), json!(num(x, "x")?));
+                    a.insert("y".into(), json!(num(y, "y")?));
+                }
+                [] => {}
+                _ => return Err(FiosError::usage("lane tap takes <x> <y> in points, or --id / --label")),
+            }
+            if let Some(id) = f.value("--id") {
+                a.insert("id".into(), json!(id));
+            }
+            if let Some(label) = f.value("--label") {
+                a.insert("label".into(), json!(label));
+            }
+            "lane_tap"
+        }
+        "type" => {
+            with_lane(&mut a);
+            if rest.is_empty() {
+                return Err(FiosError::usage("lane type needs the text to type"));
+            }
+            a.insert("text".into(), json!(rest.join(" ")));
+            "lane_type"
+        }
+        "stop" => {
+            if f.has("--all") {
+                a.insert("all".into(), json!(true));
+            } else {
+                with_lane(&mut a);
+            }
+            "lane_stop"
+        }
+        other => {
+            return Err(FiosError::usage(format!(
+                "lane has no subcommand {other}: use start, list, shot, tree, tap, type or stop"
+            )));
+        }
+    };
+    Ok((tool, a))
 }
 
 pub async fn run(ctx: &Ctx, words: &[String]) -> Result<i32> {
@@ -39,135 +123,84 @@ pub async fn run(ctx: &Ctx, words: &[String]) -> Result<i32> {
     let Some(sub) = pos.first().cloned() else {
         return Err(FiosError::usage("lane needs a subcommand: start, list, shot, tree, tap, type or stop"));
     };
-    let rest: Vec<String> = pos[1..].to_vec();
-    let pick = || fios_lane::find(f.value("--lane").as_deref());
-    match sub.as_str() {
-        "start" => {
-            let Some(app) = rest.first().cloned() else {
-                return Err(FiosError::usage("lane start needs an app: a .app folder or an installed bundle id"));
-            };
-            let dev = fios_sim::simctl::resolve(f.value("--sim").as_deref().unwrap_or("booted")).await?;
-            if dev.state != "Booted" {
-                return Err(FiosError::with_next_step(
-                    "simulatorNotBooted",
-                    format!("{} is {}, and a lane needs a booted simulator", dev.udid, dev.state),
-                    "Lease one with `fast-ios lease`, then pass --sim <udid>.",
-                ));
+    let (tool, arguments) = tool_call(&sub, &pos[1..], &f)?;
+    let progress: Option<engine::Log<'_>> = if tool == "lane_start" { Some(&output::progress) } else { None };
+    let r = match engine::tool(ctx, tool, arguments, progress).await {
+        Ok(r) => r,
+        // In text, say the next step too (such as the lease to use instead).
+        Err(e) if !ctx.json => {
+            let next = e.body().get("nextStep").and_then(Value::as_str).map(str::to_string);
+            let Some(next) = next else { return Err(e) };
+            output::error(&format!("{e}\nNext: {next}"));
+            return Ok(e.exit_code());
+        }
+        Err(e) => return Err(e),
+    };
+    if ctx.json {
+        output::json(&r);
+        return Ok(exit::OK);
+    }
+    match tool {
+        "lane_start" => {
+            let mut lines: Vec<String> = lanes_of(&r).iter().map(lane_line).collect();
+            match s(&r, "simulatorSource") {
+                "leased" => {
+                    lines.push(format!("Leased {} for lanes; later `lane start` calls reuse it.", s(&r, "simulator")))
+                }
+                "shared" => lines.push(format!("On the lanes simulator {}.", s(&r, "simulator"))),
+                _ => {}
             }
-            let count: usize = match f.value("--count") {
-                Some(n) => n
-                    .parse()
-                    .ok()
-                    .filter(|n| (1..=32).contains(n))
-                    .ok_or_else(|| FiosError::invalid(format!("--count must be a number from 1 to 32, not {n}")))?,
-                None => 1,
-            };
-            // The agent compiles once; do it before the copies race for it.
-            fios_lane::ensure_agent().await?;
-            let app = fios_lane::prepare(&dev.udid, &app).await?;
-            let safe_top = fios_lane::calibrate(&dev.udid, &app).await;
-            fios_lane::remember_accessibility(&dev.udid).await;
-            let mut set = tokio::task::JoinSet::new();
-            for _ in 0..count {
-                let (udid, app) = (dev.udid.clone(), app.clone());
-                set.spawn(async move { fios_lane::start(&udid, &app, safe_top).await });
-            }
-            let mut lanes = Vec::new();
-            let mut first_err = None;
-            while let Some(r) = set.join_next().await {
-                match r {
-                    Ok(Ok(l)) => lanes.push(l),
-                    Ok(Err(e)) => first_err = first_err.or(Some(e)),
-                    Err(e) => first_err = first_err.or(Some(FiosError::internal(e.to_string()))),
+            output::line(lines.join("\n"));
+            for key in ["failed", "warning"] {
+                if !s(&r, key).is_empty() {
+                    output::error(s(&r, key));
                 }
             }
-            if let Some(e) = first_err
-                && lanes.is_empty()
-            {
-                return Err(e);
-            }
-            lanes.sort_by(|a, b| a.started_at.cmp(&b.started_at));
-            let lines: Vec<String> = lanes.iter().map(lane_line).collect();
-            print(
-                ctx,
-                json!({"schemaVersion": fios_core::SCHEMA_VERSION, "lanes": lanes.iter().map(lane_json).collect::<Vec<_>>()}),
-                lines.join("\n"),
-            );
         }
-        "list" => {
-            let all = fios_lane::list();
-            let text = if all.is_empty() {
-                "No lanes. Start one with `fast-ios lane start <app>`.".to_string()
+        "lane_list" => {
+            let lanes = lanes_of(&r);
+            let mut lines: Vec<String> = if lanes.is_empty() {
+                vec!["No lanes. Start one with `fast-ios lane start <app>`.".to_string()]
             } else {
-                all.iter().map(lane_line).collect::<Vec<_>>().join("\n")
+                lanes.iter().map(lane_line).collect()
             };
-            print(
-                ctx,
-                json!({"schemaVersion": fios_core::SCHEMA_VERSION, "lanes": all.iter().map(lane_json).collect::<Vec<_>>()}),
-                text,
-            );
+            if !s(&r, "sharedSimulator").is_empty() {
+                lines.push(format!("Lanes simulator: {}", s(&r, "sharedSimulator")));
+            }
+            output::line(lines.join("\n"));
         }
-        "shot" => {
-            let lane = pick()?;
-            let out =
-                f.value("--out").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(&lane.dir).join("screen.png"));
-            let v = fios_lane::shot(&lane, &out).await?;
-            let path = v.get("path").and_then(Value::as_str).unwrap_or_default().to_string();
-            print(ctx, v, path);
-        }
-        "tree" => {
-            let lane = pick()?;
-            let els = fios_lane::tree(&lane).await?;
+        "lane_shot" => output::line(s(&r, "path")),
+        "lane_tree" => {
+            let els = r.get("elements").and_then(Value::as_array).cloned().unwrap_or_default();
             let text = els
                 .iter()
                 .map(|e| {
-                    let s = |k: &str| e.get(k).and_then(Value::as_str).unwrap_or("").to_string();
                     let frame = e.get("frame").map(|f| f.to_string()).unwrap_or_default();
-                    let id = s("identifier");
+                    let id = s(e, "identifier");
                     let id = if id.is_empty() { String::new() } else { format!(" #{id}") };
-                    let value = s("value");
+                    let value = s(e, "value");
                     let value = if value.is_empty() { String::new() } else { format!(" = {value}") };
-                    format!("{}{id}{value} {frame}", s("label"))
+                    format!("{}{id}{value} {frame}", s(e, "label"))
                 })
                 .collect::<Vec<_>>()
                 .join("\n");
-            print(ctx, json!({"elements": els}), text);
+            output::line(text);
         }
-        "tap" => {
-            let lane = pick()?;
-            let point = match rest.as_slice() {
-                [x, y] => Some((
-                    x.parse::<f64>().map_err(|_| FiosError::invalid(format!("x must be a number, not {x}")))?,
-                    y.parse::<f64>().map_err(|_| FiosError::invalid(format!("y must be a number, not {y}")))?,
-                )),
-                [] => None,
-                _ => return Err(FiosError::usage("lane tap takes <x> <y> in points, or --id / --label")),
+        "lane_tap" => {
+            let via = match s(&r, "via") {
+                "" => "tap",
+                v => v,
             };
-            let query = f.value("--id").or_else(|| f.value("--label"));
-            let v = fios_lane::tap(&lane, point, query.as_deref()).await?;
-            let how = v.get("via").and_then(Value::as_str).unwrap_or("tap").to_string();
-            print(ctx, v, format!("Tapped ({how})."));
+            output::line(format!("Tapped ({via})."));
         }
-        "type" => {
-            let lane = pick()?;
-            if rest.is_empty() {
-                return Err(FiosError::usage("lane type needs the text to type"));
+        "lane_type" => output::line("Typed."),
+        _ => {
+            let n = r.get("stopped").and_then(Value::as_array).map_or(0, Vec::len);
+            let mut text = format!("Stopped {n} lane(s).");
+            if !s(&r, "released").is_empty() {
+                text += &format!(" Released the lanes simulator {}.", s(&r, "released"));
             }
-            let v = fios_lane::type_text(&lane, &rest.join(" ")).await?;
-            print(ctx, v, "Typed.".to_string());
-        }
-        "stop" => {
-            let lanes = if f.has("--all") { fios_lane::list() } else { vec![pick()?] };
-            for l in &lanes {
-                fios_lane::stop(l).await;
-            }
-            let ids: Vec<&str> = lanes.iter().map(|l| l.id.as_str()).collect();
-            print(ctx, json!({"stopped": ids}), format!("Stopped {} lane(s).", ids.len()));
-        }
-        other => {
-            return Err(FiosError::usage(format!(
-                "lane has no subcommand {other}: use start, list, shot, tree, tap, type or stop"
-            )));
+            output::line(text);
         }
     }
     Ok(exit::OK)

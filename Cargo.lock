@@ -1920,6 +1920,7 @@ dependencies = [
  "fios-fake",
  "fios-host",
  "fios-inspect",
+ "fios-lane",
  "fios-lease",
  "fios-mcp",
  "fios-ops",

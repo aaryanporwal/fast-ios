@@ -10,6 +10,7 @@ _fast_ios_sims() {
 _fast_ios() {
   local -a commands
   commands=(
+    'lane:Try this first\: run copies of your app in one shared simulator, each with its own screen, state and input.'
     'run:Open your app on a light simulator (finds the app, starts the simulator, installs, launches).'
     'slim:Make one simulator light for an app (an advanced form of `fast-ios on`).'
     'on:Keep every simulator light from now on.'
@@ -41,6 +42,21 @@ _fast_ios() {
     return
   fi
   case $words[2] in
+    lane)
+      _arguments -s \
+        '*--sim[With start: a booted simulator of your own. Default: the lanes simulator, leased on first use and then reused.]:udid: ' \
+        '*--count[With start: how many copies to start at once, 1 to 32. Default: 1.]:n: ' \
+        '*--lane[The lane to act on. Default: the only one running.]:id: ' \
+        '*--out[With shot: where to write the PNG. Default: screen.png in the lane folder.]:path:_files' \
+        '*--id[With tap: the accessibility identifier to tap.]:identifier: ' \
+        '*--label[With tap: the accessibility label to tap.]:label: ' \
+        '--all[With stop: stop every lane.]' \
+        '*--set[Use a custom CoreSimulator device set.]:path:_files' \
+        '--json[Print JSON on stdout (errors too).]' \
+        '--help[Show help for the command.]' \
+        '--no-color[Plain text, no colour (also NO_COLOR=1).]' \
+        '*:: :'
+      ;;
     run)
       _arguments -s \
         '*--app[Built .app, DerivedData folder, Build/Products or project folder.]:app|folder:_files' \

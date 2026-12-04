@@ -10,7 +10,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-static NSString *gDir; static UIWindowScene *gScene; static id gDelegate; static NSDate *gT0;
+static NSString *gDir; static UIWindowScene *gScene; static id gDelegate; static NSDate *gT0; static BOOL gLaunched;
 static void LOG(NSString *s) {
   NSString *line = [NSString stringWithFormat:@"%.3f %@\n", [[NSDate date] timeIntervalSince1970], s];
   NSString *p = [gDir stringByAppendingPathComponent:@"lane.log"];
@@ -177,6 +177,28 @@ static void Calibrate(int tries) {
   }
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ Calibrate(tries + 1); });
 }
+// An app without a scene manifest (UIKit app delegate only) never gets
+// application:didFinishLaunchingWithOptions: in a spawned process: UIKit
+// waits for SpringBoard to hand it a scene first. Give it our scene, call
+// the launch methods ourselves, and attach the window the delegate made.
+static void LegacyLaunch(void) {
+  UIApplication *app = UIApplication.sharedApplication;
+  if (gLaunched || gScene || app.connectedScenes.count) return;
+  if ([NSBundle.mainBundle objectForInfoDictionaryKey:@"UIApplicationSceneManifest"]) return;
+  SEL sel = NSSelectorFromString(@"_unassociatedWindowSceneForScreen:create:");
+  if (![UIWindowScene respondsToSelector:sel]) { LOG(@"error: no unassociated scene API"); return; }
+  gScene = ((id (*)(id, SEL, id, BOOL))objc_msgSend)(UIWindowScene.class, sel, UIScreen.mainScreen, YES);
+  id<UIApplicationDelegate> d = app.delegate;
+  @try {
+    if ([d respondsToSelector:@selector(application:willFinishLaunchingWithOptions:)]) [d application:app willFinishLaunchingWithOptions:@{}];
+    if ([d respondsToSelector:@selector(application:didFinishLaunchingWithOptions:)]) [d application:app didFinishLaunchingWithOptions:@{}];
+  } @catch (NSException *e) { LOG([NSString stringWithFormat:@"error: didFinishLaunching %@", e]); }
+  UIWindow *w = [d respondsToSelector:@selector(window)] ? [(id)d window] : nil;
+  if (!w) { LOG(@"error: the app delegate made no window"); return; }
+  w.windowScene = gScene; w.hidden = NO; [w makeKeyWindow];
+  FixSafeArea(w);
+  LOG([NSString stringWithFormat:@"legacy launch: scene ready after %.2fs window=%@", -[gT0 timeIntervalSinceNow], NSStringFromCGRect(w.bounds)]);
+}
 __attribute__((constructor)) static void LaneInit(void) {
   const char *d = getenv("FASTIOS_LANE_DIR"); if (!d) return;
   gT0 = [NSDate date]; gDir = @(d);
@@ -192,6 +214,8 @@ __attribute__((constructor)) static void LaneInit(void) {
   LOG([NSString stringWithFormat:@"loaded pid %d %@", getpid(), NSBundle.mainBundle.bundleIdentifier]);
   Serve([gDir stringByAppendingPathComponent:@"lane.sock"]);
   [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidFinishLaunchingNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
+    gLaunched = YES;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.05 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ MakeScene(); });
   }];
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ LegacyLaunch(); });
 }

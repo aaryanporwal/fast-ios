@@ -3,6 +3,475 @@
     {
       "annotations": {
         "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "The first choice for checking an app: start one or more copies of a built app (.app folder or installed bundle id), each with its own screen, state, HOME and input, in one shared simulator. Without simulator, fast-ios leases one simulator for lanes on first use and every later lane_start reuses it; pass simulator to use a booted one of your own. Returns each lane's id, pid and seconds to first window (2 to 6 s once the simulator runs). Then use lane_shot, lane_tree, lane_tap and lane_type with the lane id, and lane_stop when done. If the app does not draw in a lane, the error's nextStep gives the lease command to use instead. A lane is one copy of the app, started inside a simulator that is already running; it uses about 37 MB (28 MB in the simulator, 9 MB for its simctl process on the Mac) instead of a whole simulator (0.7 to 3 GB). Lease a whole simulator instead (the lease tool, then shot) for system alerts and permission prompts, push, URL opens, extensions and widgets, the software keyboard, Metal or video content, gestures beyond tap, a separate Keychain or data container, and app kinds not tested in a lane (Flutter, React Native, Unity, games).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "description": "A built simulator .app folder (installed first) or the bundle id of an installed app.",
+            "type": "string"
+          },
+          "count": {
+            "description": "How many copies to start at once, 1 to 32. Default 1.",
+            "type": "integer"
+          },
+          "simulator": {
+            "description": "The booted simulator to start the copies on: a UDID, a unique name, or \"booted\". Default: the simulator fast-ios leases for lanes, leased on first use and shared by every later lane_start.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "app"
+        ],
+        "type": "object"
+      },
+      "name": "lane_start",
+      "outputSchema": {
+        "properties": {
+          "failed": {
+            "description": "Why some copies did not start, when others did.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lanes": {
+            "items": {
+              "properties": {
+                "alive": {
+                  "description": "The pid still runs this lane's executable.",
+                  "type": "boolean"
+                },
+                "bundleId": {
+                  "type": "string"
+                },
+                "dir": {
+                  "description": "The lane's folder: socket, log, HOME.",
+                  "type": "string"
+                },
+                "executable": {
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The lane id, such as \"l-1a2b3c4d\": pass it as lane.",
+                  "type": "string"
+                },
+                "pid": {
+                  "description": "The app's process id.",
+                  "type": "integer"
+                },
+                "startSeconds": {
+                  "type": "number"
+                },
+                "startedAt": {
+                  "type": "string"
+                },
+                "udid": {
+                  "description": "The simulator the lane runs in.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "udid",
+                "bundleId",
+                "pid",
+                "dir",
+                "startSeconds",
+                "alive"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "simulator": {
+            "description": "The simulator the lanes run in.",
+            "type": "string"
+          },
+          "simulatorSource": {
+            "description": "\"given\" (simulator argument), \"shared\" (the lanes simulator, reused) or \"leased\" (leased now for lanes).",
+            "type": "string"
+          },
+          "warning": {
+            "description": "Set when the app is of a kind not tested in a lane; says what to use if it fails.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "simulator",
+          "simulatorSource",
+          "lanes"
+        ],
+        "type": "object"
+      },
+      "title": "Start the app in a lane (try this first)"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Draw the lane's window into a PNG (about 0.1 s) and return its path, size and scale. No status bar and no software keyboard are drawn; Metal and video layers are not captured.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "lane": {
+            "description": "The lane id from lane_start or lane_list, such as \"l-1a2b3c4d\". Default: the only lane running.",
+            "type": "string"
+          },
+          "out": {
+            "description": "Where to write the PNG. Default: screen.png in the lane's folder.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "lane_shot",
+      "outputSchema": {
+        "properties": {
+          "bytes": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "number"
+          },
+          "lane": {
+            "type": "string"
+          },
+          "path": {
+            "description": "The PNG.",
+            "type": "string"
+          },
+          "scale": {
+            "type": "number"
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "width": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "lane",
+          "path"
+        ],
+        "type": "object"
+      },
+      "title": "Screenshot a lane"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "The accessibility elements in the lane's window: label, identifier, value, traits and frame [x, y, width, height] in points. Read-only; answers in well under a second.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "lane": {
+            "description": "The lane id from lane_start or lane_list, such as \"l-1a2b3c4d\". Default: the only lane running.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "lane_tree",
+      "outputSchema": {
+        "properties": {
+          "elements": {
+            "description": "label, identifier, value, traits, frame [x, y, width, height] in points.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "lane": {
+            "type": "string"
+          },
+          "schemaVersion": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "lane",
+          "elements"
+        ],
+        "type": "object"
+      },
+      "title": "Read a lane's accessibility tree"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Tap the element with this accessibility id or label, or the point x, y (in points). A text field gets focus; a control gets its touch-up action; other elements get their accessibility activation. Only taps: no swipes, long presses or other gestures.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Accessibility identifier of the element to tap.",
+            "type": "string"
+          },
+          "label": {
+            "description": "Accessibility label of the element to tap, when it has no identifier.",
+            "type": "string"
+          },
+          "lane": {
+            "description": "The lane id from lane_start or lane_list, such as \"l-1a2b3c4d\". Default: the only lane running.",
+            "type": "string"
+          },
+          "x": {
+            "description": "x of the point to tap, in points. Give x and y instead of id or label.",
+            "type": "number"
+          },
+          "y": {
+            "description": "y of the point to tap, in points.",
+            "type": "number"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "lane_tap",
+      "outputSchema": {
+        "properties": {
+          "lane": {
+            "type": "string"
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "via": {
+            "description": "focus (text field), control (touch-up action) or accessibility (activation).",
+            "type": "string"
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "lane",
+          "via"
+        ],
+        "type": "object"
+      },
+      "title": "Tap in a lane"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Insert text into the focused text field of the lane (tap the field with lane_tap first). No software keyboard is involved.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "lane": {
+            "description": "The lane id from lane_start or lane_list, such as \"l-1a2b3c4d\". Default: the only lane running.",
+            "type": "string"
+          },
+          "text": {
+            "description": "The text to type into the focused text field (tap the field first).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "lane_type",
+      "outputSchema": {
+        "properties": {
+          "lane": {
+            "type": "string"
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "target": {
+            "description": "The class that took the text.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "lane"
+        ],
+        "type": "object"
+      },
+      "title": "Type into a lane"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Every lane: id, app, pid, simulator, whether it is still running, and seconds to its first window; plus the simulator fast-ios leased for lanes (sharedSimulator).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "lane_list",
+      "outputSchema": {
+        "properties": {
+          "lanes": {
+            "items": {
+              "properties": {
+                "alive": {
+                  "description": "The pid still runs this lane's executable.",
+                  "type": "boolean"
+                },
+                "bundleId": {
+                  "type": "string"
+                },
+                "dir": {
+                  "description": "The lane's folder: socket, log, HOME.",
+                  "type": "string"
+                },
+                "executable": {
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The lane id, such as \"l-1a2b3c4d\": pass it as lane.",
+                  "type": "string"
+                },
+                "pid": {
+                  "description": "The app's process id.",
+                  "type": "integer"
+                },
+                "startSeconds": {
+                  "type": "number"
+                },
+                "startedAt": {
+                  "type": "string"
+                },
+                "udid": {
+                  "description": "The simulator the lane runs in.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "udid",
+                "bundleId",
+                "pid",
+                "dir",
+                "startSeconds",
+                "alive"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "sharedSimulator": {
+            "description": "The simulator fast-ios leased for lanes, if any.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "lanes",
+          "sharedSimulator"
+        ],
+        "type": "object"
+      },
+      "title": "List lanes"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Stop one lane (lane) or every lane (all) and delete its folder and HOME. When the last lane stops, the simulator fast-ios leased for lanes is released (it stays booted for the next lease) and the simulator's accessibility setting is put back.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "description": "Stop every lane.",
+            "type": "boolean"
+          },
+          "lane": {
+            "description": "The lane id from lane_start or lane_list, such as \"l-1a2b3c4d\". Default: the only lane running.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "lane_stop",
+      "outputSchema": {
+        "properties": {
+          "released": {
+            "description": "The lanes simulator, released because no lane runs on it any more.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "stopped": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "stopped",
+          "released"
+        ],
+        "type": "object"
+      },
+      "title": "Stop lanes"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
         "idempotentHint": true,
         "openWorldHint": false,
         "readOnlyHint": true
@@ -727,7 +1196,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Get a light, running simulator for this agent instead of booting your own. Reuses a free booted pool simulator (seconds), boots a shut-down one, or creates one (about 1 to 2 min). The lease ends at release, after ttl, or when the owner process exits (pid, else the caller). When the Mac itself is short of memory the result comes at once with status \"refused\", reason \"memory\", what uses the memory (simulators, largestApps) and nextStep; pass waitForMemory to wait instead. Behind other agents' simulators that are still starting it waits up to 5m in a first-come queue (reason \"queue\" if that runs out). Only simulators fast-ios created are leased.",
+      "description": "A whole simulator, for what a lane cannot do: try lane_start first to see, tap and type in an app (about 37 MB per copy instead of 0.7 to 3 GB). Lease when you need system alerts or permission prompts, push, URL opens, extensions or widgets, the software keyboard, Metal or video content, gestures beyond tap, a separate Keychain or data container, an app kind not tested in a lane (Flutter, React Native, Unity), or your own tools (xcodebuild test, simctl). Get a light, running simulator for this agent instead of booting your own. Reuses a free booted pool simulator (seconds), boots a shut-down one, or creates one (about 1 to 2 min). The lease ends at release, after ttl, or when the owner process exits (pid, else the caller). When the Mac itself is short of memory the result comes at once with status \"refused\", reason \"memory\", what uses the memory (simulators, largestApps) and nextStep; pass waitForMemory to wait instead. Behind other agents' simulators that are still starting it waits up to 5m in a first-come queue (reason \"queue\" if that runs out). Only simulators fast-ios created are leased.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1595,7 +2064,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Read first: the accessibility tree works only for simulators in the default device set (xcodebuild cannot see a custom set, so with deviceSet the result has a screenshot and treeStatus \"unavailable\"). Visual proof of a UI change in one call: uses the given simulator, else a running light one, else starts a stopped iPhone light; installs the app only if the build changed; relaunches it; opens url (and taps Open on iOS's \"Open in …?\" prompt); waits for the screen to settle (default at most 6 s; a spinner or other animation in under 1% of the screen is ignored, see screenStability) or for wait text; returns the PNG path, the accessibility tree as text (type, label, id, value, frame in points) and step timings. The tree takes 10 to 25 s (XCTest via xcodebuild); noTree=true skips it.",
+      "description": "For a screenshot of an app in a lane, use lane_shot (about 0.1 s) and lane_tree; use shot on a whole simulator from run or lease. Read first: the accessibility tree works only for simulators in the default device set (xcodebuild cannot see a custom set, so with deviceSet the result has a screenshot and treeStatus \"unavailable\"). Visual proof of a UI change in one call: uses the given simulator, else a running light one, else starts a stopped iPhone light; installs the app only if the build changed; relaunches it; opens url (and taps Open on iOS's \"Open in …?\" prompt); waits for the screen to settle (default at most 6 s; a spinner or other animation in under 1% of the screen is ignored, see screenStability) or for wait text; returns the PNG path, the accessibility tree as text (type, label, id, value, frame in points) and step timings. The tree takes 10 to 25 s (XCTest via xcodebuild); noTree=true skips it.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1915,7 +2384,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "The one call to try an app: lease a simulator from the fast-ios pool (reuses a free booted one, else boots or creates one), make it light for the app, install, launch, and return the UDID. When the Mac is short of memory it answers at once with error code memory_pressure, what uses the memory and the choices (reuse a running simulator with simulator, start anyway with maxPressure warning, or shut one down); pass waitForMemory to wait instead. Without app, finds the newest simulator build for the project in folder (Xcode DerivedData, ios/build, build/). For a project folder, the app cache reuses a stored build when the project's fingerprint matches (Expo: native inputs only, so JavaScript changes still hit); with build, a miss runs that command once, stores the app, and other agents missing on the same fingerprint wait for it (see appCache in the result and the apps tool). The lease ends after ttl or when your process exits; end it early with release.",
+      "description": "To try an app on a whole simulator: lane_start is lighter and faster for seeing, tapping and typing (one copy in a shared simulator); use run when a lane cannot do it (system alerts, push, URL opens, extensions, keyboard, Metal, gestures beyond tap). Leases a simulator from the fast-ios pool (reuses a free booted one, else boots or creates one), make it light for the app, install, launch, and return the UDID. When the Mac is short of memory it answers at once with error code memory_pressure, what uses the memory and the choices (reuse a running simulator with simulator, start anyway with maxPressure warning, or shut one down); pass waitForMemory to wait instead. Without app, finds the newest simulator build for the project in folder (Xcode DerivedData, ios/build, build/). For a project folder, the app cache reuses a stored build when the project's fingerprint matches (Expo: native inputs only, so JavaScript changes still hit); with build, a miss runs that command once, stores the app, and other agents missing on the same fingerprint wait for it (see appCache in the result and the apps tool). The lease ends after ttl or when your process exits; end it early with release.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {

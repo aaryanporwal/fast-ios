@@ -42,7 +42,7 @@ pub static SUPPORTED_VERSIONS: [ProtocolVersion; 4] = [
     ProtocolVersion::V_2024_11_05,
 ];
 
-pub const INSTRUCTIONS: &str = "fast-ios makes iOS simulators lighter by turning off the simulator services an app does not need (about 2.8 GB to 0.8 GB per simulator). Typical flow: status to pick a simulator you created, profile to preview, slim with the built app, then build and test as usual. If a feature stops working on a slim simulator, slim again with keep=[label] (labels are in catalog), or off to restore stock. Never slim, reboot or delete a simulator you did not create: someone else may be using it.";
+pub const INSTRUCTIONS: &str = "To see, tap and type in an app, start with lane_start: a copy of the app in one shared simulator (about 37 MB), then lane_shot, lane_tree, lane_tap, lane_type and lane_stop. Lease a whole simulator (lease, run, shot) only for what a lane cannot do: system alerts and permission prompts, push, URL opens, extensions and widgets, the software keyboard, Metal or video, gestures beyond tap, a separate Keychain or data container, or Flutter, React Native and Unity apps. fast-ios also makes iOS simulators lighter by turning off the simulator services an app does not need (about 2.8 GB to 0.8 GB per simulator). Typical flow: status to pick a simulator you created, profile to preview, slim with the built app, then build and test as usual. If a feature stops working on a slim simulator, slim again with keep=[label] (labels are in catalog), or off to restore stock. Never slim, reboot or delete a simulator you did not create: someone else may be using it.";
 
 /// The fast-ios MCP server for one client connection (one stdio session or
 /// one Streamable HTTP session). Create one per connection; the backend is

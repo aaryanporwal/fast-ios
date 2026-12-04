@@ -385,6 +385,10 @@ impl ToolBackend for DirectBackend {
     async fn doctor(&self, _args: DoctorArgs, cx: ToolContext) -> ToolResult<DoctorOutput> {
         scoped(&cx, async { Ok(fios_ops::doctor::run(None).await) }).await
     }
+
+    async fn lane(&self, call: LaneCall, cx: ToolContext) -> ToolResult<serde_json::Value> {
+        crate::lanes::call(self, call, cx).await
+    }
 }
 
 impl ResourceBackend for DirectBackend {

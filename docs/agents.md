@@ -11,7 +11,12 @@ its shell.
 
 Which command to use:
 
-- **`run`** when the agent runs your app. It finds the build, gets a light
+- **`lane start`** first, when the agent needs to see, tap and type in
+  your app. It starts a copy of the app inside one shared simulator, with
+  its own screen, state and input, for about 37 MB instead of a whole
+  simulator. See [Lanes](#lanes-the-first-choice) below.
+- **`run`** when the agent runs your app on a whole simulator, for what a
+  lane cannot do. It finds the build, gets a light
   simulator, installs and launches the app, and prints the UDID.
 - **`lease`** when the agent installs and tests with its own tools, such as
   `xcodebuild test` or `simctl`. It only hands over a light, running
@@ -19,7 +24,16 @@ Which command to use:
 - **`release`** after either, to give the simulator back. It also goes back
   by itself when the agent exits or `--ttl` passes.
 
-By hand, the loop is three commands:
+With a lane, the loop is:
+
+```bash
+fast-ios lane start MyApp.app              # a copy of the app in the shared lanes simulator; prints its lane id
+fast-ios lane tap --lane <id> --id loginButton
+fast-ios lane shot --lane <id> --out /tmp/screen.png
+fast-ios lane stop --lane <id>             # the last stop gives the lanes simulator back
+```
+
+On a whole simulator, the loop is three commands:
 
 ```bash
 fast-ios run --app MyApp.app               # opens your app on a light simulator and prints its ID
@@ -45,6 +59,16 @@ Paste this into your project's `AGENTS.md` or `CLAUDE.md`:
 ## iOS simulator
 Get a simulator from fast-ios. Do not create or start your own.
 
+First choice, to see, tap and type in the app: a lane (one copy of the app
+in a shared simulator, no simulator of your own):
+fast-ios lane start <path to .app> --json        # gives a lane id
+fast-ios lane tap|type|tree|shot --lane <id> --json
+fast-ios lane stop --lane <id> --json            # when done
+
+Use a whole simulator instead for system alerts and permission prompts,
+push, URL opens, extensions and widgets, the software keyboard, Metal or
+video, gestures beyond tap, or when `lane start` fails (its nextStep says
+the command):
 UDID=$(fast-ios run --app <path to .app or project folder> --json | jq -r .udid)
 fast-ios shot --app <path to .app> --udid "$UDID" --json   # see the screen
 fast-ios release "$UDID"                                    # when done
@@ -103,7 +127,9 @@ files are in [`plugins/fast-ios`](../plugins/fast-ios).
 
 ### Codex and other agents: set up the MCP server and the skill
 
-The MCP server offers the same commands as tools: `run`, `doctor`, `lease`,
+The MCP server offers the lane tools (`lane_start`, `lane_shot`,
+`lane_tree`, `lane_tap`, `lane_type`, `lane_list`, `lane_stop`) first, then
+the same commands as tools: `run`, `doctor`, `lease`,
 `release`, `leases`, `heal`, `repairs`, `status`, `profile`, `slim`, `off`,
 `measure`, `catalog`, `shot`, `apps` and `pool`, each with a JSON Schema for
 input and output (`structuredContent`). It speaks MCP over stdio (JSON-RPC
@@ -264,13 +290,43 @@ fast-ios leases --json        # who holds what, the pool, the queue, memory
   start made to hang each round), all 3 agents launched the app in both
   rounds.
 
-## Lanes: one simulator, many copies of the app
+## Lanes: the first choice
 
-`fast-ios lane start MyApp.app --sim <UDID> --count 4` starts four copies
-of the app in one booted simulator. Each has its own screen, `HOME` and
-input: `lane shot`, `lane tree`, `lane tap --id <identifier>`, `lane type`.
-Give each agent a lane instead of a lease when they test the same app.
-What it costs and what does not work in a lane: [lanes.md](lanes.md).
+`fast-ios lane start MyApp.app` starts a copy of the app in a lane. The
+first `lane start` leases one simulator for lanes through the same pool as
+`lease`; every later `lane start`, from any agent, reuses it while its
+lease holds. `--count 4` starts four copies at once; `--sim <UDID>` uses a
+booted simulator you already have. Each copy has its own screen, `HOME` and
+input: `lane shot`, `lane tree`, `lane tap --id <identifier>` (or
+`--label`, or `<x> <y>`), `lane type`. `lane stop` stops one lane, `--all`
+every lane; when no lane is left, the lanes simulator is released (it stays
+running in the pool for the next lease). The MCP tools are `lane_start`,
+`lane_shot`, `lane_tree`, `lane_tap`, `lane_type`, `lane_list` and
+`lane_stop`.
+
+Measured on an Apple M5 (raw output in
+[bench/2026-12-04-lanes.md](bench/2026-12-04-lanes.md)): a lane takes
+about 28 MB in the simulator plus about 9 MB for its `simctl spawn`
+process on the Mac, against 732 to 2,961 MB for an idle simulator; its
+first window comes 1.7 to 5.6 s after `lane start` on a running
+simulator; a lane screenshot takes 0.09 s.
+
+Use `run` or `lease` instead when the task needs:
+
+- system alerts and permission prompts
+- push notifications
+- URL opens and deep links
+- app extensions and widgets
+- the software keyboard (`lane type` does not need it)
+- Metal or video content (not captured in a lane screenshot)
+- gestures beyond a tap (swipes, long presses, pinches)
+- a separate Keychain or data container per copy (lanes share them)
+- app kinds not tested in a lane: Flutter, React Native, Unity, games
+
+If `lane start` cannot get a window from the app within 60 s, it stops
+that copy and its error's `nextStep` gives the exact `lease` and `shot`
+commands. For a Flutter, React Native or Unity app, the result carries a
+`warning` with the same commands. More: [lanes.md](lanes.md).
 
 ## Shot: see the screen in one call
 

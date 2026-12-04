@@ -215,6 +215,14 @@ pub trait ToolBackend: Send + Sync + 'static {
     /// Long: boots up to `size` simulators.
     fn pool(&self, args: PoolArgs, cx: ToolContext) -> impl Future<Output = ToolResult<Self::Pool>> + Send;
     fn doctor(&self, args: DoctorArgs, cx: ToolContext) -> impl Future<Output = ToolResult<Self::Doctor>> + Send;
+    /// The lane tools. Lanes are processes on this Mac, so a backend runs
+    /// them in the calling process; only the lease behind `lane_start`
+    /// without a simulator goes through [`ToolBackend::lease`]. The default
+    /// refuses, for backends with no engine (stubs, test fakes).
+    fn lane(&self, call: LaneCall, cx: ToolContext) -> impl Future<Output = ToolResult<serde_json::Value>> + Send {
+        let _ = (call, cx);
+        async { Err(FiosError::app("Lanes are not available here: run `fast-ios lane` or the fast-ios MCP server.")) }
+    }
 }
 
 #[cfg(test)]

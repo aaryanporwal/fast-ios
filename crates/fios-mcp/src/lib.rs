@@ -1,6 +1,6 @@
 //! The fast-ios MCP server, on the rmcp SDK.
 //!
-//! - [`tools`]: the 16 tools (names, descriptions, schemas, annotations) and
+//! - [`tools`]: the 23 tools (names, descriptions, schemas, annotations) and
 //!   [`tools::dispatch`], shared with the CLI's `--json` commands.
 //! - [`backend::ToolBackend`]: one async method per tool, typed arguments
 //!   in, typed output or `FiosError` out, with a [`backend::ToolContext`]

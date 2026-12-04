@@ -2,6 +2,17 @@
 
 Back to the [README](../README.md). `fast-ios help` lists every command (except the two that go with [the daemon](#the-daemon)); `fast-ios <command> --help` explains one.
 
+## Lanes
+
+`fast-ios lane start <app.app | bundle id> [--count N] [--sim <udid>]`
+runs copies of your app inside one shared simulator, each with its own
+screen, state and input. Without `--sim`, the first `lane start` leases a
+simulator for lanes and later ones reuse it. `lane list`, `lane shot`,
+`lane tree`, `lane tap`, `lane type` and `lane stop` act on lanes; the last
+stop releases the lanes simulator. Each is also an MCP tool (`lane_start`
+…). It is listed first in `fast-ios help`. What it costs and when to lease
+instead: [lanes.md](lanes.md).
+
 ## Everyday
 
 - Every simulator becomes light at once. A stopped one gets its light

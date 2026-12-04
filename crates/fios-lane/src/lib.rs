@@ -248,6 +248,10 @@ pub async fn start(udid: &str, app: &str, safe_top: Option<f64>) -> Result<Lane>
     if let Some(top) = safe_top {
         env.push(("SIMCTL_CHILD_FASTIOS_LANE_SAFE_TOP".into(), top.to_string()));
     }
+    // `simctl spawn` stays on the Mac for the lane's whole life (about
+    // 9 MB): the app dies with it. Starting the app in the background from
+    // /bin/sh inside the simulator, so simctl could exit, did not work: the
+    // app never loaded.
     let args = vec!["simctl".to_string(), "spawn".to_string(), udid.to_string(), executable.clone()];
     if !shell::spawn_detached_with_env("/usr/bin/xcrun", &args, &env) {
         return Err(FiosError::internal("could not start xcrun simctl spawn"));
@@ -270,10 +274,21 @@ pub async fn start(udid: &str, app: &str, safe_top: Option<f64>) -> Result<Lane>
             break;
         }
         if t0.elapsed() > START_TIMEOUT {
+            // Stop the copy that started but drew nothing, so it does not
+            // run on unseen.
+            if let Ok(v) = call(&lane, "ping").await
+                && let Some(pid) = v.get("pid").and_then(Value::as_i64)
+            {
+                lane.pid = pid as i32;
+                if lane.alive() {
+                    fios_host::sys::kill(lane.pid, 15);
+                }
+            }
+            let _ = std::fs::remove_dir_all(&lane.dir);
             return Err(FiosError::with_next_step(
                 "laneTimeout",
-                format!("{} did not show a window within {} s", lane.bundle_id, START_TIMEOUT.as_secs()),
-                "Check that the app starts with `xcrun simctl launch`; a lane needs a UIKit or SwiftUI app.",
+                format!("{} did not show a window in a lane within {} s", lane.bundle_id, START_TIMEOUT.as_secs()),
+                lease_fallback(app),
             ));
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
@@ -281,6 +296,101 @@ pub async fn start(udid: &str, app: &str, safe_top: Option<f64>) -> Result<Lane>
     lane.start_seconds = (t0.elapsed().as_secs_f64() * 100.0).round() / 100.0;
     save(&lane)?;
     Ok(lane)
+}
+
+/// What to do when an app cannot run in a lane: lease a whole simulator.
+pub fn lease_fallback(app: &str) -> String {
+    let app = if app.contains(' ') { format!("\"{app}\"") } else { app.to_string() };
+    format!(
+        "Use a whole simulator instead: `fast-ios lease --app {app}`, then `fast-ios shot --app {app} --udid <udid from the lease>`."
+    )
+}
+
+/// Why `app` is a kind of app lanes were not tested with, when it is one:
+/// Flutter, React Native and Unity apps, found by the frameworks they ship.
+/// None for a bundle id or an app of a tested kind (SwiftUI, UIKit with a
+/// scene delegate, UIKit with an app delegate only).
+pub fn untested_kind(app: &str) -> Option<&'static str> {
+    let frameworks = Path::new(app).join("Frameworks");
+    let has = |name: &str| frameworks.join(name).exists();
+    if has("Flutter.framework") {
+        Some("a Flutter app")
+    } else if has("hermes.framework") || has("React.framework") || Path::new(app).join("main.jsbundle").exists() {
+        Some("a React Native app")
+    } else if has("UnityFramework.framework") {
+        Some("a Unity app")
+    } else {
+        None
+    }
+}
+
+/// Starts `count` lanes of `app` on the booted simulator `udid` at once:
+/// installs a .app once, measures the safe area once, remembers the
+/// accessibility setting, then starts the copies in parallel. Returns the
+/// lanes that started, oldest first; an error only when none did.
+pub async fn start_many(udid: &str, app: &str, count: usize) -> Result<Vec<Lane>> {
+    // The agent compiles once; do it before the copies race for it.
+    ensure_agent().await?;
+    let bundle_id = prepare(udid, app).await?;
+    let safe_top = calibrate(udid, &bundle_id).await;
+    remember_accessibility(udid).await;
+    let mut set = tokio::task::JoinSet::new();
+    for _ in 0..count {
+        let (udid, bundle_id) = (udid.to_string(), bundle_id.clone());
+        set.spawn(async move { start(&udid, &bundle_id, safe_top).await });
+    }
+    let mut lanes = Vec::new();
+    let mut first_err = None;
+    while let Some(r) = set.join_next().await {
+        match r {
+            Ok(Ok(l)) => lanes.push(l),
+            Ok(Err(e)) => first_err = first_err.or(Some(e)),
+            Err(e) => first_err = first_err.or(Some(FiosError::internal(e.to_string()))),
+        }
+    }
+    if lanes.is_empty() {
+        if !list().iter().any(|l| l.udid == udid && l.alive()) {
+            restore_accessibility(udid).await;
+        }
+        let e = first_err.unwrap_or_else(|| FiosError::internal("no lane started"));
+        // Name the app as the caller gave it in the lease command.
+        return Err(match e.code() {
+            "laneTimeout" => FiosError::with_next_step("laneTimeout", e.to_string(), lease_fallback(app)),
+            _ => e,
+        });
+    }
+    lanes.sort_by(|a, b| a.started_at.cmp(&b.started_at));
+    Ok(lanes)
+}
+
+/// A lane as JSON, with `alive`.
+pub fn to_json(l: &Lane) -> Value {
+    let mut v = serde_json::to_value(l).unwrap_or(Value::Null);
+    if let Some(m) = v.as_object_mut() {
+        m.insert("alive".into(), Value::Bool(l.alive()));
+    }
+    v
+}
+
+fn shared_file() -> PathBuf {
+    lanes_root().join("shared-simulator")
+}
+
+/// The simulator that `lane start` without a simulator leased for lanes,
+/// if it recorded one.
+pub fn shared_simulator() -> Option<String> {
+    std::fs::read_to_string(shared_file()).ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty())
+}
+
+/// Records the simulator leased for lanes.
+pub fn set_shared_simulator(udid: &str) {
+    let _ = std::fs::create_dir_all(lanes_root());
+    let _ = std::fs::write(shared_file(), udid);
+}
+
+/// Forgets the simulator leased for lanes.
+pub fn clear_shared_simulator() {
+    let _ = std::fs::remove_file(shared_file());
 }
 
 fn save(lane: &Lane) -> Result<()> {
