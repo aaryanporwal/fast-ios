@@ -53,6 +53,8 @@ mod popup;
 
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(target_os = "macos")]
+mod reveal;
 
 use raw_window_handle::HasWindowHandle;
 
@@ -290,6 +292,49 @@ pub fn add_menu_material(window: &impl HasWindowHandle, radius: f64, dark: Optio
     macos::add_menu_material(window, radius, dark);
     #[cfg(not(target_os = "macos"))]
     let _ = (window, radius, dark);
+}
+
+/// The logo's size when the hole of [`play_reveal`] opens, as a part of
+/// [`Reveal::logo_width`]: the size to draw the colour logo in the content.
+pub const REVEAL_DIP_SCALE: f64 = 0.9;
+
+/// A logo intro over a window, for [`play_reveal`].
+#[derive(Debug, Clone, Copy)]
+pub struct Reveal<'a> {
+    /// The logo as a PNG with a transparent background.
+    pub logo_png: &'a [u8],
+    /// The logo's width over its height.
+    pub logo_aspect: f64,
+    /// The logo's width on screen, in points.
+    pub logo_width: f64,
+    /// How far below the window's middle the logo sits, in points.
+    pub logo_offset_y: f64,
+    /// The logo's outer outline: points from 0 to 1 across the logo image,
+    /// y going down. The hole that reveals the window has this shape.
+    pub outline: &'a [(f64, f64)],
+    /// The gradient the logo first shows on, sRGB from 0 to 1, from the
+    /// top left corner to the bottom right one.
+    pub gradient: &'a [(f64, f64, f64)],
+}
+
+/// Plays a logo intro over a window's content with Core Animation, about
+/// 1.4 seconds long: the logo shows in white on a gradient, dips, and a
+/// hole in its shape grows from it straight onto the content. The content should show the colour logo
+/// at the same spot and [`REVEAL_DIP_SCALE`] of the size. With Reduce
+/// Motion on, the gradient just fades. The layers take no clicks and remove
+/// themselves at the end. Call it as the window opens, before its first
+/// frame shows. Returns false (and shows nothing) off macOS or when the
+/// window has no layer.
+pub fn play_reveal(window: &impl HasWindowHandle, reveal: &Reveal<'_>) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        reveal::play(window, reveal)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (window, reveal);
+        false
+    }
 }
 
 /// Changes a window's height while its top edge stays where it is (AppKit

@@ -46,6 +46,8 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "std",
     "block2",
     "objc2-core-foundation",
+    "objc2-quartz-core",
+    "NSAccessibility",
     "NSAppearance",
     "NSApplication",
     "NSAttributedString",
@@ -73,8 +75,26 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "NSView",
     "NSVisualEffectView",
     "NSWindow",
+    "NSWorkspace",
 ] }
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFCGTypes"] }
+# `play_reveal`: Core Animation layers over the window content.
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "block2",
+    "objc2-core-foundation",
+    "objc2-core-graphics",
+    "CAAnimation",
+    "CABase",
+    "CAGradientLayer",
+    "CALayer",
+    "CAMediaTiming",
+    "CAMediaTimingFunction",
+    "CAShapeLayer",
+    "CATransaction",
+    "CATransform3D",
+] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGColor", "CGGeometry", "CGPath", "CGAffineTransform"] }
 objc2-service-management = { version = "0.3.2", default-features = false, features = ["std", "objc2", "objc2-foundation", "SMAppService"], optional = true }
 
 [lints.rust]

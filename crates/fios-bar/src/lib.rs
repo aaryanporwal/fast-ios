@@ -17,6 +17,10 @@ pub mod app_setup;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub mod assets;
 pub mod bytes;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub mod intro;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod intro_outline;
 pub mod label;
 pub mod model;
 #[cfg(any(target_os = "macos", target_os = "linux"))]

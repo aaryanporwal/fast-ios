@@ -14,6 +14,7 @@
 //! - `--onboarding`: show the first-launch window again (and print
 //!   `fastiosbar onboarding-window N`).
 //! - `--onboarding-page <n>`: open it at page n.
+//! - `--no-intro`: open the first-launch window without the tiger intro.
 //! - `--show-window`: the menu in a normal window, as when the icon is hidden.
 //! - `--claude-working`: the Connect Claude Code progress row.
 //!
@@ -53,6 +54,8 @@ pub struct LaunchOptions {
     pub onboarding_page: usize,
     /// `--claude-working`.
     pub claude_working: bool,
+    /// `--no-intro`.
+    pub no_intro: bool,
 }
 
 impl LaunchOptions {
@@ -90,6 +93,7 @@ impl LaunchOptions {
             show_window: has("--show-window"),
             onboarding_page: value("--onboarding-page").and_then(|v| v.parse().ok()).unwrap_or(0),
             claude_working: has("--claude-working"),
+            no_intro: has("--no-intro"),
         }
     }
 
@@ -121,10 +125,11 @@ mod tests {
             "2",
             "--show-window",
             "--claude-working",
+            "--no-intro",
         ]);
         assert_eq!(o.fixture, Some(Fixture::Banner));
         assert_eq!(o.appearance, Some(Appearance::Dark));
-        assert!(o.open_menu && o.keep_open && o.show_onboarding && o.show_window && o.claude_working);
+        assert!(o.open_menu && o.keep_open && o.show_onboarding && o.show_window && o.claude_working && o.no_intro);
         assert_eq!(o.label_dir, Some(PathBuf::from("/tmp/labels")));
         assert_eq!(o.onboarding_page, 2);
         assert!(o.is_debug_launch());
