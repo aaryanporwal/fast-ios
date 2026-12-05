@@ -738,33 +738,42 @@ impl OnboardingView {
                 )
                 .into_any_element()
         };
-        let mut rows = vec![
-            result_row("Keep simulators light", OnboardingState::keep_light_result(&keep_light, &model)),
-            result_row("Command line tool", self.state.cli_outcome()),
-            result_row("Open at login", self.state.login_outcome()),
+        // Only what went wrong gets a row: the choices themselves are on the
+        // page before.
+        let mut results = vec![
+            ("Keep simulators light", OnboardingState::keep_light_result(&keep_light, &model)),
+            ("Command line tool", self.state.cli_outcome()),
+            ("Open at login", self.state.login_outcome()),
         ];
-        if self.state.open_at_login && self.state.login_state == LoginItemState::NeedsApproval {
-            rows.push(
-                h_flex()
-                    .pl(px(40.))
-                    .pb(px(10.))
-                    .child(
-                        Button::new("open-login-items")
-                            .label("Open Login Items")
-                            .outline()
-                            .small()
-                            .on_click(|_, _, _| login_item::open_settings()),
-                    )
-                    .into_any_element(),
-            );
-        }
         if self.state.offered_claude {
-            rows.push(result_row("Claude Code", OnboardingState::claude_outcome(claude_status)));
+            results.push(("Claude Code", OnboardingState::claude_outcome(claude_status)));
+        }
+        let mut rows: Vec<AnyElement> = Vec::new();
+        for (title, result) in results {
+            if result.0 != Outcome::Problem {
+                continue;
+            }
+            rows.push(result_row(title, result));
+            if title == "Open at login" && self.state.login_state == LoginItemState::NeedsApproval {
+                rows.push(
+                    h_flex()
+                        .pl(px(40.))
+                        .pb(px(10.))
+                        .child(
+                            Button::new("open-login-items")
+                                .label("Open Login Items")
+                                .outline()
+                                .small()
+                                .on_click(|_, _, _| login_item::open_settings()),
+                        )
+                        .into_any_element(),
+                );
+            }
         }
         let (title, subtitle) = if on {
             ("fast-ios is on", "Keep using Xcode or your AI agent as usual. Simulators now start light.")
         } else {
-            ("All set", "Here is what changed.")
+            ("All set", "Simulators run full. Turn on Keep simulators light from the menu bar.")
         };
         v_flex()
             .gap(px(18.))
@@ -772,7 +781,9 @@ impl OnboardingView {
             .pt(px(36.))
             .pb(px(20.))
             .child(page_title(p, title, subtitle))
-            .child(v_flex().rounded(px(12.)).bg(widgets::group_bg(p)).children(rows))
+            .when(!rows.is_empty(), |page| {
+                page.child(v_flex().rounded(px(12.)).bg(widgets::group_bg(p)).children(rows))
+            })
             .child(
                 v_flex()
                     .gap(px(8.))
