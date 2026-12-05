@@ -456,7 +456,7 @@ impl OnboardingView {
             .child(div().max_w(px(380.)).text_center().child(secondary(
                 p,
                 text::TITLE3,
-                "Take a moment to check your Mac, turn on lighter simulators, and optionally connect Claude Code.",
+                "Make iOS simulators use less memory. It takes a minute.",
             )))
             .child(div().pt(px(10.)).child(Button::new("get-started").label("Continue \u{2192}").primary().on_click(
                 cx.listener(|this, _, _, cx| {
@@ -484,19 +484,18 @@ impl OnboardingView {
 
     fn welcome_page(&mut self, p: &Palette, checks: &[SetupCheck], cx: &mut Context<'_, Self>) -> AnyElement {
         let mark = widgets::tiger_badge(p, true, cx);
-        let measurement = |title: &'static str, memory: &'static str, processes: &'static str, tint| {
+        let measurement = |title: &'static str, memory: &'static str, tint| {
             v_flex()
                 .flex_1()
                 .items_center()
                 .gap(px(2.))
                 .child(div().text_size(text::CALLOUT).font_weight(FontWeight::MEDIUM).text_color(tint).child(title))
                 .child(widgets::label(p, px(22.), FontWeight::SEMIBOLD, memory))
-                .child(secondary(p, text::CAPTION, processes))
         };
         let subtitle = if OnboardingState::has_blocker(checks) {
-            "Fix the items marked in red, then check again. Everything else is ready."
+            "Fix the red items, then check again."
         } else {
-            "fast-ios needs Xcode and an iOS runtime. Simulators can come later."
+            "You need Xcode and an iOS runtime."
         };
         let rows: Vec<AnyElement> = checks
             .iter()
@@ -515,34 +514,25 @@ impl OnboardingView {
             .px(px(40.))
             .pt(px(36.))
             .pb(px(20.))
-            .child(
-                h_flex()
-                    .gap(px(14.))
-                    .child(div().flex_none().child(mark))
-                    .child(widgets::label(p, px(26.), FontWeight::BOLD, "Lighter iOS simulators")),
-            )
+            .child(h_flex().gap(px(14.)).child(div().flex_none().child(mark)).child(widgets::label(
+                p,
+                px(26.),
+                FontWeight::BOLD,
+                "Lighter simulators",
+            )))
             .child(secondary(
                 p,
                 text::TITLE3,
-                "fast-ios turns off background services that apps rarely use, on iPhone and iPad simulators, so each one needs far less memory. When an app asks for one of them, it comes back on.",
+                "fast-ios turns off simulator parts your app does not use. They come back when it needs them.",
             ))
             .child(
-                v_flex()
-                    .gap(px(6.))
-                    .child(
-                        h_flex()
-                            .py(px(12.))
-                            .rounded(px(12.))
-                            .bg(widgets::group_bg(p))
-                            .child(measurement("Full", "2,845 MB", "277 processes", p.text_secondary))
-                            .child(div().w(px(1.)).h(px(48.)).bg(p.separator))
-                            .child(measurement("Light", "829 MB", "93 processes", p.accent)),
-                    )
-                    .child(secondary(
-                        p,
-                        text::CAPTION,
-                        "Measured on an iPhone 18 Pro simulator with iOS 27.0, 3 minutes after it started.",
-                    )),
+                h_flex()
+                    .py(px(12.))
+                    .rounded(px(12.))
+                    .bg(widgets::group_bg(p))
+                    .child(measurement("Normal", "2.8 GB", p.text_secondary))
+                    .child(div().w(px(1.)).h(px(40.)).bg(p.separator))
+                    .child(measurement("With fast-ios", "0.8 GB", p.accent)),
             )
             .child(page_title(p, "Checking your Mac", subtitle))
             .child(v_flex().rounded(px(12.)).bg(widgets::group_bg(p)).children(rows))
@@ -602,7 +592,7 @@ impl OnboardingView {
                     .min_w_0()
                     .gap(px(4.))
                     .child(widgets::label(p, text::BODY, FontWeight::MEDIUM, check.title.clone()))
-                    .when(!check.detail.is_empty(), |this| {
+                    .when(not_ok && !check.detail.is_empty(), |this| {
                         this.child(secondary(p, text::CALLOUT, check.detail.clone()))
                     })
                     .children(command)
@@ -666,7 +656,7 @@ impl OnboardingView {
             p,
             widgets::tiger_badge(p, self.state.keep_light_choice, cx),
             "Keep simulators light",
-            "New simulators start light. When an app asks for a service that is off, fast-ios turns it back on. macOS shows a notice that fast-ios added a background item.".into(),
+            "New simulators start light. Parts come back when an app needs them.".into(),
             Some(switch("choice-keep-light", self.state.keep_light_choice, |s, v| s.keep_light_choice = v, cx)),
         )];
         rows.push(match &self.state.cli_already_at {
@@ -674,14 +664,14 @@ impl OnboardingView {
                 p,
                 symbol(IconName::Terminal),
                 "Command line tool",
-                format!("Already installed as {}. Type fast-ios in Terminal to use it.", path.display()),
+                format!("Installed at {}.", path.display()),
                 None,
             ),
             None => self.choice_row(
                 p,
                 symbol(IconName::Terminal),
                 "Install the command line tool",
-                "Adds the fast-ios command for Terminal and coding agents. No password needed.".into(),
+                "Adds the fast-ios command for Terminal and AI agents.".into(),
                 Some(switch("choice-cli", self.state.install_cli, |s, v| s.install_cli = v, cx)),
             ),
         });
@@ -689,25 +679,23 @@ impl OnboardingView {
             p,
             symbol(IconName::Power),
             "Open at login",
-            "Puts the menu bar icon back after you restart your Mac. Simulators stay light without it.".into(),
+            "Shows the menu bar icon after a restart.".into(),
             Some(switch("choice-login", self.state.open_at_login, |s, v| s.open_at_login = v, cx)),
         ));
         let claude_row = match claude.status {
-            ClaudeStatus::NotConnected | ClaudeStatus::Connected if claude.is_working() || claude.error.is_some() => None,
+            ClaudeStatus::NotConnected | ClaudeStatus::Connected if claude.is_working() || claude.error.is_some() => {
+                None
+            }
             ClaudeStatus::NotConnected => Some(self.choice_row(
                 p,
                 symbol(IconName::Sparkles),
                 "Connect Claude Code",
-                "Claude Code is on this Mac. Connecting adds the fast-ios plugin, so when you ask it to run or test your app it starts a light simulator instead of a full one.".into(),
+                "Claude Code will run your app on light simulators.".into(),
                 Some(switch("choice-claude", self.state.connect_claude, |s, v| s.connect_claude = v, cx)),
             )),
-            ClaudeStatus::Connected => Some(self.choice_row(
-                p,
-                symbol(IconName::Sparkles),
-                "Claude Code",
-                "Connected. It runs your app on light simulators.".into(),
-                None,
-            )),
+            ClaudeStatus::Connected => {
+                Some(self.choice_row(p, symbol(IconName::Sparkles), "Claude Code", "Connected.".into(), None))
+            }
             ClaudeStatus::Checking | ClaudeStatus::NotFound => None,
         };
         let rows: Vec<AnyElement> = rows
@@ -727,7 +715,7 @@ impl OnboardingView {
             .px(px(40.))
             .pt(px(36.))
             .pb(px(20.))
-            .child(page_title(p, "Set up fast-ios", "You can change these later from the menu bar."))
+            .child(page_title(p, "Set up fast-ios", "You can change these later."))
             .child(v_flex().rounded(px(12.)).bg(widgets::group_bg(p)).children(rows))
             .when(claude.has_status_row(), |this| this.child(crate::panel::claude_status(p, &claude, false)))
             .when(self.state.applying, |this| {
@@ -786,12 +774,9 @@ impl OnboardingView {
             rows.push(result_row("Claude Code", OnboardingState::claude_outcome(claude_status)));
         }
         let (title, subtitle) = if on {
-            (
-                "fast-ios is on",
-                "You are done. Keep using Xcode, Expo or your AI agent as before: every simulator now starts light. You do not need to open fast-ios again.",
-            )
+            ("fast-ios is on", "Keep using Xcode or your AI agent as usual. Simulators now start light.")
         } else {
-            ("Setup is done", "Here is what changed.")
+            ("All set", "Here is what changed.")
         };
         v_flex()
             .gap(px(18.))
@@ -810,13 +795,9 @@ impl OnboardingView {
                     .child(secondary(
                         p,
                         text::CALLOUT,
-                        "fast-ios lives in the menu bar at the top right of your screen. Click the tiger to see your simulators, the memory they use and the memory fast-ios saves.",
+                        "Find fast-ios in the menu bar, top right. Click the tiger to see your simulators.",
                     ))
-                    .child(secondary(
-                        p,
-                        text::CAPTION,
-                        "Menu bar full? The tiger can hide behind the camera notch or other icons. Then open fast-ios again from Applications or Spotlight: it shows the same controls in a window.",
-                    )),
+                    .child(secondary(p, text::CAPTION, "No tiger there? Open fast-ios from Applications.")),
             )
             .into_any_element()
     }
