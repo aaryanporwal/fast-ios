@@ -103,9 +103,7 @@ impl OnboardingState {
             state.page = DONE_PAGE;
             state.open_at_login = true;
             state.offered_claude = true;
-            state.cli_result = Some(
-                "Installed as /opt/homebrew/bin/fast-ios. Type fast-ios in a new Terminal window to try it.".into(),
-            );
+            state.cli_result = Some("Installed at /opt/homebrew/bin/fast-ios.".into());
             state.login_state = if fixture == Some(Fixture::LoginApproval) {
                 LoginItemState::NeedsApproval
             } else {
@@ -136,7 +134,7 @@ impl OnboardingState {
             return (Outcome::Problem, format!("{message} {next_step}").trim().to_string());
         }
         if !keep_light.is_on() {
-            return (Outcome::Off, "Off. Simulators run full. Turn it on any time from the menu bar.".into());
+            return (Outcome::Off, "Off. Turn it on from the menu bar.".into());
         }
         (Outcome::Done, model.keep_light_summary(true))
     }
@@ -144,10 +142,10 @@ impl OnboardingState {
     /// The done page's line for the command line tool.
     pub fn cli_outcome(&self) -> (Outcome, String) {
         if let Some(path) = &self.cli_already_at {
-            return (Outcome::Done, format!("Already installed as {}.", path.display()));
+            return (Outcome::Done, format!("Installed at {}.", path.display()));
         }
         if !self.install_cli {
-            return (Outcome::Off, "Not installed. The app works without it.".into());
+            return (Outcome::Off, "Not installed.".into());
         }
         let outcome = if self.cli_failed { Outcome::Problem } else { Outcome::Done };
         (outcome, self.cli_result.clone().unwrap_or_else(|| "Installed.".into()))
@@ -156,45 +154,35 @@ impl OnboardingState {
     /// The done page's line for the login item.
     pub fn login_outcome(&self) -> (Outcome, String) {
         if !self.open_at_login {
-            return (
-                Outcome::Off,
-                "Off. After a restart, open fast-ios from Applications to see the icon again.".into(),
-            );
+            return (Outcome::Off, "Off.".into());
         }
         match self.login_state {
-            LoginItemState::On => (Outcome::Done, "On. fast-ios opens when you log in.".into()),
-            LoginItemState::NeedsApproval => (
-                Outcome::Problem,
-                "macOS is waiting for you to allow it under System Settings > General > Login Items & Extensions."
-                    .into(),
-            ),
-            LoginItemState::Off | LoginItemState::Unavailable => (
-                Outcome::Problem,
-                "macOS did not add it. Move fast-ios to your Applications folder and try again from the menu bar."
-                    .into(),
-            ),
+            LoginItemState::On => (Outcome::Done, "On.".into()),
+            LoginItemState::NeedsApproval => {
+                (Outcome::Problem, "Allow it in System Settings > General > Login Items.".into())
+            }
+            LoginItemState::Off | LoginItemState::Unavailable => {
+                (Outcome::Problem, "Not added. Move fast-ios to Applications, then try again.".into())
+            }
         }
     }
 
     /// The done page's line for Claude Code.
     pub fn claude_outcome(status: ClaudeStatus) -> (Outcome, String) {
         if status == ClaudeStatus::Connected {
-            (Outcome::Done, "Connected. Start a new Claude Code session to use it.".into())
+            (Outcome::Done, "Connected. Start a new Claude Code session.".into())
         } else {
-            (
-                Outcome::Off,
-                "Not connected. Connect it later from the menu bar: click the gear, then Connect Claude Code.".into(),
-            )
+            (Outcome::Off, "Not connected. You can connect it from the menu bar.".into())
         }
     }
 
     /// "Installed as …", from an install.
     pub fn install_message(installed: &app_setup::Installed) -> String {
         if installed.on_path {
-            format!("Installed as {}. Type fast-ios in a new Terminal window to try it.", installed.link.display())
+            format!("Installed at {}.", installed.link.display())
         } else {
             let dir = installed.link.parent().map(|d| d.display().to_string()).unwrap_or_default();
-            format!("Installed as {}. Add {dir} to your PATH to use it from Terminal.", installed.link.display())
+            format!("Installed at {}. Add {dir} to your PATH.", installed.link.display())
         }
     }
 }
@@ -456,7 +444,7 @@ impl OnboardingView {
             .child(div().max_w(px(380.)).text_center().child(secondary(
                 p,
                 text::TITLE3,
-                "Take a moment to check your Mac, turn on lighter simulators, and optionally connect Claude Code.",
+                "Make iOS simulators use less memory. It takes a minute.",
             )))
             .child(div().pt(px(10.)).child(Button::new("get-started").label("Continue \u{2192}").primary().on_click(
                 cx.listener(|this, _, _, cx| {
@@ -484,19 +472,18 @@ impl OnboardingView {
 
     fn welcome_page(&mut self, p: &Palette, checks: &[SetupCheck], cx: &mut Context<'_, Self>) -> AnyElement {
         let mark = widgets::tiger_badge(p, true, cx);
-        let measurement = |title: &'static str, memory: &'static str, processes: &'static str, tint| {
+        let measurement = |title: &'static str, memory: &'static str, tint| {
             v_flex()
                 .flex_1()
                 .items_center()
                 .gap(px(2.))
                 .child(div().text_size(text::CALLOUT).font_weight(FontWeight::MEDIUM).text_color(tint).child(title))
                 .child(widgets::label(p, px(22.), FontWeight::SEMIBOLD, memory))
-                .child(secondary(p, text::CAPTION, processes))
         };
         let subtitle = if OnboardingState::has_blocker(checks) {
-            "Fix the items marked in red, then check again. Everything else is ready."
+            "Fix the red items, then check again."
         } else {
-            "fast-ios needs Xcode and an iOS runtime. Simulators can come later."
+            "You need Xcode and an iOS runtime."
         };
         let rows: Vec<AnyElement> = checks
             .iter()
@@ -515,34 +502,25 @@ impl OnboardingView {
             .px(px(40.))
             .pt(px(36.))
             .pb(px(20.))
-            .child(
-                h_flex()
-                    .gap(px(14.))
-                    .child(div().flex_none().child(mark))
-                    .child(widgets::label(p, px(26.), FontWeight::BOLD, "Lighter iOS simulators")),
-            )
+            .child(h_flex().gap(px(14.)).child(div().flex_none().child(mark)).child(widgets::label(
+                p,
+                px(26.),
+                FontWeight::BOLD,
+                "Lighter simulators",
+            )))
             .child(secondary(
                 p,
                 text::TITLE3,
-                "fast-ios turns off background services that apps rarely use, on iPhone and iPad simulators, so each one needs far less memory. When an app asks for one of them, it comes back on.",
+                "fast-ios turns off simulator parts your app does not use. They come back when it needs them.",
             ))
             .child(
-                v_flex()
-                    .gap(px(6.))
-                    .child(
-                        h_flex()
-                            .py(px(12.))
-                            .rounded(px(12.))
-                            .bg(widgets::group_bg(p))
-                            .child(measurement("Full", "2,845 MB", "277 processes", p.text_secondary))
-                            .child(div().w(px(1.)).h(px(48.)).bg(p.separator))
-                            .child(measurement("Light", "829 MB", "93 processes", p.accent)),
-                    )
-                    .child(secondary(
-                        p,
-                        text::CAPTION,
-                        "Measured on an iPhone 18 Pro simulator with iOS 27.0, 3 minutes after it started.",
-                    )),
+                h_flex()
+                    .py(px(12.))
+                    .rounded(px(12.))
+                    .bg(widgets::group_bg(p))
+                    .child(measurement("Normal", "2.8 GB", p.text_secondary))
+                    .child(div().w(px(1.)).h(px(40.)).bg(p.separator))
+                    .child(measurement("With fast-ios", "0.8 GB", p.accent)),
             )
             .child(page_title(p, "Checking your Mac", subtitle))
             .child(v_flex().rounded(px(12.)).bg(widgets::group_bg(p)).children(rows))
@@ -602,7 +580,7 @@ impl OnboardingView {
                     .min_w_0()
                     .gap(px(4.))
                     .child(widgets::label(p, text::BODY, FontWeight::MEDIUM, check.title.clone()))
-                    .when(!check.detail.is_empty(), |this| {
+                    .when(not_ok && !check.detail.is_empty(), |this| {
                         this.child(secondary(p, text::CALLOUT, check.detail.clone()))
                     })
                     .children(command)
@@ -666,7 +644,7 @@ impl OnboardingView {
             p,
             widgets::tiger_badge(p, self.state.keep_light_choice, cx),
             "Keep simulators light",
-            "New simulators start light. When an app asks for a service that is off, fast-ios turns it back on. macOS shows a notice that fast-ios added a background item.".into(),
+            "New simulators start light. Parts come back when an app needs them.".into(),
             Some(switch("choice-keep-light", self.state.keep_light_choice, |s, v| s.keep_light_choice = v, cx)),
         )];
         rows.push(match &self.state.cli_already_at {
@@ -674,14 +652,14 @@ impl OnboardingView {
                 p,
                 symbol(IconName::Terminal),
                 "Command line tool",
-                format!("Already installed as {}. Type fast-ios in Terminal to use it.", path.display()),
+                format!("Installed at {}.", path.display()),
                 None,
             ),
             None => self.choice_row(
                 p,
                 symbol(IconName::Terminal),
                 "Install the command line tool",
-                "Adds the fast-ios command for Terminal and coding agents. No password needed.".into(),
+                "Adds the fast-ios command for Terminal and AI agents.".into(),
                 Some(switch("choice-cli", self.state.install_cli, |s, v| s.install_cli = v, cx)),
             ),
         });
@@ -689,25 +667,23 @@ impl OnboardingView {
             p,
             symbol(IconName::Power),
             "Open at login",
-            "Puts the menu bar icon back after you restart your Mac. Simulators stay light without it.".into(),
+            "Shows the menu bar icon after a restart.".into(),
             Some(switch("choice-login", self.state.open_at_login, |s, v| s.open_at_login = v, cx)),
         ));
         let claude_row = match claude.status {
-            ClaudeStatus::NotConnected | ClaudeStatus::Connected if claude.is_working() || claude.error.is_some() => None,
+            ClaudeStatus::NotConnected | ClaudeStatus::Connected if claude.is_working() || claude.error.is_some() => {
+                None
+            }
             ClaudeStatus::NotConnected => Some(self.choice_row(
                 p,
                 symbol(IconName::Sparkles),
                 "Connect Claude Code",
-                "Claude Code is on this Mac. Connecting adds the fast-ios plugin, so when you ask it to run or test your app it starts a light simulator instead of a full one.".into(),
+                "Claude Code will run your app on light simulators.".into(),
                 Some(switch("choice-claude", self.state.connect_claude, |s, v| s.connect_claude = v, cx)),
             )),
-            ClaudeStatus::Connected => Some(self.choice_row(
-                p,
-                symbol(IconName::Sparkles),
-                "Claude Code",
-                "Connected. It runs your app on light simulators.".into(),
-                None,
-            )),
+            ClaudeStatus::Connected => {
+                Some(self.choice_row(p, symbol(IconName::Sparkles), "Claude Code", "Connected.".into(), None))
+            }
             ClaudeStatus::Checking | ClaudeStatus::NotFound => None,
         };
         let rows: Vec<AnyElement> = rows
@@ -727,7 +703,7 @@ impl OnboardingView {
             .px(px(40.))
             .pt(px(36.))
             .pb(px(20.))
-            .child(page_title(p, "Set up fast-ios", "You can change these later from the menu bar."))
+            .child(page_title(p, "Set up fast-ios", "You can change these later."))
             .child(v_flex().rounded(px(12.)).bg(widgets::group_bg(p)).children(rows))
             .when(claude.has_status_row(), |this| this.child(crate::panel::claude_status(p, &claude, false)))
             .when(self.state.applying, |this| {
@@ -762,36 +738,42 @@ impl OnboardingView {
                 )
                 .into_any_element()
         };
-        let mut rows = vec![
-            result_row("Keep simulators light", OnboardingState::keep_light_result(&keep_light, &model)),
-            result_row("Command line tool", self.state.cli_outcome()),
-            result_row("Open at login", self.state.login_outcome()),
+        // Only what went wrong gets a row: the choices themselves are on the
+        // page before.
+        let mut results = vec![
+            ("Keep simulators light", OnboardingState::keep_light_result(&keep_light, &model)),
+            ("Command line tool", self.state.cli_outcome()),
+            ("Open at login", self.state.login_outcome()),
         ];
-        if self.state.open_at_login && self.state.login_state == LoginItemState::NeedsApproval {
-            rows.push(
-                h_flex()
-                    .pl(px(40.))
-                    .pb(px(10.))
-                    .child(
-                        Button::new("open-login-items")
-                            .label("Open Login Items")
-                            .outline()
-                            .small()
-                            .on_click(|_, _, _| login_item::open_settings()),
-                    )
-                    .into_any_element(),
-            );
-        }
         if self.state.offered_claude {
-            rows.push(result_row("Claude Code", OnboardingState::claude_outcome(claude_status)));
+            results.push(("Claude Code", OnboardingState::claude_outcome(claude_status)));
+        }
+        let mut rows: Vec<AnyElement> = Vec::new();
+        for (title, result) in results {
+            if result.0 != Outcome::Problem {
+                continue;
+            }
+            rows.push(result_row(title, result));
+            if title == "Open at login" && self.state.login_state == LoginItemState::NeedsApproval {
+                rows.push(
+                    h_flex()
+                        .pl(px(40.))
+                        .pb(px(10.))
+                        .child(
+                            Button::new("open-login-items")
+                                .label("Open Login Items")
+                                .outline()
+                                .small()
+                                .on_click(|_, _, _| login_item::open_settings()),
+                        )
+                        .into_any_element(),
+                );
+            }
         }
         let (title, subtitle) = if on {
-            (
-                "fast-ios is on",
-                "You are done. Keep using Xcode, Expo or your AI agent as before: every simulator now starts light. You do not need to open fast-ios again.",
-            )
+            ("fast-ios is on", "Keep using Xcode or your AI agent as usual. Simulators now start light.")
         } else {
-            ("Setup is done", "Here is what changed.")
+            ("All set", "Simulators run full. Turn on Keep simulators light from the menu bar.")
         };
         v_flex()
             .gap(px(18.))
@@ -799,7 +781,9 @@ impl OnboardingView {
             .pt(px(36.))
             .pb(px(20.))
             .child(page_title(p, title, subtitle))
-            .child(v_flex().rounded(px(12.)).bg(widgets::group_bg(p)).children(rows))
+            .when(!rows.is_empty(), |page| {
+                page.child(v_flex().rounded(px(12.)).bg(widgets::group_bg(p)).children(rows))
+            })
             .child(
                 v_flex()
                     .gap(px(8.))
@@ -810,13 +794,9 @@ impl OnboardingView {
                     .child(secondary(
                         p,
                         text::CALLOUT,
-                        "fast-ios lives in the menu bar at the top right of your screen. Click the tiger to see your simulators, the memory they use and the memory fast-ios saves.",
+                        "Find fast-ios in the menu bar, top right. Click the tiger to see your simulators.",
                     ))
-                    .child(secondary(
-                        p,
-                        text::CAPTION,
-                        "Menu bar full? The tiger can hide behind the camera notch or other icons. Then open fast-ios again from Applications or Spotlight: it shows the same controls in a window.",
-                    )),
+                    .child(secondary(p, text::CAPTION, "No tiger there? Open fast-ios from Applications.")),
             )
             .into_any_element()
     }
@@ -905,7 +885,7 @@ mod tests {
         assert_eq!(s.page, DONE_PAGE);
         assert_eq!(s.login_outcome().0, Outcome::Problem);
         let s = OnboardingState::new(Some(Fixture::Finished), 0, None);
-        assert_eq!(s.login_outcome(), (Outcome::Done, "On. fast-ios opens when you log in.".into()));
+        assert_eq!(s.login_outcome(), (Outcome::Done, "On.".into()));
         assert_eq!(s.cli_outcome().0, Outcome::Done);
     }
 
@@ -922,7 +902,7 @@ mod tests {
     fn existing_tool_is_not_installed_again() {
         let s = OnboardingState::new(None, 0, Some(PathBuf::from("/opt/homebrew/bin/fast-ios")));
         assert!(!s.install_cli);
-        assert_eq!(s.cli_outcome(), (Outcome::Done, "Already installed as /opt/homebrew/bin/fast-ios.".into()));
+        assert_eq!(s.cli_outcome(), (Outcome::Done, "Installed at /opt/homebrew/bin/fast-ios.".into()));
         let mut s = OnboardingState::new(None, 0, None);
         assert!(s.install_cli);
         s.install_cli = false;
@@ -969,7 +949,7 @@ mod tests {
     #[test]
     fn install_messages() {
         let on = app_setup::Installed { link: PathBuf::from("/usr/local/bin/fast-ios"), on_path: true };
-        assert!(OnboardingState::install_message(&on).contains("new Terminal window"));
+        assert_eq!(OnboardingState::install_message(&on), "Installed at /usr/local/bin/fast-ios.");
         let off = app_setup::Installed { link: PathBuf::from("/Users/a/.local/bin/fast-ios"), on_path: false };
         assert!(OnboardingState::install_message(&off).contains("Add /Users/a/.local/bin to your PATH"));
     }
