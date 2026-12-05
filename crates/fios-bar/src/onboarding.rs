@@ -21,6 +21,7 @@ use gpui_component::{Disableable as _, Root, Sizable as _, h_flex, v_flex};
 use crate::app::Bar;
 use crate::app_setup::{self, LoginItemState, login_item};
 use crate::assets::IconName;
+use crate::intro;
 use crate::model::{CheckStatus, ClaudeStatus, SetupAction, SetupCheck};
 use crate::source::fixture::Fixture;
 use crate::state::{BarModel, HelperPhase, KeepLight};
@@ -227,7 +228,12 @@ pub fn show(cx: &mut App) {
         app_id: Some("dev.fast-ios.app".into()),
         ..WindowOptions::default()
     };
+    let intro = intro::plays(&bar.options);
     let opened = cx.open_window(options, move |window, cx| {
+        // Before the first frame, so page 1 never shows ahead of the intro.
+        if intro {
+            intro::play(window);
+        }
         let view = cx.new(|cx| OnboardingView::new(fixture, page, cx));
         cx.new(|cx| Root::new(view, window, cx))
     });
@@ -274,6 +280,9 @@ fn close(cx: &mut App) {
 /// The onboarding window's view.
 pub struct OnboardingView {
     state: OnboardingState,
+    /// The Get Started page shows before the pages: on a real first launch
+    /// (or `--onboarding`), not for a fixture or a later page.
+    get_started: bool,
     copied: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
@@ -288,7 +297,13 @@ impl OnboardingView {
             cx.observe(&bar.model, |_, _, cx| cx.notify()),
         ];
         let already = if fixture.is_some() { None } else { app_setup::installed() };
-        Self { state: OnboardingState::new(fixture, page, already), copied: None, _subscriptions: subscriptions }
+        let get_started = fixture.is_none() && page == 0;
+        Self {
+            state: OnboardingState::new(fixture, page, already),
+            get_started,
+            copied: None,
+            _subscriptions: subscriptions,
+        }
     }
 
     fn go(&mut self, page: usize, cx: &mut Context<'_, Self>) {
@@ -360,8 +375,11 @@ impl OnboardingView {
 }
 
 impl Render for OnboardingView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let p = cx.palette();
+        if self.get_started {
+            return self.get_started_page(&p, window, cx);
+        }
         let bar = Bar::get(cx);
         let checks = bar.checks.read(cx).0.clone();
         let page = match self.state.page {
@@ -379,6 +397,7 @@ impl Render for OnboardingView {
             .child(div().id("page").flex_1().min_h_0().overflow_y_scroll().child(page))
             .child(widgets::rule(&p))
             .child(footer)
+            .into_any_element()
     }
 }
 
@@ -414,6 +433,55 @@ fn outcome_icon(p: &Palette, outcome: Outcome) -> AnyElement {
 }
 
 impl OnboardingView {
+    /// The first page: the colour tiger, a title, a line, Continue
+    /// and Skip for now. The tiger sits where the intro's hole opens from.
+    fn get_started_page(&mut self, p: &Palette, window: &Window, cx: &mut Context<'_, Self>) -> AnyElement {
+        let viewport = window.viewport_size();
+        let center_y = f32::from(viewport.height) / 2.0 - intro::LOGO_RISE as f32;
+        let (logo_w, logo_h) = (intro::PAGE_LOGO_WIDTH as f32, intro::PAGE_LOGO_HEIGHT as f32);
+        let logo = gpui::img(intro::logo_image())
+            .absolute()
+            .left(px((f32::from(viewport.width) - logo_w) / 2.0))
+            .top(px(center_y - logo_h / 2.0))
+            .w(px(logo_w))
+            .h(px(logo_h));
+        let text = v_flex()
+            .absolute()
+            .left_0()
+            .right_0()
+            .top(px(center_y + logo_h / 2.0 + 26.0))
+            .items_center()
+            .gap(px(10.))
+            .child(widgets::label(p, px(26.), FontWeight::BOLD, "Get Started with fast-ios"))
+            .child(div().max_w(px(380.)).text_center().child(secondary(
+                p,
+                text::TITLE3,
+                "Take a moment to check your Mac, turn on lighter simulators, and optionally connect Claude Code.",
+            )))
+            .child(div().pt(px(10.)).child(Button::new("get-started").label("Continue \u{2192}").primary().on_click(
+                cx.listener(|this, _, _, cx| {
+                    this.get_started = false;
+                    cx.notify();
+                }),
+            )))
+            .child(
+                Button::new("skip-for-now")
+                    .label("Skip for now")
+                    .ghost()
+                    .text_color(p.accent)
+                    .on_click(cx.listener(|this, _, _, cx| this.finish(false, cx))),
+            );
+        div()
+            .id("get-started")
+            .size_full()
+            .relative()
+            .bg(p.window)
+            .text_color(p.text)
+            .child(logo)
+            .child(text)
+            .into_any_element()
+    }
+
     fn welcome_page(&mut self, p: &Palette, checks: &[SetupCheck], cx: &mut Context<'_, Self>) -> AnyElement {
         let mark = widgets::tiger_badge(p, true, cx);
         let measurement = |title: &'static str, memory: &'static str, processes: &'static str, tint| {

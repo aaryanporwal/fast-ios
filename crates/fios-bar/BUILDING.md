@@ -75,6 +75,7 @@ Debug flags (lines for scripts go to stderr as `fastiosbar …`):
 | `--keep-open` | Clicks elsewhere and focus changes do not close the panel. |
 | `--label-snapshots <dir>` / `--label-dir <dir>` | After 4 s write `label-<mode>-<light\|dark>.png`; prints `label <path>`. |
 | `--onboarding` | Show the first-launch window; prints `onboarding-window N`. |
+| `--no-intro` | Open the first-launch window without the tiger intro (a fixture or a later page skips it too). |
 | `--onboarding-page <n>` | Open it at page 0, 1 or 2 (the Swift app's page 3 maps to 1). |
 | `--show-window` | The panel in a normal window; prints `window N` and `icon-visible …`. |
 | `--claude-working` | The Connect Claude Code progress row. |
