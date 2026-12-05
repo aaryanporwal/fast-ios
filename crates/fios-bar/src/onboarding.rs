@@ -103,9 +103,7 @@ impl OnboardingState {
             state.page = DONE_PAGE;
             state.open_at_login = true;
             state.offered_claude = true;
-            state.cli_result = Some(
-                "Installed as /opt/homebrew/bin/fast-ios. Type fast-ios in a new Terminal window to try it.".into(),
-            );
+            state.cli_result = Some("Installed at /opt/homebrew/bin/fast-ios.".into());
             state.login_state = if fixture == Some(Fixture::LoginApproval) {
                 LoginItemState::NeedsApproval
             } else {
@@ -136,7 +134,7 @@ impl OnboardingState {
             return (Outcome::Problem, format!("{message} {next_step}").trim().to_string());
         }
         if !keep_light.is_on() {
-            return (Outcome::Off, "Off. Simulators run full. Turn it on any time from the menu bar.".into());
+            return (Outcome::Off, "Off. Turn it on from the menu bar.".into());
         }
         (Outcome::Done, model.keep_light_summary(true))
     }
@@ -144,10 +142,10 @@ impl OnboardingState {
     /// The done page's line for the command line tool.
     pub fn cli_outcome(&self) -> (Outcome, String) {
         if let Some(path) = &self.cli_already_at {
-            return (Outcome::Done, format!("Already installed as {}.", path.display()));
+            return (Outcome::Done, format!("Installed at {}.", path.display()));
         }
         if !self.install_cli {
-            return (Outcome::Off, "Not installed. The app works without it.".into());
+            return (Outcome::Off, "Not installed.".into());
         }
         let outcome = if self.cli_failed { Outcome::Problem } else { Outcome::Done };
         (outcome, self.cli_result.clone().unwrap_or_else(|| "Installed.".into()))
@@ -156,45 +154,35 @@ impl OnboardingState {
     /// The done page's line for the login item.
     pub fn login_outcome(&self) -> (Outcome, String) {
         if !self.open_at_login {
-            return (
-                Outcome::Off,
-                "Off. After a restart, open fast-ios from Applications to see the icon again.".into(),
-            );
+            return (Outcome::Off, "Off.".into());
         }
         match self.login_state {
-            LoginItemState::On => (Outcome::Done, "On. fast-ios opens when you log in.".into()),
-            LoginItemState::NeedsApproval => (
-                Outcome::Problem,
-                "macOS is waiting for you to allow it under System Settings > General > Login Items & Extensions."
-                    .into(),
-            ),
-            LoginItemState::Off | LoginItemState::Unavailable => (
-                Outcome::Problem,
-                "macOS did not add it. Move fast-ios to your Applications folder and try again from the menu bar."
-                    .into(),
-            ),
+            LoginItemState::On => (Outcome::Done, "On.".into()),
+            LoginItemState::NeedsApproval => {
+                (Outcome::Problem, "Allow it in System Settings > General > Login Items.".into())
+            }
+            LoginItemState::Off | LoginItemState::Unavailable => {
+                (Outcome::Problem, "Not added. Move fast-ios to Applications, then try again.".into())
+            }
         }
     }
 
     /// The done page's line for Claude Code.
     pub fn claude_outcome(status: ClaudeStatus) -> (Outcome, String) {
         if status == ClaudeStatus::Connected {
-            (Outcome::Done, "Connected. Start a new Claude Code session to use it.".into())
+            (Outcome::Done, "Connected. Start a new Claude Code session.".into())
         } else {
-            (
-                Outcome::Off,
-                "Not connected. Connect it later from the menu bar: click the gear, then Connect Claude Code.".into(),
-            )
+            (Outcome::Off, "Not connected. You can connect it from the menu bar.".into())
         }
     }
 
     /// "Installed as …", from an install.
     pub fn install_message(installed: &app_setup::Installed) -> String {
         if installed.on_path {
-            format!("Installed as {}. Type fast-ios in a new Terminal window to try it.", installed.link.display())
+            format!("Installed at {}.", installed.link.display())
         } else {
             let dir = installed.link.parent().map(|d| d.display().to_string()).unwrap_or_default();
-            format!("Installed as {}. Add {dir} to your PATH to use it from Terminal.", installed.link.display())
+            format!("Installed at {}. Add {dir} to your PATH.", installed.link.display())
         }
     }
 }
@@ -886,7 +874,7 @@ mod tests {
         assert_eq!(s.page, DONE_PAGE);
         assert_eq!(s.login_outcome().0, Outcome::Problem);
         let s = OnboardingState::new(Some(Fixture::Finished), 0, None);
-        assert_eq!(s.login_outcome(), (Outcome::Done, "On. fast-ios opens when you log in.".into()));
+        assert_eq!(s.login_outcome(), (Outcome::Done, "On.".into()));
         assert_eq!(s.cli_outcome().0, Outcome::Done);
     }
 
@@ -903,7 +891,7 @@ mod tests {
     fn existing_tool_is_not_installed_again() {
         let s = OnboardingState::new(None, 0, Some(PathBuf::from("/opt/homebrew/bin/fast-ios")));
         assert!(!s.install_cli);
-        assert_eq!(s.cli_outcome(), (Outcome::Done, "Already installed as /opt/homebrew/bin/fast-ios.".into()));
+        assert_eq!(s.cli_outcome(), (Outcome::Done, "Installed at /opt/homebrew/bin/fast-ios.".into()));
         let mut s = OnboardingState::new(None, 0, None);
         assert!(s.install_cli);
         s.install_cli = false;
@@ -950,7 +938,7 @@ mod tests {
     #[test]
     fn install_messages() {
         let on = app_setup::Installed { link: PathBuf::from("/usr/local/bin/fast-ios"), on_path: true };
-        assert!(OnboardingState::install_message(&on).contains("new Terminal window"));
+        assert_eq!(OnboardingState::install_message(&on), "Installed at /usr/local/bin/fast-ios.");
         let off = app_setup::Installed { link: PathBuf::from("/Users/a/.local/bin/fast-ios"), on_path: false };
         assert!(OnboardingState::install_message(&off).contains("Add /Users/a/.local/bin to your PATH"));
     }
