@@ -1,0 +1,15 @@
+fast-ios measure <simulator>
+
+How many processes a running simulator has and how much memory they use.
+
+<simulator> is a UDID, a unique simulator name, or "booted".
+
+OPTIONS
+  --set <path>  Use a custom CoreSimulator device set.
+  --json        Print JSON on stdout (errors too).
+  --help        Show help for the command.
+  --no-color    Plain text, no colour (also NO_COLOR=1).
+
+EXAMPLES
+  $ fast-ios measure booted
+

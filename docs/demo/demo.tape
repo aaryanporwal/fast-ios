@@ -4,7 +4,8 @@
 # Everything runs the real fast-ios against simulators in /tmp/demo/sims.
 # Hidden, and said in the README caption: the shell set-up, the restart of
 # the simulator after `fast-ios on` (quit and start it again, as fast-ios
-# asks), and 200 s while its memory settles. Nothing else is cut or sped up.
+# asked before the Rust rewrite; it now makes a running simulator light in
+# place, so a new take can drop step 3), and 200 s while its memory settles. Nothing else is cut or sped up.
 
 # The raw recording; docs/demo/caption-video.sh adds the captions and makes
 # the GIF, MP4, WebM, poster and subtitles track from it.

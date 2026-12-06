@@ -1,0 +1,12 @@
+app used for profile: a stored app in the fast-ios app cache (MyApp.app)
+binary: .build/release/fast-ios (swift build -c release, commit 1547715, fast-ios 0.4.2, Swift 6.4.2, Xcode 27.2, macOS 27.2.1)
+captured: 2026-12-03, NO_COLOR=1, stdout not a terminal
+every call ran with FASTIOS_STATE_DIR = a scratch copy of ~/Library/Application Support/fast-ios
+leases and pool also ran with --set <empty folder>: listing trims idle pool simulators, so real simulators were kept out of reach
+<file>.exit holds the exit code; <file>.stderr holds stderr when it was not empty
+json/pool.json is an error on purpose: `pool --json` without --size is invalid_arguments (exit 64) in the Swift tool
+measure ran on booted simulator 97303630-BC1D-4785-8E89-7587C7C04F7D (iPhone 18 Pro)
+mcp-tools-list.json is the result of tools/list; json/mcp-transcript.jsonl is the raw stdio reply stream
+state/app-support: copy of ~/Library/Application Support/fast-ios; state/extra: the helper LaunchAgent plist
+anonymised before commit: app names became MyApp, OtherApp, ThirdApp (bundle ids com.example.myapp, com.example.otherapp, com.example.thirdapp); the home folder became /Users/USER; project folders became /Users/USER/code/project and -Users-USER-code-project. Strings got shorter or longer, so sizes differ from the raw capture; JSON structure is unchanged
+removed before commit: ~/Library/Logs/fast-ios.log and the app cache manifest.json files

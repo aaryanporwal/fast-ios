@@ -1,0 +1,445 @@
+{
+  "processCount" : 86,
+  "processes" : [
+    {
+      "bytes" : 213043768,
+      "name" : "GeneralMapsWidget",
+      "pid" : 49866
+    },
+    {
+      "bytes" : 202984424,
+      "name" : "SpringBoard",
+      "pid" : 33325
+    },
+    {
+      "bytes" : 125782488,
+      "name" : "Spotlight",
+      "pid" : 33539
+    },
+    {
+      "bytes" : 107825528,
+      "name" : "sharingd",
+      "pid" : 33339
+    },
+    {
+      "bytes" : 92867152,
+      "name" : "WidgetRenderer_Default",
+      "pid" : 33526
+    },
+    {
+      "bytes" : 87902800,
+      "name" : "MercuryPosterExtension",
+      "pid" : 33530
+    },
+    {
+      "bytes" : 87132344,
+      "name" : "assistantd",
+      "pid" : 33327
+    },
+    {
+      "bytes" : 82577856,
+      "name" : "chronod",
+      "pid" : 49784
+    },
+    {
+      "bytes" : 74959296,
+      "name" : "MyApp",
+      "pid" : 61734
+    },
+    {
+      "bytes" : 74615136,
+      "name" : "CalendarWidgetExtension",
+      "pid" : 49834
+    },
+    {
+      "bytes" : 73845208,
+      "name" : "InputUI",
+      "pid" : 33502
+    },
+    {
+      "bytes" : 73468256,
+      "name" : "PhotosReliveWidget",
+      "pid" : 49832
+    },
+    {
+      "bytes" : 72599880,
+      "name" : "routined",
+      "pid" : 51421
+    },
+    {
+      "bytes" : 72354168,
+      "name" : "ScreenTimeWidgetExtension",
+      "pid" : 49833
+    },
+    {
+      "bytes" : 71977312,
+      "name" : "AccessibilityUIServer",
+      "pid" : 33446
+    },
+    {
+      "bytes" : 71174472,
+      "name" : "passd",
+      "pid" : 33475
+    },
+    {
+      "bytes" : 67864760,
+      "name" : "NPKCompanionAgent",
+      "pid" : 33630
+    },
+    {
+      "bytes" : 65653088,
+      "name" : "liveactivitiesd",
+      "pid" : 51715
+    },
+    {
+      "bytes" : 65030256,
+      "name" : "IntelligencePlatformComputeService",
+      "pid" : 33478
+    },
+    {
+      "bytes" : 63228256,
+      "name" : "AccessibilityControlsExtension",
+      "pid" : 49831
+    },
+    {
+      "bytes" : 62703800,
+      "name" : "usernotificationsd",
+      "pid" : 89303
+    },
+    {
+      "bytes" : 62163128,
+      "name" : "profiled",
+      "pid" : 51828
+    },
+    {
+      "bytes" : 61049208,
+      "name" : "backboardd",
+      "pid" : 33338
+    },
+    {
+      "bytes" : 57460944,
+      "name" : "nanomapscd",
+      "pid" : 52397
+    },
+    {
+      "bytes" : 55724120,
+      "name" : "financed",
+      "pid" : 29335
+    },
+    {
+      "bytes" : 55527536,
+      "name" : "biomed",
+      "pid" : 33334
+    },
+    {
+      "bytes" : 54413544,
+      "name" : "AuthenticationServicesAgent",
+      "pid" : 94267
+    },
+    {
+      "bytes" : 53692672,
+      "name" : "mediaremoted",
+      "pid" : 33331
+    },
+    {
+      "bytes" : 50923800,
+      "name" : "BatteriesAvocadoWidgetExtension",
+      "pid" : 49878
+    },
+    {
+      "bytes" : 49383632,
+      "name" : "companionmessagesd",
+      "pid" : 94890
+    },
+    {
+      "bytes" : 48695624,
+      "name" : "bulletindistributord",
+      "pid" : 33626
+    },
+    {
+      "bytes" : 47646880,
+      "name" : "companionappd",
+      "pid" : 33625
+    },
+    {
+      "bytes" : 47483136,
+      "name" : "nanotimekitcompaniond",
+      "pid" : 33588
+    },
+    {
+      "bytes" : 47466632,
+      "name" : "storekitd",
+      "pid" : 33565
+    },
+    {
+      "bytes" : 47302864,
+      "name" : "kbd",
+      "pid" : 41803
+    },
+    {
+      "bytes" : 45648080,
+      "name" : "addressbooksyncd",
+      "pid" : 33624
+    },
+    {
+      "bytes" : 44517944,
+      "name" : "amsengagementd",
+      "pid" : 97255
+    },
+    {
+      "bytes" : 42338560,
+      "name" : "com.apple.MapKit.SnapshotService",
+      "pid" : 33677
+    },
+    {
+      "bytes" : 41764976,
+      "name" : "itunesstored",
+      "pid" : 33569
+    },
+    {
+      "bytes" : 38406376,
+      "name" : "dtdeviceinfod",
+      "pid" : 33352
+    },
+    {
+      "bytes" : 37521640,
+      "name" : "gamed",
+      "pid" : 40425
+    },
+    {
+      "bytes" : 37456224,
+      "name" : "CoreSimulatorBridge",
+      "pid" : 33346
+    },
+    {
+      "bytes" : 37112040,
+      "name" : "appstored",
+      "pid" : 33567
+    },
+    {
+      "bytes" : 36997328,
+      "name" : "fileindexerd",
+      "pid" : 33335
+    },
+    {
+      "bytes" : 36227304,
+      "name" : "mobileassetd",
+      "pid" : 33432
+    },
+    {
+      "bytes" : 35539128,
+      "name" : "ContextService",
+      "pid" : 33514
+    },
+    {
+      "bytes" : 35506240,
+      "name" : "contactsd",
+      "pid" : 51704
+    },
+    {
+      "bytes" : 35489856,
+      "name" : "eligibilityd",
+      "pid" : 33412
+    },
+    {
+      "bytes" : 35031392,
+      "name" : "locationd",
+      "pid" : 33341
+    },
+    {
+      "bytes" : 34949208,
+      "name" : "ManagedSettingsAgent",
+      "pid" : 50075
+    },
+    {
+      "bytes" : 34801872,
+      "name" : "AMDEngagementExtension",
+      "pid" : 97802
+    },
+    {
+      "bytes" : 34392176,
+      "name" : "localspeechrecognition",
+      "pid" : 94302
+    },
+    {
+      "bytes" : 34146440,
+      "name" : "dmd",
+      "pid" : 33503
+    },
+    {
+      "bytes" : 33065168,
+      "name" : "dasd",
+      "pid" : 33343
+    },
+    {
+      "bytes" : 30590992,
+      "name" : "AppIntentsLiveEntityService",
+      "pid" : 33474
+    },
+    {
+      "bytes" : 30001264,
+      "name" : "DTServiceHub",
+      "pid" : 50173
+    },
+    {
+      "bytes" : 29460544,
+      "name" : "lsd",
+      "pid" : 33415
+    },
+    {
+      "bytes" : 26953792,
+      "name" : "UserEventAgent",
+      "pid" : 33324
+    },
+    {
+      "bytes" : 26626088,
+      "name" : "geod",
+      "pid" : 62789
+    },
+    {
+      "bytes" : 26429456,
+      "name" : "securityd",
+      "pid" : 52909
+    },
+    {
+      "bytes" : 25200680,
+      "name" : "eventkitsyncd",
+      "pid" : 33628
+    },
+    {
+      "bytes" : 23791680,
+      "name" : "tccd",
+      "pid" : 91945
+    },
+    {
+      "bytes" : 23021656,
+      "name" : "nsurlsessiond",
+      "pid" : 33411
+    },
+    {
+      "bytes" : 22300760,
+      "name" : "runningboardd",
+      "pid" : 33328
+    },
+    {
+      "bytes" : 19515384,
+      "name" : "akd",
+      "pid" : 96314
+    },
+    {
+      "bytes" : 15483912,
+      "name" : "launchd_sim",
+      "pid" : 33313
+    },
+    {
+      "bytes" : 15009784,
+      "name" : "accountsd",
+      "pid" : 96325
+    },
+    {
+      "bytes" : 13355048,
+      "name" : "filecoordinationd",
+      "pid" : 96326
+    },
+    {
+      "bytes" : 12978144,
+      "name" : "trustd",
+      "pid" : 49888
+    },
+    {
+      "bytes" : 12797968,
+      "name" : "appconduitd",
+      "pid" : 33629
+    },
+    {
+      "bytes" : 12568544,
+      "name" : "logd",
+      "pid" : 33326
+    },
+    {
+      "bytes" : 11274256,
+      "name" : "com.apple.MobileInstallationHelperService",
+      "pid" : 33456
+    },
+    {
+      "bytes" : 10766496,
+      "name" : "com.apple.MobileAsset.DownloadService.Builtin",
+      "pid" : 33541
+    },
+    {
+      "bytes" : 10389736,
+      "name" : "diagnosticd",
+      "pid" : 33385
+    },
+    {
+      "bytes" : 9947080,
+      "name" : "containermanagerd",
+      "pid" : 78848
+    },
+    {
+      "bytes" : 9930744,
+      "name" : "nanoappregistryd",
+      "pid" : 41804
+    },
+    {
+      "bytes" : 9422792,
+      "name" : "fontservicesd",
+      "pid" : 49877
+    },
+    {
+      "bytes" : 9308104,
+      "name" : "containermanagerd_system",
+      "pid" : 21369
+    },
+    {
+      "bytes" : 8914888,
+      "name" : "UserFontManager",
+      "pid" : 49887
+    },
+    {
+      "bytes" : 7538632,
+      "name" : "configd_sim",
+      "pid" : 33349
+    },
+    {
+      "bytes" : 7391176,
+      "name" : "revisiond",
+      "pid" : 33347
+    },
+    {
+      "bytes" : 7292848,
+      "name" : "cfprefsd",
+      "pid" : 33407
+    },
+    {
+      "bytes" : 6932424,
+      "name" : "log",
+      "pid" : 33384
+    },
+    {
+      "bytes" : 6408136,
+      "name" : "distnoted",
+      "pid" : 33345
+    },
+    {
+      "bytes" : 3310504,
+      "name" : "notifyd",
+      "pid" : 33351
+    },
+    {
+      "bytes" : 2622400,
+      "name" : "syslogd",
+      "pid" : 33337
+    }
+  ],
+  "schemaVersion" : 1,
+  "simulator" : {
+    "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro",
+    "name" : "iPhone 18 Pro",
+    "runtime" : "iOS 27.0",
+    "runtimeIdentifier" : "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+    "state" : "Booted",
+    "udid" : "97303630-BC1D-4785-8E89-7587C7C04F7D"
+  },
+  "totalBytes" : 3846971832
+}

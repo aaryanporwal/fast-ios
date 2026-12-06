@@ -26,8 +26,13 @@ mkdir -p .eval/bin .eval/shots
 : > .eval/calls.log
 echo "$kind" > .eval/mode
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-cp "$here/home.png" .eval/shots/com.example.myapp-home.png
-cp "$here/settings.png" .eval/shots/com.example.myapp-settings.png
+# The screenshots live outside the plugin folder (tests/fixtures/plugin-evals/
+# in the repo), so the published plugin carries no images it doesn't use.
+# Run the evals from a checkout of the repo.
+shots="$here/../../../../tests/fixtures/plugin-evals"
+[ -f "$shots/home.png" ] || { echo "stubs.sh: no $shots/home.png; run the evals from a fast-ios repo checkout" >&2; exit 1; }
+cp "$shots/home.png" .eval/shots/com.example.myapp-home.png
+cp "$shots/settings.png" .eval/shots/com.example.myapp-settings.png
 
 LEASE_UDID=0F5A1C2E-7B3D-4E8F-9A10-B2C3D4E5F601
 

@@ -1,0 +1,956 @@
+{
+  "categories" : [
+    {
+      "approxMemoryMB" : 675,
+      "description" : "Home and lock screen posters, widgets, and Live Activities.",
+      "downside" : "Home and Lock Screen widgets, wallpaper posters, and Live Activities stop updating.",
+      "id" : "widgets",
+      "name" : "Widgets & Wallpaper",
+      "services" : [
+        {
+          "description" : "Renders Home and Lock Screen wallpaper scenes.",
+          "label" : "com.apple.PosterBoard"
+        },
+        {
+          "description" : "Refreshes widgets and complications on schedule.",
+          "label" : "com.apple.chronod"
+        },
+        {
+          "description" : "Updates Live Activities and Dynamic Island content.",
+          "label" : "com.apple.liveactivitiesd"
+        },
+        {
+          "description" : "Coordinates background navigation state.",
+          "label" : "com.apple.navd"
+        }
+      ]
+    },
+    {
+      "approxMemoryMB" : 265,
+      "description" : "Siri, Apple Intelligence, speech, and on-device ML model services.",
+      "downside" : "Siri, speech features, and Apple Intelligence services are unavailable.",
+      "id" : "siri",
+      "name" : "Siri & Intelligence",
+      "services" : [
+        {
+          "description" : "Routes commands and intents submitted to Siri.",
+          "label" : "com.apple.assistant_cdmd"
+        },
+        {
+          "description" : "Provides supporting services for Siri requests.",
+          "label" : "com.apple.assistant_service"
+        },
+        {
+          "description" : "Executes Siri actions and App Intents.",
+          "label" : "com.apple.siriactionsd"
+        },
+        {
+          "description" : "Runs Siri inference and intent predictions.",
+          "label" : "com.apple.siriinferenced"
+        },
+        {
+          "description" : "Maintains knowledge and context used by Siri.",
+          "label" : "com.apple.siriknowledged"
+        },
+        {
+          "description" : "Generates Siri's spoken responses.",
+          "label" : "com.apple.sirittsd"
+        },
+        {
+          "description" : "Builds device context for Siri requests.",
+          "label" : "com.apple.siri.context.service"
+        },
+        {
+          "description" : "Processes acoustic signatures for voice features.",
+          "label" : "com.apple.siri.acousticsignature"
+        },
+        {
+          "description" : "Provides speech recognition and voice-trigger services.",
+          "label" : "com.apple.corespeechd"
+        },
+        {
+          "description" : "Manages system voices and speech assets.",
+          "label" : "com.apple.voiced"
+        },
+        {
+          "description" : "Supports Personal Voice and voice banking.",
+          "label" : "com.apple.voicebankingd"
+        },
+        {
+          "description" : "Adapts on-device speech recognition models.",
+          "label" : "com.apple.speechmodeltrainingd"
+        },
+        {
+          "description" : "Coordinates Apple Intelligence services.",
+          "label" : "com.apple.intelligenceplatformd"
+        },
+        {
+          "description" : "Collects local context for intelligence features.",
+          "label" : "com.apple.intelligencecontextd"
+        },
+        {
+          "description" : "Orchestrates Apple Intelligence workflows.",
+          "label" : "com.apple.intelligenceflowd"
+        },
+        {
+          "description" : "Runs background Apple Intelligence tasks.",
+          "label" : "com.apple.intelligencetasksd"
+        },
+        {
+          "description" : "Supports generative intelligence experiences.",
+          "label" : "com.apple.generativeexperiencesd"
+        },
+        {
+          "description" : "Builds on-device knowledge used by suggestions.",
+          "label" : "com.apple.knowledgeconstructiond"
+        },
+        {
+          "description" : "Performs natural-language analysis.",
+          "label" : "com.apple.naturallanguaged"
+        },
+        {
+          "description" : "Extracts meaning and entities from text.",
+          "label" : "com.apple.textunderstandingd"
+        },
+        {
+          "description" : "Tracks machine-learning models available to the system.",
+          "label" : "com.apple.modelcatalogd"
+        },
+        {
+          "description" : "Downloads and manages on-device models.",
+          "label" : "com.apple.modelmanagerd"
+        },
+        {
+          "description" : "Hosts system machine-learning services.",
+          "label" : "com.apple.mlhostd"
+        },
+        {
+          "description" : "Executes on-device machine-learning models.",
+          "label" : "com.apple.mlruntimed"
+        },
+        {
+          "description" : "Generates system suggestions and predictions.",
+          "label" : "com.apple.suggestd"
+        },
+        {
+          "description" : "Provides network-backed Siri and Spotlight suggestions.",
+          "label" : "com.apple.parsecd"
+        },
+        {
+          "description" : "Collects feedback for Siri and Spotlight suggestions.",
+          "label" : "com.apple.parsec-fbf"
+        },
+        {
+          "description" : "Tracks events used by proactive suggestions.",
+          "label" : "com.apple.proactiveeventtrackerd"
+        }
+      ]
+    },
+    {
+      "approxMemoryMB" : 50,
+      "description" : "On-device Spotlight and in-Settings search services.",
+      "downside" : "Spotlight and Settings search return no results, and Recents in Files and the document picker fails to load.",
+      "id" : "search",
+      "name" : "Spotlight & Search",
+      "services" : [
+        {
+          "description" : "Coordinates system search queries.",
+          "label" : "com.apple.searchd"
+        },
+        {
+          "description" : "Runs helper tasks for system search.",
+          "label" : "com.apple.searchtoold"
+        },
+        {
+          "description" : "Builds knowledge used by Spotlight results.",
+          "label" : "com.apple.spotlightknowledged"
+        },
+        {
+          "description" : "Refreshes Spotlight's knowledge data.",
+          "label" : "com.apple.spotlightknowledged.updater"
+        },
+        {
+          "description" : "Indexes and searches app-provided content.",
+          "label" : "com.apple.corespotlightservice"
+        }
+      ]
+    },
+    {
+      "approxMemoryMB" : 100,
+      "description" : "iCloud sync, Apple Account, keychain, and backup services.",
+      "downside" : "iCloud sync, Apple Account, Keychain, and backup workflows will not work.",
+      "id" : "icloud",
+      "name" : "iCloud & Apple Account",
+      "services" : [
+        {
+          "description" : "Maintains Apple Account state on the device.",
+          "label" : "com.apple.appleaccountd"
+        },
+        {
+          "description" : "Checks Apple Account security records.",
+          "label" : "com.apple.appleaccounttransparencyd"
+        },
+        {
+          "description" : "Handles Apple Account setup workflows.",
+          "label" : "com.apple.appleidsetupd"
+        },
+        {
+          "description" : "Provides Apple Account authentication tokens.",
+          "label" : "com.apple.akd"
+        },
+        {
+          "description" : "Manages App Store and media account state.",
+          "label" : "com.apple.amsaccountsd"
+        },
+        {
+          "description" : "Handles App Store and media engagement messages.",
+          "label" : "com.apple.amsengagementd"
+        },
+        {
+          "description" : "Stores Apple media-service data on the device.",
+          "label" : "com.apple.amsondevicestoraged"
+        },
+        {
+          "description" : "Synchronizes CloudKit databases and records.",
+          "label" : "com.apple.cloudd"
+        },
+        {
+          "description" : "Synchronizes the iCloud Photos library.",
+          "label" : "com.apple.cloudphotod"
+        },
+        {
+          "description" : "Schedules non-urgent CloudKit transfers.",
+          "label" : "com.apple.ckdiscretionaryd"
+        },
+        {
+          "description" : "Synchronizes supported system settings through iCloud.",
+          "label" : "com.apple.cloudsettingssyncagent"
+        },
+        {
+          "description" : "Synchronizes iCloud Drive files.",
+          "label" : "com.apple.bird"
+        },
+        {
+          "description" : "Synchronizes supported preferences between devices.",
+          "label" : "com.apple.syncdefaultsd"
+        },
+        {
+          "description" : "Handles iCloud data-protection setup and recovery.",
+          "label" : "com.apple.cdpd"
+        },
+        {
+          "description" : "Synchronizes iCloud Keychain secure items.",
+          "label" : "com.apple.sosd"
+        },
+        {
+          "description" : "Handles secure backup and account recovery data.",
+          "label" : "com.apple.SecureBackupDaemon"
+        },
+        {
+          "description" : "Maintains trusted peers for iCloud Keychain.",
+          "label" : "com.apple.TrustedPeersHelper"
+        },
+        {
+          "description" : "Synchronizes protected cloud encryption keys.",
+          "label" : "com.apple.protectedcloudstorage.protectedcloudkeysyncing"
+        },
+        {
+          "description" : "Runs background services for iCloud Mail.",
+          "label" : "com.apple.icloudmailagent"
+        },
+        {
+          "description" : "Evaluates iCloud storage subscription recommendations.",
+          "label" : "com.apple.icloudsubscriptionoptimizerd"
+        },
+        {
+          "description" : "Maintains communication trust and safety state.",
+          "label" : "com.apple.communicationtrustd"
+        }
+      ]
+    },
+    {
+      "approxMemoryMB" : 80,
+      "description" : "App Store, push notification, StoreKit, and media services.",
+      "downside" : "Remote push notifications and StoreKit or App Store testing will not work.",
+      "id" : "store",
+      "name" : "App Store, Push & Media",
+      "services" : [
+        {
+          "description" : "Installs and updates apps from the App Store.",
+          "label" : "com.apple.appstored"
+        },
+        {
+          "description" : "Provides background components used by the App Store.",
+          "label" : "com.apple.appstorecomponentsd"
+        },
+        {
+          "description" : "Receives Apple Push Notification service messages.",
+          "label" : "com.apple.apsd"
+        },
+        {
+          "description" : "Synchronizes purchased and cloud media libraries.",
+          "label" : "com.apple.itunescloudd"
+        },
+        {
+          "description" : "Handles media-store accounts and purchases.",
+          "label" : "com.apple.itunesstored"
+        },
+        {
+          "description" : "Processes StoreKit products and transactions.",
+          "label" : "com.apple.storekitd"
+        },
+        {
+          "description" : "Manages App Store and media account state.",
+          "label" : "com.apple.amsaccountsd"
+        },
+        {
+          "description" : "Handles App Store and media engagement messages.",
+          "label" : "com.apple.amsengagementd"
+        },
+        {
+          "description" : "Stores Apple media-service data on the device.",
+          "label" : "com.apple.amsondevicestoraged"
+        },
+        {
+          "description" : "Manages Wallet passes and Apple Pay state.",
+          "label" : "com.apple.passd"
+        },
+        {
+          "description" : "Provides Wallet transaction and finance services.",
+          "label" : "com.apple.financed"
+        },
+        {
+          "description" : "Manages video subscriptions and TV providers.",
+          "label" : "com.apple.videosubscriptionsd"
+        },
+        {
+          "description" : "Manages subscribed media assets and downloads.",
+          "label" : "com.apple.assetsubscriptiond"
+        },
+        {
+          "description" : "Runs background Music library and playback services.",
+          "label" : "com.apple.musicd"
+        }
+      ]
+    },
+    {
+      "approxMemoryMB" : 80,
+      "description" : "Mail, Calendar, Contacts, Reminders, and related sync services.",
+      "downside" : "Contacts, Calendar, Reminders, and Mail-backed pickers or sync may fail.",
+      "id" : "pim",
+      "name" : "Mail, Calendar & Contacts",
+      "services" : [
+        {
+          "description" : "Fetches, indexes, and sends Mail account data.",
+          "label" : "com.apple.email.maild"
+        },
+        {
+          "description" : "Synchronizes Microsoft Exchange account data.",
+          "label" : "com.apple.exchangesyncd"
+        },
+        {
+          "description" : "Synchronizes CalDAV, CardDAV, and related accounts.",
+          "label" : "com.apple.dataaccess.dataaccessd"
+        },
+        {
+          "description" : "Provides access to Calendar event data.",
+          "label" : "com.apple.calaccessd"
+        },
+        {
+          "description" : "Stores and synchronizes reminders.",
+          "label" : "com.apple.remindd"
+        },
+        {
+          "description" : "Provides access to the Contacts database.",
+          "label" : "com.apple.contactsd"
+        },
+        {
+          "description" : "Synchronizes Contact Posters.",
+          "label" : "com.apple.contacts.postersyncd"
+        },
+        {
+          "description" : "Builds people and relationship suggestions.",
+          "label" : "com.apple.peopled"
+        }
+      ]
+    },
+    {
+      "approxMemoryMB" : 50,
+      "description" : "Safari sync, web push, privacy, and universal-link services.",
+      "downside" : "Universal links and Safari sync or background web services will not work.",
+      "id" : "web",
+      "name" : "Safari Sync & Web Services",
+      "services" : [
+        {
+          "description" : "Synchronizes Safari bookmarks through iCloud.",
+          "label" : "com.apple.SafariBookmarksSyncAgent"
+        },
+        {
+          "description" : "Maintains and synchronizes Safari history.",
+          "label" : "com.apple.Safari.History"
+        },
+        {
+          "description" : "Checks saved passwords for known data leaks.",
+          "label" : "com.apple.Safari.passwordbreachd"
+        },
+        {
+          "description" : "Checks sites against unsafe browsing data.",
+          "label" : "com.apple.Safari.SafeBrowsing.Service"
+        },
+        {
+          "description" : "Fetches Safari content in the background.",
+          "label" : "com.apple.safarifetcherd"
+        },
+        {
+          "description" : "Maintains web bookmarks, clips, and Reading List data.",
+          "label" : "com.apple.WebBookmarks.webbookmarksd"
+        },
+        {
+          "description" : "Processes privacy-preserving web ad attribution.",
+          "label" : "com.apple.webkit.adattributiond"
+        },
+        {
+          "description" : "Receives push notifications for websites.",
+          "label" : "com.apple.webkit.webpushd"
+        },
+        {
+          "description" : "Maintains Safari privacy-protection data.",
+          "label" : "com.apple.webprivacyd"
+        },
+        {
+          "description" : "Matches universal links with installed apps.",
+          "label" : "com.apple.swcd"
+        }
+      ]
+    },
+    {
+      "approxMemoryMB" : 65,
+      "description" : "Family Sharing, Screen Time, and usage tracking.",
+      "downside" : "Family Sharing, Screen Time, and usage tracking stop working.",
+      "id" : "family",
+      "name" : "Family & Screen Time",
+      "services" : [
+        {
+          "description" : "Maintains Family Sharing membership and state.",
+          "label" : "com.apple.familycircled"
+        },
+        {
+          "description" : "Applies parental and Family Controls restrictions.",
+          "label" : "com.apple.FamilyControlsAgent"
+        },
+        {
+          "description" : "Delivers Family Sharing invitations and notices.",
+          "label" : "com.apple.familynotification"
+        },
+        {
+          "description" : "Handles Ask to Buy permission requests.",
+          "label" : "com.apple.askpermissiond"
+        },
+        {
+          "description" : "Routes family approval prompts and responses.",
+          "label" : "com.apple.asktod"
+        },
+        {
+          "description" : "Enforces Screen Time limits and reports usage.",
+          "label" : "com.apple.ScreenTimeAgent"
+        },
+        {
+          "description" : "Connects Screen Time data to Settings.",
+          "label" : "com.apple.ScreenTimeSettingsAgent"
+        },
+        {
+          "description" : "Tracks app and website usage duration.",
+          "label" : "com.apple.UsageTrackingAgent"
+        }
+      ]
+    },
+    {
+      "approxMemoryMB" : 135,
+      "description" : "HealthKit, HomeKit, and Fitness services.",
+      "downside" : "HealthKit, HomeKit, and Fitness integrations will not work.",
+      "id" : "health",
+      "name" : "Health, Home & Fitness",
+      "services" : [
+        {
+          "description" : "Stores and serves HealthKit data.",
+          "label" : "com.apple.healthd"
+        },
+        {
+          "description" : "Runs background tasks for the Health app.",
+          "label" : "com.apple.healthappd"
+        },
+        {
+          "description" : "Provides educational and recommended health content.",
+          "label" : "com.apple.healthcontentd"
+        },
+        {
+          "description" : "Processes health events and related notifications.",
+          "label" : "com.apple.healtheventsd"
+        },
+        {
+          "description" : "Synchronizes clinical health records.",
+          "label" : "com.apple.healthrecordsd"
+        },
+        {
+          "description" : "Analyzes Wallet transactions and financial-health data.",
+          "label" : "com.apple.finhealthd"
+        },
+        {
+          "description" : "Manages HomeKit accessories, rooms, and automations. Kept enabled on watchOS.",
+          "label" : "com.apple.homed"
+        },
+        {
+          "description" : "Processes HomeKit events and automation triggers.",
+          "label" : "com.apple.homeeventsd"
+        },
+        {
+          "description" : "Runs Apple Fitness content and background services.",
+          "label" : "com.apple.fitcore"
+        },
+        {
+          "description" : "Manages active Apple Fitness sessions.",
+          "label" : "com.apple.fitcore.session"
+        },
+        {
+          "description" : "Provides Fitness coaching recommendations.",
+          "label" : "com.apple.fitnesscoachingd"
+        },
+        {
+          "description" : "Generates personalized Fitness insights.",
+          "label" : "com.apple.fitnessintelligenced"
+        },
+        {
+          "description" : "Tracks Activity awards and achievements.",
+          "label" : "com.apple.activityawardsd"
+        },
+        {
+          "description" : "Synchronizes shared Activity and Fitness data.",
+          "label" : "com.apple.activitysharingd"
+        }
+      ]
+    },
+    {
+      "approxMemoryMB" : 60,
+      "description" : "Photos library, photo analysis, and media analysis services.",
+      "downside" : "Photo picker, Photos-library workflows, and media analysis may fail.",
+      "id" : "photos",
+      "name" : "Photos & Media Analysis",
+      "services" : [
+        {
+          "description" : "Analyzes photos for scenes, people, and search.",
+          "label" : "com.apple.photoanalysisd"
+        },
+        {
+          "description" : "Performs face detection for the Photos library.",
+          "label" : "com.apple.photosface"
+        },
+        {
+          "description" : "Analyzes image, video, and audio content.",
+          "label" : "com.apple.mediaanalysisd"
+        },
+        {
+          "description" : "Runs isolated media-analysis work.",
+          "label" : "com.apple.mediaanalysisd.service"
+        },
+        {
+          "description" : "Synchronizes shared and streamed photo content.",
+          "label" : "com.apple.mediastream.mstreamd"
+        },
+        {
+          "description" : "Maintains the system media library database.",
+          "label" : "com.apple.medialibraryd"
+        },
+        {
+          "description" : "Provides access to Photos library assets.",
+          "label" : "com.apple.assetsd"
+        },
+        {
+          "description" : "Handles cloud-backed Photos asset transfers.",
+          "label" : "com.apple.assetsd.nebulad"
+        }
+      ]
+    },
+    {
+      "approxMemoryMB" : 90,
+      "description" : "News, Weather, Maps, Tips, and game services.",
+      "downside" : "News, Weather, Maps background data, and game-controller services are unavailable.",
+      "id" : "apps",
+      "name" : "News, Weather, Maps & Games",
+      "services" : [
+        {
+          "description" : "Downloads and refreshes Apple News content.",
+          "label" : "com.apple.newsd"
+        },
+        {
+          "description" : "Fetches forecasts and weather data.",
+          "label" : "com.apple.weatherd"
+        },
+        {
+          "description" : "Synchronizes Maps favorites, guides, and history.",
+          "label" : "com.apple.Maps.mapssyncd"
+        },
+        {
+          "description" : "Receives background updates for Maps.",
+          "label" : "com.apple.Maps.mapspushd"
+        },
+        {
+          "description" : "Improves and corrects map location data.",
+          "label" : "com.apple.Maps.geocorrectiond"
+        },
+        {
+          "description" : "Predicts and maintains suggested destinations.",
+          "label" : "com.apple.maps.destinationd"
+        },
+        {
+          "description" : "Renders static map snapshots for apps.",
+          "label" : "com.apple.MapKit.SnapshotService"
+        },
+        {
+          "description" : "Downloads assets used by Apple content apps.",
+          "label" : "com.apple.jetpackassetd"
+        },
+        {
+          "description" : "Selects and refreshes content for the Tips app.",
+          "label" : "com.apple.tipsd"
+        },
+        {
+          "description" : "Synchronizes supported game save data.",
+          "label" : "com.apple.gamesaved"
+        },
+        {
+          "description" : "Discovers controllers and routes their input.",
+          "label" : "com.apple.GameController.gamecontrollerd"
+        }
+      ]
+    },
+    {
+      "approxMemoryMB" : 60,
+      "description" : "iMessage, FaceTime, call, and identity services.",
+      "downside" : "iMessage, FaceTime, and related identity services will not work.",
+      "id" : "messaging",
+      "name" : "Messaging & FaceTime",
+      "services" : [
+        {
+          "description" : "Maintains identities used by iMessage and FaceTime.",
+          "label" : "com.apple.identityservicesd"
+        },
+        {
+          "description" : "Provides simulator support for Apple identity services.",
+          "label" : "com.apple.ids_simd"
+        },
+        {
+          "description" : "Removes Messages history according to retention settings.",
+          "label" : "com.apple.imautomatichistorydeletionagent"
+        },
+        {
+          "description" : "Transfers Messages attachments and media.",
+          "label" : "com.apple.imcore.imtransferagent"
+        },
+        {
+          "description" : "Stores Messages conversations and metadata.",
+          "label" : "com.apple.imdpersistence.IMDPersistenceAgent"
+        },
+        {
+          "description" : "Stores FaceTime messages and related data.",
+          "label" : "com.apple.facetimemessagestored"
+        },
+        {
+          "description" : "Coordinates FaceTime and system call state.",
+          "label" : "com.apple.telephonyutilities.callservicesd"
+        }
+      ]
+    },
+    {
+      "approxMemoryMB" : 65,
+      "description" : "AirDrop, Continuity, CarPlay, Watch, and Find My services.",
+      "downside" : "AirDrop, Continuity, CarPlay, Watch, and Find My connectivity will not work.",
+      "id" : "connectivity",
+      "name" : "Sharing & Device Connectivity",
+      "services" : [
+        {
+          "description" : "Discovers nearby devices for Continuity features.",
+          "label" : "com.apple.rapportd"
+        },
+        {
+          "description" : "Coordinates communication with paired companion devices.",
+          "label" : "com.apple.companiond"
+        },
+        {
+          "description" : "Provides CarPlay connection and vehicle services.",
+          "label" : "com.apple.carkitd"
+        },
+        {
+          "description" : "Handles connectivity with a paired Apple Watch.",
+          "label" : "com.apple.wcd"
+        },
+        {
+          "description" : "Provides Apple TV discovery and remote control.",
+          "label" : "com.apple.tvremoted"
+        },
+        {
+          "description" : "Maintains avatars and Memoji assets.",
+          "label" : "com.apple.avatarsd"
+        },
+        {
+          "description" : "Maintains sticker packs and recently used stickers.",
+          "label" : "com.apple.stickersd"
+        },
+        {
+          "description" : "Supports social sharing and activity features.",
+          "label" : "com.apple.sociallayerd"
+        },
+        {
+          "description" : "Supports announced notifications and audio messages.",
+          "label" : "com.apple.announced"
+        },
+        {
+          "description" : "Coordinates background navigation state.",
+          "label" : "com.apple.navd"
+        },
+        {
+          "description" : "Provides device location data to Find My.",
+          "label" : "com.apple.findmy.findmylocated"
+        }
+      ]
+    },
+    {
+      "approxMemoryMB" : 105,
+      "description" : "DeviceCheck, ad privacy, analytics, diagnostics, and feedback services.",
+      "downside" : "DeviceCheck plus analytics, diagnostics, and feedback services are unavailable.",
+      "id" : "telemetry",
+      "name" : "Ads, Diagnostics & Telemetry",
+      "services" : [
+        {
+          "description" : "Maintains advertising privacy preferences and state.",
+          "label" : "com.apple.ap.adprivacyd"
+        },
+        {
+          "description" : "Fetches and manages promoted Apple content.",
+          "label" : "com.apple.ap.promotedcontentd"
+        },
+        {
+          "description" : "Runs system diagnostic data collectors.",
+          "label" : "com.apple.diagnosticextensionsd"
+        },
+        {
+          "description" : "Collects and submits system feedback reports.",
+          "label" : "com.apple.feedbackd"
+        },
+        {
+          "description" : "Reports diagnostics for real-time communications.",
+          "label" : "com.apple.rtcreportingd"
+        },
+        {
+          "description" : "Uploads security and trust telemetry.",
+          "label" : "com.apple.securityuploadd"
+        },
+        {
+          "description" : "Collects Maps and location-quality analytics.",
+          "label" : "com.apple.geoanalyticsd"
+        },
+        {
+          "description" : "Manages system feature experiments and configurations.",
+          "label" : "com.apple.triald"
+        },
+        {
+          "description" : "Schedules account and setup follow-up notices.",
+          "label" : "com.apple.followupd"
+        },
+        {
+          "description" : "Maintains Setup Assistant completion state.",
+          "label" : "com.apple.purplebuddy.budd"
+        },
+        {
+          "description" : "Provides DeviceCheck and app-attestation services.",
+          "label" : "com.apple.devicecheckd"
+        }
+      ]
+    },
+    {
+      "approxMemoryMB" : 10,
+      "description" : "Declarative device management and managed asset services.",
+      "downside" : "Declarative device management, and MDM or configuration-profile workflows that use it, will not work.",
+      "id" : "mdm",
+      "name" : "Device Management",
+      "services" : [
+        {
+          "description" : "Applies declarative device management configurations.",
+          "label" : "com.apple.remotemanagementd"
+        },
+        {
+          "description" : "Applies per-user declarative management configurations.",
+          "label" : "com.apple.RemoteManagementAgent"
+        },
+        {
+          "description" : "Downloads assets referenced by management declarations.",
+          "label" : "com.apple.managedassetsd"
+        }
+      ]
+    },
+    {
+      "approxMemoryMB" : 225,
+      "description" : "Wallet, App Clips, business services, assets, and miscellaneous background daemons.",
+      "downside" : "Wallet, App Clips, accessibility asset downloads, merchant, business, and miscellaneous background services are unavailable.",
+      "id" : "other",
+      "name" : "Other Background Services",
+      "services" : [
+        {
+          "description" : "Provides Wallet transaction and finance services.",
+          "label" : "com.apple.financed"
+        },
+        {
+          "description" : "Manages Wallet passes and Apple Pay state.",
+          "label" : "com.apple.passd"
+        },
+        {
+          "description" : "Looks up merchant details for Wallet transactions.",
+          "label" : "com.apple.merchantd"
+        },
+        {
+          "description" : "Manages supported digital identity credentials.",
+          "label" : "com.apple.coreidvd"
+        },
+        {
+          "description" : "Supports Apple business messaging and services.",
+          "label" : "com.apple.businessservicesd"
+        },
+        {
+          "description" : "Coordinates app access to supported accessories.",
+          "label" : "com.apple.deviceaccessd"
+        },
+        {
+          "description" : "Replicates supported system data between services.",
+          "label" : "com.apple.replicatord"
+        },
+        {
+          "description" : "Indexes App Intents and shortcut suggestions.",
+          "label" : "com.apple.linkd"
+        },
+        {
+          "description" : "Receives background iCloud notifications.",
+          "label" : "com.apple.ind"
+        },
+        {
+          "description" : "Calculates storage usage shown by the system.",
+          "label" : "com.apple.storagedatad"
+        },
+        {
+          "description" : "Shares Focus, presence, and status between devices.",
+          "label" : "com.apple.StatusKitAgent"
+        },
+        {
+          "description" : "Determines regional availability for system features.",
+          "label" : "com.apple.countryd"
+        },
+        {
+          "description" : "Downloads and manages system asset packages. Kept enabled on visionOS.",
+          "label" : "com.apple.mobileassetd"
+        },
+        {
+          "description" : "Enforces managed passcode requirements.",
+          "label" : "com.apple.managedconfiguration.passcodenagd"
+        },
+        {
+          "description" : "Downloads accessibility assets such as speech voices.",
+          "label" : "com.apple.accessibility.axassetsd"
+        },
+        {
+          "description" : "Downloads, launches, and manages App Clips.",
+          "label" : "com.apple.ClipServices.clipserviced"
+        }
+      ]
+    }
+  ],
+  "neverDisabled" : [
+    {
+      "label" : "com.apple.CoreSimulator.bridge",
+      "reason" : "The host-to-simulator bridge that simctl uses."
+    },
+    {
+      "label" : "com.apple.SpringBoard",
+      "reason" : "The Home Screen and app launcher."
+    },
+    {
+      "label" : "com.apple.UserEventAgent-System",
+      "reason" : "Delivers system events that launch other daemons."
+    },
+    {
+      "label" : "com.apple.assistantd",
+      "reason" : "Hosts the dictation service; without it the system Spotlight app leaks memory. (simslim)"
+    },
+    {
+      "label" : "com.apple.backboardd",
+      "reason" : "Owns the display and touch input; the simulator never finishes booting without it."
+    },
+    {
+      "label" : "com.apple.cfprefsd.xpc.daemon",
+      "reason" : "User defaults for every process."
+    },
+    {
+      "label" : "com.apple.configd",
+      "reason" : "Network configuration and reachability."
+    },
+    {
+      "label" : "com.apple.containermanagerd",
+      "reason" : "App data containers; app launch fails without it."
+    },
+    {
+      "label" : "com.apple.dasd",
+      "reason" : "Background task scheduling (BGTaskScheduler)."
+    },
+    {
+      "label" : "com.apple.frontboard.systemappservices",
+      "reason" : "App scene management used by SpringBoard."
+    },
+    {
+      "label" : "com.apple.gamed",
+      "reason" : "Required for timely XCUITest app launches (DTServiceHub / GameKit). (simslim)"
+    },
+    {
+      "label" : "com.apple.locationd",
+      "reason" : "Location services; apps that ask for location block on it."
+    },
+    {
+      "label" : "com.apple.logd",
+      "reason" : "Unified logging; Xcode's console reads from it."
+    },
+    {
+      "label" : "com.apple.lsd",
+      "reason" : "Launch Services: app registration and URL routing."
+    },
+    {
+      "label" : "com.apple.mediaserverd",
+      "reason" : "Audio and video playback and capture."
+    },
+    {
+      "label" : "com.apple.mobile.installd",
+      "reason" : "Installs apps; `simctl install` fails without it."
+    },
+    {
+      "label" : "com.apple.notifyd",
+      "reason" : "Darwin notifications used across the system."
+    },
+    {
+      "label" : "com.apple.runningboardd",
+      "reason" : "Process lifecycle for every app; app launch hangs without it."
+    },
+    {
+      "label" : "com.apple.securityd",
+      "reason" : "Keychain and certificate trust; most networking blocks on it."
+    },
+    {
+      "label" : "com.apple.sharingd",
+      "reason" : "Required for system share sheets. (simslim)"
+    },
+    {
+      "label" : "com.apple.tccd",
+      "reason" : "Privacy permission prompts and their stored answers."
+    },
+    {
+      "label" : "com.apple.trustd",
+      "reason" : "Certificate trust evaluation for every TLS connection."
+    }
+  ],
+  "schemaVersion" : 1,
+  "slimmableCount" : 173
+}

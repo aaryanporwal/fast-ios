@@ -1,0 +1,18 @@
+fast-ios profile <app|folder> [--keep <category|label>]...
+
+Show which services the app needs, and why. Changes nothing.
+
+Reads Info.plist, entitlements and linked frameworks. A folder may be
+DerivedData, Build/Products or the project folder (newest simulator .app
+wins).
+
+OPTIONS
+  --keep <category|label>  Keep a service on (repeatable): a category ID such as widgets, a category name, or a service label. All of them: `fast-ios catalog`.
+  --set <path>             Use a custom CoreSimulator device set.
+  --json                   Print JSON on stdout (errors too).
+  --help                   Show help for the command.
+  --no-color               Plain text, no colour (also NO_COLOR=1).
+
+EXAMPLES
+  $ fast-ios profile ~/Library/Developer/Xcode/DerivedData/MyApp-abc
+

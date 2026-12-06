@@ -1,0 +1,332 @@
+# The auto-profile mapping table. When `trigger` is present in a built app,
+# its services (`groups`, then `keep`, in that order) stay running, for
+# `reason`. Every slimmable label no matching rule keeps is disabled. When in
+# doubt a rule keeps more, not less: a kept service costs memory, a missing
+# one breaks a feature.
+#
+# Trigger kinds: info_plist_key (a top-level Info.plist key), background_mode
+# (a UIBackgroundModes value), entitlement (a top-level entitlement key),
+# framework (a system framework any Mach-O in the bundle links),
+# app_extension (an embedded PlugIns/*.appex NSExtensionPointIdentifier).
+
+[groups]
+photos = ["com.apple.assetsd", "com.apple.assetsd.nebulad"]
+contacts = ["com.apple.contactsd", "com.apple.contacts.postersyncd", "com.apple.peopled"]
+calendars = ["com.apple.calaccessd", "com.apple.dataaccess.dataaccessd"]
+reminders = ["com.apple.remindd", "com.apple.calaccessd", "com.apple.dataaccess.dataaccessd"]
+push = ["com.apple.apsd"]
+health = ["com.apple.healthd", "com.apple.healthappd", "com.apple.healthcontentd"]
+home = ["com.apple.homed", "com.apple.homeeventsd"]
+siri = ["com.apple.assistant_cdmd", "com.apple.assistant_service", "com.apple.siriactionsd", "com.apple.siriinferenced", "com.apple.siriknowledged", "com.apple.siri.context.service", "com.apple.corespeechd", "com.apple.linkd"]
+speech = ["com.apple.corespeechd"]
+music = ["com.apple.medialibraryd", "com.apple.musicd", "com.apple.itunescloudd"]
+iCloud = ["com.apple.cloudd", "com.apple.ckdiscretionaryd", "com.apple.bird", "com.apple.akd", "com.apple.appleaccountd"]
+storeKit = ["com.apple.storekitd", "com.apple.appstored", "com.apple.itunesstored", "com.apple.amsaccountsd", "com.apple.amsengagementd", "com.apple.amsondevicestoraged", "com.apple.passd", "com.apple.financed"]
+wallet = ["com.apple.passd", "com.apple.financed"]
+search = ["com.apple.searchd", "com.apple.corespotlightservice"]
+family = ["com.apple.familycircled", "com.apple.FamilyControlsAgent", "com.apple.ScreenTimeAgent", "com.apple.UsageTrackingAgent", "com.apple.askpermissiond"]
+signInWithApple = ["com.apple.akd", "com.apple.appleaccountd", "com.apple.appleidsetupd"]
+widgets = ["com.apple.chronod", "com.apple.PosterBoard"]
+
+# Privacy usage descriptions in Info.plist
+[[rules]]
+info_plist_key = "NSPhotoLibraryUsageDescription"
+groups = ["photos"]
+reason = "Photo picker and PHPhotoLibrary read the library through assetsd."
+
+[[rules]]
+info_plist_key = "NSPhotoLibraryAddUsageDescription"
+groups = ["photos"]
+reason = "Saving to the library goes through assetsd."
+
+[[rules]]
+info_plist_key = "NSContactsUsageDescription"
+groups = ["contacts"]
+reason = "CNContactStore and the contact picker read through contactsd."
+
+[[rules]]
+info_plist_key = "NSCalendarsUsageDescription"
+groups = ["calendars"]
+reason = "EventKit calendar access goes through calaccessd."
+
+[[rules]]
+info_plist_key = "NSCalendarsFullAccessUsageDescription"
+groups = ["calendars"]
+reason = "EventKit calendar access goes through calaccessd."
+
+[[rules]]
+info_plist_key = "NSCalendarsWriteOnlyAccessUsageDescription"
+groups = ["calendars"]
+reason = "EventKit write-only access goes through calaccessd."
+
+[[rules]]
+info_plist_key = "NSRemindersUsageDescription"
+groups = ["reminders"]
+reason = "EventKit reminders go through remindd."
+
+[[rules]]
+info_plist_key = "NSRemindersFullAccessUsageDescription"
+groups = ["reminders"]
+reason = "EventKit reminders go through remindd."
+
+[[rules]]
+info_plist_key = "NSSpeechRecognitionUsageDescription"
+groups = ["speech"]
+reason = "SFSpeechRecognizer runs in corespeechd."
+
+[[rules]]
+info_plist_key = "NSSiriUsageDescription"
+groups = ["siri"]
+reason = "Siri intents and App Intents donations need the Siri daemons."
+
+[[rules]]
+info_plist_key = "NSHealthShareUsageDescription"
+groups = ["health"]
+reason = "HealthKit reads go through healthd."
+
+[[rules]]
+info_plist_key = "NSHealthUpdateUsageDescription"
+groups = ["health"]
+reason = "HealthKit writes go through healthd."
+
+[[rules]]
+info_plist_key = "NSHomeKitUsageDescription"
+groups = ["home"]
+reason = "HomeKit goes through homed."
+
+[[rules]]
+info_plist_key = "NSAppleMusicUsageDescription"
+groups = ["music"]
+reason = "MediaPlayer and MusicKit read the media library through medialibraryd."
+
+[[rules]]
+info_plist_key = "NSUserTrackingUsageDescription"
+keep = ["com.apple.ap.adprivacyd"]
+reason = "App Tracking Transparency prompts go through adprivacyd."
+
+[[rules]]
+info_plist_key = "NSUbiquitousContainers"
+groups = ["iCloud"]
+reason = "iCloud Drive containers sync through bird and cloudd."
+
+[[rules]]
+info_plist_key = "UISupportsDocumentBrowser"
+groups = ["search"]
+reason = "Recents in the document browser and Files come from searchd."
+
+[[rules]]
+info_plist_key = "LSSupportsOpeningDocumentsInPlace"
+groups = ["search"]
+reason = "Recents in the document picker come from searchd."
+
+[[rules]]
+info_plist_key = "NSSupportsLiveActivities"
+keep = ["com.apple.liveactivitiesd"]
+reason = "Live Activities are hosted by liveactivitiesd."
+
+# UIBackgroundModes
+[[rules]]
+background_mode = "remote-notification"
+groups = ["push"]
+reason = "Remote and silent push arrive through apsd."
+
+# Entitlements
+[[rules]]
+entitlement = "aps-environment"
+groups = ["push"]
+reason = "Push registration (device token) goes through apsd."
+
+[[rules]]
+entitlement = "com.apple.developer.associated-domains"
+keep = ["com.apple.swcd"]
+reason = "Universal links and webcredentials are verified by swcd."
+
+[[rules]]
+entitlement = "com.apple.developer.icloud-services"
+groups = ["iCloud"]
+reason = "CloudKit and iCloud Documents sync through cloudd and bird."
+
+[[rules]]
+entitlement = "com.apple.developer.icloud-container-identifiers"
+groups = ["iCloud"]
+reason = "CloudKit containers sync through cloudd."
+
+[[rules]]
+entitlement = "com.apple.developer.ubiquity-kvstore-identifier"
+groups = ["iCloud"]
+keep = ["com.apple.syncdefaultsd"]
+reason = "NSUbiquitousKeyValueStore syncs through syncdefaultsd."
+
+[[rules]]
+entitlement = "com.apple.developer.healthkit"
+groups = ["health"]
+reason = "HealthKit goes through healthd."
+
+[[rules]]
+entitlement = "com.apple.developer.homekit"
+groups = ["home"]
+reason = "HomeKit goes through homed."
+
+[[rules]]
+entitlement = "com.apple.developer.siri"
+groups = ["siri"]
+reason = "SiriKit intents need the Siri daemons."
+
+[[rules]]
+entitlement = "com.apple.developer.in-app-payments"
+groups = ["wallet"]
+reason = "The Apple Pay sheet is hosted by passd."
+
+[[rules]]
+entitlement = "com.apple.developer.pass-type-identifiers"
+groups = ["wallet"]
+reason = "Adding passes to Wallet goes through passd."
+
+[[rules]]
+entitlement = "com.apple.developer.family-controls"
+groups = ["family"]
+reason = "FamilyControls and Screen Time APIs need the Screen Time agents."
+
+[[rules]]
+entitlement = "com.apple.developer.applesignin"
+groups = ["signInWithApple"]
+reason = "Sign in with Apple authenticates through akd."
+
+[[rules]]
+entitlement = "com.apple.developer.devicecheck.appattest-environment"
+keep = ["com.apple.devicecheckd"]
+reason = "App Attest goes through devicecheckd."
+
+[[rules]]
+entitlement = "com.apple.developer.weatherkit"
+keep = ["com.apple.weatherd"]
+reason = "WeatherKit requests go through weatherd."
+
+[[rules]]
+entitlement = "com.apple.developer.game-center"
+keep = ["com.apple.gamesaved"]
+reason = "Game Center saved games go through gamesaved (gamed itself is always on)."
+
+[[rules]]
+entitlement = "com.apple.developer.associated-appclip-app-identifiers"
+keep = ["com.apple.ClipServices.clipserviced"]
+reason = "App Clip invocation goes through clipserviced."
+
+# Linked system frameworks
+[[rules]]
+framework = "Photos"
+groups = ["photos"]
+reason = "Photos.framework talks to assetsd."
+
+[[rules]]
+framework = "PhotosUI"
+groups = ["photos"]
+reason = "PHPickerViewController talks to assetsd."
+
+[[rules]]
+framework = "Contacts"
+groups = ["contacts"]
+reason = "Contacts.framework talks to contactsd."
+
+[[rules]]
+framework = "ContactsUI"
+groups = ["contacts"]
+reason = "The contact picker talks to contactsd."
+
+[[rules]]
+framework = "EventKit"
+groups = ["reminders"]
+reason = "EventKit talks to calaccessd and remindd."
+
+[[rules]]
+framework = "HealthKit"
+groups = ["health"]
+reason = "HealthKit talks to healthd."
+
+[[rules]]
+framework = "HomeKit"
+groups = ["home"]
+reason = "HomeKit talks to homed."
+
+[[rules]]
+framework = "Speech"
+groups = ["speech"]
+reason = "Speech.framework talks to corespeechd."
+
+[[rules]]
+framework = "CoreSpotlight"
+groups = ["search"]
+reason = "CSSearchableIndex indexes through corespotlightservice and searchd."
+
+[[rules]]
+framework = "StoreKit"
+groups = ["storeKit"]
+reason = "StoreKit purchases and the payment sheet need storekitd and Apple Media Services."
+
+[[rules]]
+framework = "PassKit"
+groups = ["wallet"]
+reason = "PassKit talks to passd."
+
+[[rules]]
+framework = "CloudKit"
+groups = ["iCloud"]
+reason = "CloudKit talks to cloudd."
+
+[[rules]]
+framework = "MediaPlayer"
+groups = ["music"]
+reason = "MediaPlayer reads the library through medialibraryd."
+
+[[rules]]
+framework = "MusicKit"
+groups = ["music"]
+reason = "MusicKit talks to musicd."
+
+[[rules]]
+framework = "WeatherKit"
+keep = ["com.apple.weatherd"]
+reason = "WeatherKit talks to weatherd."
+
+# WidgetKit is linked by many libraries that ship no widget, and
+# keeping the widget stack costs the most memory of any category, so
+# only an embedded widget extension keeps it.
+[[rules]]
+app_extension = "com.apple.widgetkit-extension"
+groups = ["widgets"]
+reason = "Widgets are refreshed by chronod and drawn on the Home Screen by PosterBoard."
+
+[[rules]]
+framework = "ActivityKit"
+keep = ["com.apple.liveactivitiesd"]
+reason = "Live Activities are hosted by liveactivitiesd."
+
+[[rules]]
+framework = "AppIntents"
+keep = ["com.apple.linkd"]
+reason = "App Intents metadata is registered with linkd."
+
+[[rules]]
+framework = "FamilyControls"
+groups = ["family"]
+reason = "FamilyControls talks to the Screen Time agents."
+
+[[rules]]
+framework = "DeviceCheck"
+keep = ["com.apple.devicecheckd"]
+reason = "DeviceCheck talks to devicecheckd."
+
+[[rules]]
+framework = "GameKit"
+keep = ["com.apple.gamesaved"]
+reason = "GameKit saved games use gamesaved."
+
+[[rules]]
+framework = "AppTrackingTransparency"
+keep = ["com.apple.ap.adprivacyd"]
+reason = "ATTrackingManager talks to adprivacyd."
+
+[[rules]]
+framework = "NaturalLanguage"
+keep = ["com.apple.naturallanguaged"]
+reason = "Some NaturalLanguage models are served by naturallanguaged."

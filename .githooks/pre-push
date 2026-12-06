@@ -1,6 +1,7 @@
 #!/bin/bash
-# Runs scripts/check.sh before every push, so broken code never reaches
+# Runs `cargo xtask check` before every push, so broken code never reaches
 # GitHub. Turn it on once per clone:
 #   git config core.hooksPath .githooks
 # Skip it once (for a docs-only push, say) with: git push --no-verify
-exec "$(git rev-parse --show-toplevel)/scripts/check.sh"
+cd "$(git rev-parse --show-toplevel)" || exit 1
+exec cargo xtask check

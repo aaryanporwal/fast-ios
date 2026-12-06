@@ -11,7 +11,12 @@ its shell.
 
 Which command to use:
 
-- **`run`** when the agent runs your app. It finds the build, gets a light
+- **`lane start`** first, when the agent needs to see, tap and type in
+  your app. It starts a copy of the app inside one shared simulator, with
+  its own screen, state and input, for about 37 MB instead of a whole
+  simulator. See [Lanes](#lanes-the-first-choice) below.
+- **`run`** when the agent runs your app on a whole simulator, for what a
+  lane cannot do. It finds the build, gets a light
   simulator, installs and launches the app, and prints the UDID.
 - **`lease`** when the agent installs and tests with its own tools, such as
   `xcodebuild test` or `simctl`. It only hands over a light, running
@@ -19,7 +24,16 @@ Which command to use:
 - **`release`** after either, to give the simulator back. It also goes back
   by itself when the agent exits or `--ttl` passes.
 
-By hand, the loop is three commands:
+With a lane, the loop is:
+
+```bash
+fast-ios lane start MyApp.app              # a copy of the app in the shared lanes simulator; prints its lane id
+fast-ios lane tap --lane <id> --id loginButton
+fast-ios lane shot --lane <id> --out /tmp/screen.png
+fast-ios lane stop --lane <id>             # the last stop gives the lanes simulator back
+```
+
+On a whole simulator, the loop is three commands:
 
 ```bash
 fast-ios run --app MyApp.app               # opens your app on a light simulator and prints its ID
@@ -45,6 +59,16 @@ Paste this into your project's `AGENTS.md` or `CLAUDE.md`:
 ## iOS simulator
 Get a simulator from fast-ios. Do not create or start your own.
 
+First choice, to see, tap and type in the app: a lane (one copy of the app
+in a shared simulator, no simulator of your own):
+fast-ios lane start <path to .app> --json        # gives a lane id
+fast-ios lane tap|type|tree|shot --lane <id> --json
+fast-ios lane stop --lane <id> --json            # when done
+
+Use a whole simulator instead for system alerts and permission prompts,
+push, URL opens, extensions and widgets, the software keyboard, Metal or
+video, gestures beyond tap, or when `lane start` fails (its nextStep says
+the command):
 UDID=$(fast-ios run --app <path to .app or project folder> --json | jq -r .udid)
 fast-ios shot --app <path to .app> --udid "$UDID" --json   # see the screen
 fast-ios release "$UDID"                                    # when done
@@ -103,11 +127,20 @@ files are in [`plugins/fast-ios`](../plugins/fast-ios).
 
 ### Codex and other agents: set up the MCP server and the skill
 
-The MCP server offers the same commands as tools: `run`, `doctor`, `lease`,
+The MCP server offers the lane tools (`lane_start`, `lane_shot`,
+`lane_tree`, `lane_tap`, `lane_type`, `lane_list`, `lane_stop`) first, then
+the same commands as tools: `run`, `doctor`, `lease`,
 `release`, `leases`, `heal`, `repairs`, `status`, `profile`, `slim`, `off`,
-`measure`, `catalog`, `shot` and `pool`, each with a JSON Schema for input
-and output (`structuredContent`). It speaks MCP over stdio (JSON-RPC 2.0,
-one message per line). The skill,
+`measure`, `catalog`, `shot`, `apps` and `pool`, each with a JSON Schema for
+input and output (`structuredContent`). It speaks MCP over stdio (JSON-RPC
+2.0, one message per line). It also offers resources an agent can read or
+subscribe to without a tool call: `fast-ios://simulators` (the `status`
+JSON), `fast-ios://logs` (what fast-ios did: leases, light sets, repairs,
+starts; newest last), `fast-ios://simulators/{udid}/log` (one simulator's
+part of it) and `fast-ios://screenshots/last` (the last `shot`: its JSON,
+then the PNG). A tool call that carries a progress token gets progress
+notifications (waiting for memory, building, starting, installing, and so
+on), and `notifications/cancelled` stops the call and the tools it runs. The skill,
 [`plugins/fast-ios/skills/fast-ios/SKILL.md`](../plugins/fast-ios/skills/fast-ios/SKILL.md),
 is the same file the plugin uses. Install fast-ios first. You do all of
 these steps. Steps 1 to 3 are for Claude Code without the plugin.
@@ -155,6 +188,28 @@ For one project only, put this in `.mcp.json` in the project folder
   }
 }
 ```
+
+When the fast-ios daemon runs (after `fast-ios on`), `fast-ios mcp` passes
+the calls to it over one connection, held for the server's life: the
+leases the agent takes end the moment its MCP server exits, even after a
+crash. Without the daemon it does the work itself. The answers are the
+same either way.
+
+### MCP over HTTP
+
+The daemon also serves the same tools and resources over MCP Streamable
+HTTP at `http://127.0.0.1:47823/mcp`, for agents that connect to a URL
+instead of starting a command. It is there whenever the daemon runs.
+Each HTTP session is its own connection to the daemon, so its leases end
+when the session ends. `FASTIOS_MCP_PORT=<port>` in the daemon's
+environment changes the port; `FASTIOS_MCP_PORT=off` (or `0`) turns it
+off. For Claude Code:
+
+```bash
+claude mcp add --scope user --transport http fast-ios http://127.0.0.1:47823/mcp
+```
+
+Use either this or the `fast-ios mcp` command, not both.
 
 Add `"--set", "<path>"` to `args`, or pass `deviceSet` in a tool call, to use
 a separate set of simulators. Test the server with the scripted client in
@@ -205,8 +260,12 @@ fast-ios leases --json        # who holds what, the pool, the queue, memory
   pool simulators beyond `FASTIOS_MAX_IDLE` (1) are shut down.
 - **Safe for parallel callers:** state is in
   `~/Library/Application Support/fast-ios/leases.json`, changed only under
-  `flock(2)` on `leases.lock`. The lock is never held across a start. No
-  daemon.
+  `flock(2)` on `leases.lock`. The lock is never held across a start. The
+  commands work the same with or without the fast-ios daemon running: when
+  it runs, `lease` and `run` ask it, it uses the same file and lock, frees
+  leases whose owner is gone, and reports each lease as an event
+  (`fast-ios events`). The owner rule above holds either way; the MCP
+  server binds its leases to its connection instead.
 - **Only its own simulators:** `lease` uses only simulators it created.
   `--allow-existing` adds stopped simulators that already exist; running
   ones are never taken, since a person may be using them.
@@ -230,6 +289,44 @@ fast-ios leases --json        # who holds what, the pool, the queue, memory
   `detail`, `deleted`). In the parallel benchmark (3 agents, 2 rounds, one
   start made to hang each round), all 3 agents launched the app in both
   rounds.
+
+## Lanes: the first choice
+
+`fast-ios lane start MyApp.app` starts a copy of the app in a lane. The
+first `lane start` leases one simulator for lanes through the same pool as
+`lease`; every later `lane start`, from any agent, reuses it while its
+lease holds. `--count 4` starts four copies at once; `--sim <UDID>` uses a
+booted simulator you already have. Each copy has its own screen, `HOME` and
+input: `lane shot`, `lane tree`, `lane tap --id <identifier>` (or
+`--label`, or `<x> <y>`), `lane type`. `lane stop` stops one lane, `--all`
+every lane; when no lane is left, the lanes simulator is released (it stays
+running in the pool for the next lease). The MCP tools are `lane_start`,
+`lane_shot`, `lane_tree`, `lane_tap`, `lane_type`, `lane_list` and
+`lane_stop`.
+
+Measured on an Apple M5 (raw output in
+[bench/2026-12-04-lanes.md](bench/2026-12-04-lanes.md)): a lane takes
+about 28 MB in the simulator plus about 9 MB for its `simctl spawn`
+process on the Mac, against 732 to 2,961 MB for an idle simulator; its
+first window comes 1.7 to 5.6 s after `lane start` on a running
+simulator; a lane screenshot takes 0.09 s.
+
+Use `run` or `lease` instead when the task needs:
+
+- system alerts and permission prompts
+- push notifications
+- URL opens and deep links
+- app extensions and widgets
+- the software keyboard (`lane type` does not need it)
+- Metal or video content (not captured in a lane screenshot)
+- gestures beyond a tap (swipes, long presses, pinches)
+- a separate Keychain or data container per copy (lanes share them)
+- app kinds not tested in a lane: Flutter, React Native, Unity, games
+
+If `lane start` cannot get a window from the app within 60 s, it stops
+that copy and its error's `nextStep` gives the exact `lease` and `shot`
+commands. For a Flutter, React Native or Unity app, the result carries a
+`warning` with the same commands. More: [lanes.md](lanes.md).
 
 ## Shot: see the screen in one call
 

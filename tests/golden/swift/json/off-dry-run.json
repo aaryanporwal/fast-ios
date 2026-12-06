@@ -1,0 +1,43 @@
+{
+  "agentLabel" : "dev.fast-ios.auto",
+  "blockedBy" : null,
+  "changesAgent" : true,
+  "dryRun" : true,
+  "running" : [
+    "fast-ios-lease-980f9a89",
+    "iPhone 18 Pro"
+  ],
+  "schemaVersion" : 1,
+  "turningOn" : false,
+  "wouldChange" : [
+    "iPad (A16)",
+    "iPad Air 11-inch (M4)",
+    "iPad Air 13-inch (M4)",
+    "iPad Pro 11-inch (M5)",
+    "iPad Pro 13-inch (M5)",
+    "iPad mini (A17 Pro)",
+    "iPhone 17 Pro Max",
+    "iPhone Air",
+    "iPad (A16)",
+    "iPad Air 11-inch (M4)",
+    "iPad Air 13-inch (M4)",
+    "iPad Pro 11-inch (M5)",
+    "iPad Pro 13-inch (M5)",
+    "iPad mini (A17 Pro)",
+    "iPhone 17",
+    "iPhone 17 Pro",
+    "iPhone 17 Pro Max",
+    "iPhone 17e",
+    "iPhone Air",
+    "fast-ios-lease-685eadd0",
+    "fast-ios-lease-ebce41af",
+    "fast-ios-template-ios-27-0-iphone-14-pro-max",
+    "fast-ios-template-ios-27-0-iphone-18-pro",
+    "fast-ios-template-ios-27-0-iphone-se-3rd-generation",
+    "iPad (A16)",
+    "iPad Air 11-inch (M4)",
+    "iPad Air 13-inch (M4)",
+    "iPad mini (A17 Pro)",
+    "iPhone Duo"
+  ]
+}

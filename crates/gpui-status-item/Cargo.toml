@@ -1,0 +1,111 @@
+[package]
+name = "gpui-status-item"
+description = "A macOS menu bar status item for GPUI apps, with a popup window anchored under it."
+version = "0.1.0"
+edition.workspace = true
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+repository.workspace = true
+publish.workspace = true
+readme = "README.md"
+keywords = ["gpui", "macos", "menu-bar", "status-item", "tray"]
+categories = ["gui", "os::macos-apis"]
+
+[features]
+default = []
+# The GPUI side: `StatusItemPopup`, which opens, anchors and closes a GPUI
+# window under the item. Without it the crate is AppKit only and needs no
+# GPUI build (so it type-checks for macOS from any host).
+gpui = ["dep:gpui"]
+# `login_item`: "Open at login" for the running app, through
+# `SMAppService.mainApp` (macOS 13 and later).
+login-item = ["dep:objc2-service-management"]
+
+[dependencies]
+gpui = { package = "gpui-pre", version = "0.3.15", optional = true }
+raw-window-handle = "0.6.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.3"
+block2 = "0.6.2"
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "block2",
+    "NSArray",
+    "NSAttributedString",
+    "NSData",
+    "NSDate",
+    "NSDictionary",
+    "NSError",
+    "NSGeometry",
+    "NSObject",
+    "NSString",
+    "NSValue",
+] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "block2",
+    "objc2-core-foundation",
+    "objc2-quartz-core",
+    "NSAccessibility",
+    "NSAppearance",
+    "NSApplication",
+    "NSAttributedString",
+    "NSBezierPath",
+    "NSBitmapImageRep",
+    "NSButton",
+    "NSButtonCell",
+    "NSCell",
+    "NSColor",
+    "NSControl",
+    "NSEvent",
+    "NSFont",
+    "NSFontDescriptor",
+    "NSBox",
+    "NSGraphics",
+    "NSImage",
+    "NSImageRep",
+    "NSResponder",
+    "NSRunningApplication",
+    "NSScreen",
+    "NSStatusBar",
+    "NSStatusBarButton",
+    "NSStatusItem",
+    "NSText",
+    "NSView",
+    "NSVisualEffectView",
+    "NSWindow",
+    "NSWorkspace",
+] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFCGTypes"] }
+# `play_reveal`: Core Animation layers over the window content.
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "block2",
+    "objc2-core-foundation",
+    "objc2-core-graphics",
+    "CAAnimation",
+    "CABase",
+    "CAGradientLayer",
+    "CALayer",
+    "CAMediaTiming",
+    "CAMediaTimingFunction",
+    "CAShapeLayer",
+    "CATransaction",
+    "CATransform3D",
+] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGColor", "CGGeometry", "CGPath", "CGAffineTransform"] }
+objc2-service-management = { version = "0.3.2", default-features = false, features = ["std", "objc2", "objc2-foundation", "SMAppService"], optional = true }
+
+[lints.rust]
+# AppKit is reached through objc2, which needs `unsafe` for message sends and
+# raw handles. Every block carries a SAFETY comment.
+unsafe_code = "allow"
+unsafe_op_in_unsafe_fn = "deny"
+rust_2018_idioms = { level = "warn", priority = -1 }
+missing_docs = "warn"
+
+[lints.clippy]
+print_stdout = "deny"
+dbg_macro = "deny"
+undocumented_unsafe_blocks = "warn"
