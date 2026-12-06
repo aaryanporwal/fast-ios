@@ -4,4 +4,8 @@
 #   git config core.hooksPath .githooks
 # Skip it once (for a docs-only push, say) with: git push --no-verify
 cd "$(git rev-parse --show-toplevel)" || exit 1
+# git runs hooks with GIT_DIR (and in a worktree GIT_COMMON_DIR and others)
+# set. Tests that run `git init` in a temp folder would then act on this
+# repository instead, and could make it bare. Clear them first.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX
 exec cargo xtask check
