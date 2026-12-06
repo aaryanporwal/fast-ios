@@ -90,10 +90,10 @@ pub fn status() -> Status {
     if settings().enabled == Some(false) {
         return Status::Off("turned off with `fast-ios analytics off` or in the app");
     }
-    if std::env::var_os("CI").is_some() {
+    if std::env::var_os("CI").is_some_and(|v| !v.is_empty()) {
         return Status::Unavailable("CI is set");
     }
-    if std::env::var_os("FASTIOS_STATE_DIR").is_some() {
+    if std::env::var_os("FASTIOS_STATE_DIR").is_some_and(|v| !v.is_empty()) {
         return Status::Unavailable("FASTIOS_STATE_DIR is set");
     }
     if token().is_empty() {
