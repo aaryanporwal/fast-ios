@@ -8,8 +8,8 @@
 // who asks for reduced motion. Nothing is downloaded while muted.
 import { load, press, release, setPath, type SoundName } from 'button-sounds'
 
-const BUTTON: SoundName = 'uhk-soft'
-const LINK: SoundName = 'mx-master-3'
+// One click for every button and link: hi75-soft, a soft keyboard switch.
+const CLICK: SoundName = 'hi75-soft'
 const ON: SoundName = 'guitar-toggle-on'
 const OFF: SoundName = 'guitar-toggle-off'
 const VOLUME = 0.3
@@ -34,35 +34,32 @@ let loaded = false
 function preload() {
   if (loaded || muted) return
   loaded = true
-  load(BUTTON)
-  load(LINK)
+  load(CLICK)
 }
 
-function soundFor(target: EventTarget | null): SoundName | null {
+function clickable(target: EventTarget | null): Element | null {
   const el = (target as Element | null)?.closest?.('a[href], button')
-  if (!el || el === toggle) return null
-  return el.tagName === 'A' ? LINK : BUTTON
+  return el && el !== toggle ? el : null
 }
 
 // Pointer: press on down, release on up, like a real key.
 document.addEventListener('pointerdown', (e) => {
   if (muted || e.button !== 0) return
-  const name = soundFor(e.target)
-  if (!name) return
-  play('press', name)
-  window.addEventListener('pointerup', () => play('release', name), { once: true })
+  if (!clickable(e.target)) return
+  play('press', CLICK)
+  window.addEventListener('pointerup', () => play('release', CLICK), { once: true })
 })
 
 // Keyboard: Enter on links and buttons, Space on buttons.
 document.addEventListener('keydown', (e) => {
   if (muted || e.repeat || (e.key !== 'Enter' && e.key !== ' ')) return
-  const name = soundFor(e.target)
-  if (!name || (e.key === ' ' && name === LINK)) return
-  play('press', name)
+  const el = clickable(e.target)
+  if (!el || (e.key === ' ' && el.tagName === 'A')) return
+  play('press', CLICK)
   const up = (u: KeyboardEvent) => {
     if (u.key !== e.key) return
     window.removeEventListener('keyup', up)
-    play('release', name)
+    play('release', CLICK)
   }
   window.addEventListener('keyup', up)
 })
@@ -92,6 +89,6 @@ if (toggle) {
   })
 }
 
-// Fetch the two click sounds once the page is idle, so the first click plays.
+// Fetch the click sound once the page is idle, so the first click plays.
 const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1500))
 idle(preload)
