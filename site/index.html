@@ -47,6 +47,12 @@ header.top .wrap { display: flex; align-items: center; justify-content: space-be
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 750; letter-spacing: -0.02em; text-decoration: none; font-size: 18px; }
 nav.links { display: flex; gap: 22px; font-size: 15px; font-weight: 550; }
 nav.links a { text-decoration: none; }
+nav.links { align-items: center; }
+.sound { display: grid; place-items: center; width: 32px; height: 32px; margin: -6px -6px -6px -8px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.sound[hidden] { display: none; }
+.sound:hover { color: var(--ink-orange); background: var(--tint); }
+.sound svg { width: 18px; height: 18px; }
+.sound[aria-pressed="true"] .off, .sound[aria-pressed="false"] .on { display: none; }
 
 /* Hero */
 .hero { text-align: center; padding-top: 40px; padding-bottom: 72px; }
@@ -135,6 +141,8 @@ footer p { margin: 4px 0; }
     <nav class="links" aria-label="Sections">
       <a href="#install">Install</a>
       <a href="https://github.com/aaryanporwal/fast-ios">GitHub</a>
+      <!-- Mute for the click sounds (src/sounds.ts); hidden without JavaScript. -->
+      <button class="sound" type="button" aria-label="Click sounds" aria-pressed="true" hidden><svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg><svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m23 9-6 6"/><path d="m17 9 6 6"/></svg></button>
     </nav>
   </div>
 </header>
@@ -230,6 +238,7 @@ fast-ios release &lt;ID&gt;                      # gives the simulator back</cod
   <div class="wrap">
     <p>MIT licensed, by Aaryan Porwal. Follows the launchd approach of <a href="https://github.com/MobAI-App/simslim">simslim</a> (MIT).</p>
     <p>Tiger from <a href="https://github.com/nilbuild/page-mascot">page-mascot</a> by Kamran Ahmed (MIT, <a href="THIRD_PARTY_NOTICES.txt">notice</a>). <a href="llms.txt">llms.txt</a></p>
+    <p>Click sounds from <a href="https://github.com/joshwcomeau/button-sounds">button-sounds</a> by Josh Comeau (MIT, <a href="THIRD_PARTY_NOTICES.txt">notice</a>).</p>
   </div>
 </footer>
 
