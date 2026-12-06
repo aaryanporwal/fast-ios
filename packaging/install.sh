@@ -17,9 +17,13 @@
 #      inside the app), unless another install of the command is already there.
 #      An older plain copy of the command elsewhere on PATH (from an earlier
 #      install) is replaced by a link to the app too; Homebrew's is left alone.
+#      If that folder is in your home folder and not on PATH yet (usually
+#      ~/.local/bin), adds one marked line to ~/.zprofile (~/.bash_profile for
+#      bash) so new Terminal windows find `fast-ios`.
 #   5. If fast-ios's background helper now runs the new version, restarts it.
 #   6. Opens the app, which starts its short setup.
-# It asks for no password and changes nothing outside those folders.
+# It asks for no password and changes nothing outside those folders and that
+# one shell profile line.
 #
 # Environment:
 #   FASTIOS_FROM_SOURCE=1  build from source instead of downloading (needs Rust
@@ -30,6 +34,7 @@
 #   FASTIOS_APP_DIR        where fast-ios.app goes (default: /Applications or ~/Applications)
 #   FASTIOS_BIN_DIR        where the `fast-ios` link goes (default: see step 4)
 #   FASTIOS_OPEN=0         do not open the app at the end
+#   FASTIOS_NO_MODIFY_PATH=1  do not add the command's folder to a shell profile
 set -euo pipefail
 
 REPO="aaryanporwal/fast-ios"
@@ -189,14 +194,52 @@ if [ -f "$agent_plist" ]; then
   fi
 fi
 
-case ":$PATH:" in
-  *":$(dirname "${link:-/nonexistent/x}"):"*) ;;
-  *) [ -n "$link" ] && say "add $(dirname "$link") to your PATH to type fast-ios in any Terminal" ;;
-esac
+# --- 5b. Make the command findable in new Terminal windows ------------------
+# ~/.local/bin is not on a fresh Mac's PATH, so `fast-ios` would be "command
+# not found". Add it to the login shell's profile once, marked so it is easy
+# to find and remove. Only folders in the home folder; never with a password.
+on_path=0
+path_hint=""
+if [ -n "$link" ]; then
+  link_dir=$(dirname "$link")
+  case ":$PATH:" in *":$link_dir:"*) on_path=1 ;; esac
+  if [ "$on_path" = 0 ]; then
+    case "$link_dir" in
+      "$HOME"/*)
+        case "$(basename "${SHELL:-/bin/zsh}")" in
+          bash) profile="$HOME/.bash_profile" ;;
+          *) profile="$HOME/.zprofile" ;;
+        esac
+        # $HOME and $PATH stay literal here; they expand when the profile runs.
+        line="export PATH=\"\$HOME/${link_dir#"$HOME"/}:\$PATH\"  # added by fast-ios"
+        if [ "${FASTIOS_NO_MODIFY_PATH:-0}" = "1" ]; then
+          say "add $link_dir to your PATH to type fast-ios in any Terminal"
+        elif grep -qsF "# added by fast-ios" "$profile"; then
+          path_hint="new"
+        else
+          printf '\n%s\n' "$line" >> "$profile"
+          say "added $link_dir to your PATH in ~/${profile#"$HOME"/}"
+          path_hint="new"
+        fi
+        ;;
+      *) say "add $link_dir to your PATH to type fast-ios in any Terminal" ;;
+    esac
+  fi
+fi
 
 # --- 6. Open the app (its setup starts on first launch) ------------------------
 if [ "${FASTIOS_OPEN:-1}" != "0" ]; then
   open "$app"
-  say "opened fast-ios; it lives in the menu bar"
+  say "done. Look for the tiger in your menu bar, at the top right of your screen."
+else
+  say "done."
 fi
-say "done. Try: fast-ios"
+if [ "$on_path" = 1 ]; then
+  say "In Terminal, type: fast-ios"
+elif [ "$path_hint" = "new" ]; then
+  say "To use it in Terminal, open a new Terminal window and type: fast-ios"
+elif [ -n "$link" ]; then
+  say "In Terminal, type: $link"
+else
+  say "In Terminal, type: $cli"
+fi
