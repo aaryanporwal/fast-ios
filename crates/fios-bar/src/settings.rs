@@ -25,6 +25,8 @@ pub struct Settings {
     pub onboarding_done: bool,
     /// Quit has said once that the helper keeps running.
     pub quit_explained: bool,
+    /// The person turned off Options > Check for Updates Automatically.
+    pub skip_update_checks: bool,
 }
 
 /// The fast-ios state folder: `FASTIOS_STATE_DIR`, else
@@ -102,7 +104,12 @@ impl Settings {
             Some("icon") => LabelMode::Icon,
             _ => LabelMode::Saved,
         };
-        Some(Settings { menu_bar_shows, onboarding_done: flag(onboarding_done), quit_explained: flag(quit_explained) })
+        Some(Settings {
+            menu_bar_shows,
+            onboarding_done: flag(onboarding_done),
+            quit_explained: flag(quit_explained),
+            ..Settings::default()
+        })
     }
 }
 
@@ -119,7 +126,12 @@ mod tests {
     #[test]
     fn round_trip() {
         let path = temp("rt");
-        let s = Settings { menu_bar_shows: LabelMode::Count, onboarding_done: true, quit_explained: false };
+        let s = Settings {
+            menu_bar_shows: LabelMode::Count,
+            onboarding_done: true,
+            skip_update_checks: true,
+            ..Settings::default()
+        };
         s.save(&path).unwrap();
         assert_eq!(Settings::load(&path, || None), s);
         let text = std::fs::read_to_string(&path).unwrap();

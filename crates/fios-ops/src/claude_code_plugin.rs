@@ -211,6 +211,48 @@ pub async fn connect(claude: &Path, source: &str, progress: &(dyn Fn(&str) + Sen
     Ok(())
 }
 
+/// The marketplace's name in Claude Code (`name` in the repository's
+/// `.claude-plugin/marketplace.json`), which `marketplace update` takes.
+pub const MARKETPLACE_NAME: &str = "fast-ios";
+
+/// The commands that move an installed plugin to the version the marketplace
+/// offers now: refresh the marketplace, then update the plugin. Without
+/// `--scope`, Claude Code updates it where it is installed.
+pub fn update_steps() -> Vec<Step> {
+    let step = |title: &str, args: &[&str]| Step {
+        title: title.into(),
+        arguments: args.iter().map(|s| s.to_string()).collect(),
+    };
+    vec![
+        step("Refreshing the fast-ios marketplace", &["plugin", "marketplace", "update", MARKETPLACE_NAME]),
+        step("Updating the fast-ios plugin", &["plugin", "update", PLUGIN_ID]),
+    ]
+}
+
+/// After fast-ios itself updated: brings the Claude Code plugin to the same
+/// release, so the app, the command and the plugin stay in step. Returns
+/// `Ok(false)` when the plugin is not installed (nothing to keep in step).
+/// A new plugin version loads in Claude Code's next session.
+pub async fn update_installed(claude: &Path) -> Result<bool, ConnectError> {
+    let installed = match run_claude(claude, &["plugin", "list", "--json"], Duration::from_secs(30)).await {
+        Ok(list) if list.status == 0 => plugin_state(&list.stdout).is_ok_and(|s| s != PluginState::Missing),
+        _ => false,
+    };
+    if !installed {
+        return Ok(false);
+    }
+    for step in update_steps() {
+        let args: Vec<&str> = step.arguments.iter().map(String::as_str).collect();
+        let result = run_claude(claude, &args, Duration::from_secs(180))
+            .await
+            .map_err(|e| ConnectError { command: command_line(&step.arguments), output: e.to_string() })?;
+        if result.status != 0 {
+            return Err(ConnectError { command: command_line(&step.arguments), output: error_text(&result) });
+        }
+    }
+    Ok(true)
+}
+
 fn command_line(arguments: &[String]) -> String {
     std::iter::once("claude").chain(arguments.iter().map(String::as_str)).collect::<Vec<_>>().join(" ")
 }
@@ -366,6 +408,28 @@ mod tests {
         let silent = ShellResult { status: 3, ..Default::default() };
         assert_eq!(error_text(&silent), "It exited with status 3 and printed nothing.");
         assert_eq!(strip_ansi("a\u{1b}[?25lb\u{1b}x"), "ab\u{1b}x");
+    }
+
+    /// Keeping the plugin in step refreshes the marketplace, then updates
+    /// the plugin; it does nothing when the plugin is not installed.
+    #[tokio::test]
+    async fn update_keeps_the_plugin_in_step() {
+        let mac = FakeMac::new(|cmd| {
+            if cmd.contains(&"list".to_string()) {
+                (0, r#"[{"id":"fast-ios@fast-ios","enabled":true}]"#.into())
+            } else {
+                (0, String::new())
+            }
+        });
+        assert!(mac.run(update_installed(Path::new("/x/claude"))).await.unwrap());
+        let calls = mac.calls();
+        assert_eq!(calls.len(), 3);
+        assert!(calls[1].ends_with(&["plugin".into(), "marketplace".into(), "update".into(), "fast-ios".into()]));
+        assert!(calls[2].ends_with(&["plugin".into(), "update".into(), "fast-ios@fast-ios".into()]));
+
+        let none = FakeMac::new(|_| (0, "[]".into()));
+        assert!(!none.run(update_installed(Path::new("/x/claude"))).await.unwrap());
+        assert_eq!(none.calls().len(), 1, "only the list");
     }
 
     /// Connect runs every step in order, and stops at the first failure with its output.
