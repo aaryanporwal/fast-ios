@@ -89,6 +89,9 @@ h2 { font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem); line-height: 1; letter-spa
 .demo { margin: 56px 0 0; }
 .demo video { display: block; width: 100%; height: auto; border-radius: 16px; background: #1e1e2e; }
 
+/* Launch film */
+.film video { display: block; width: 100%; height: auto; border-radius: 16px; background: #18336b; }
+
 /* Three words */
 .words { display: grid; gap: 14px; }
 @media (min-width: 760px) { .words { grid-template-columns: repeat(3, 1fr); } }
@@ -186,6 +189,17 @@ footer p { margin: 4px 0; }
     </div>
   </section>
 
+  <section class="block" id="film" aria-labelledby="film-h">
+    <div class="wrap film">
+      <h2 id="film-h">The film.</h2>
+      <!-- 30 s launch film, 1280x720, about 2.6 MB. preload="none": nothing loads until it scrolls into view (script below). Captions are burned in. -->
+      <video controls muted playsinline preload="none" poster="launch-film-poster.webp" width="1280" height="720" data-inview aria-label="fast-ios 1.0.1 launch film, drawn as a blueprint: the iOS simulator with ten services plugged in uses 2,845 MB; fast-ios turns them off and it uses 829 MB; your app opens in 12.1 seconds instead of 36.2; one-line install, a tiger in the menu bar, a Claude Code plugin; free and open source.">
+        <source src="launch-film.webm" type="video/webm">
+        <source src="launch-film.mp4" type="video/mp4">
+      </video>
+    </div>
+  </section>
+
   <section class="block" id="agents" aria-labelledby="agents-h">
     <div class="wrap agents">
       <div>
@@ -238,6 +252,7 @@ fast-ios release &lt;ID&gt;                      # gives the simulator back</cod
   <div class="wrap">
     <p>MIT licensed, by Aaryan Porwal. Follows the launchd approach of <a href="https://github.com/MobAI-App/simslim">simslim</a> (MIT).</p>
     <p>Tiger from <a href="https://github.com/nilbuild/page-mascot">page-mascot</a> by Kamran Ahmed (MIT, <a href="THIRD_PARTY_NOTICES.txt">notice</a>). <a href="llms.txt">llms.txt</a></p>
+    <p>Launch film: CC0 instrument samples from <a href="https://github.com/sgossner/VCSL">VCSL</a> and <a href="https://github.com/sgossner/VSCO-2-CE">VSCO 2 CE</a>, voice by <a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro</a> (Apache-2.0), fonts Architects Daughter and B612 (OFL).</p>
     <p>Click sounds from <a href="https://github.com/joshwcomeau/button-sounds">button-sounds</a> by Josh Comeau (MIT, <a href="THIRD_PARTY_NOTICES.txt">notice</a>).</p>
   </div>
 </footer>
@@ -253,6 +268,14 @@ document.querySelectorAll('.copy').forEach((b) => {
     setTimeout(() => (b.textContent = 'Copy'), 1600);
   });
 });
+// Launch film: start muted when it scrolls into view, pause when it leaves (unless the viewer took over with sound on).
+const film = document.querySelector('video[data-inview]');
+if (film && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  new IntersectionObserver(([e]) => {
+    if (e.isIntersecting) { if (film.paused && !film.ended) film.play().catch(() => {}); }
+    else if (film.muted) film.pause();
+  }, { threshold: 0.5 }).observe(film);
+}
 </script>
 <script type="module" src="/src/main.tsx"></script>
 </body>
