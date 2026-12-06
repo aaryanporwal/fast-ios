@@ -14,6 +14,7 @@ members = [
     "crates/fios-fake",
     "crates/fios-daemon",
     "crates/fios-engine",
+    "crates/fios-analytics",
     "crates/fios-mcp",
     "crates/fios-cli",
     "crates/fios-bar",
@@ -37,6 +38,7 @@ default-members = [
     "crates/fios-fake",
     "crates/fios-daemon",
     "crates/fios-engine",
+    "crates/fios-analytics",
     "crates/fios-mcp",
     "crates/fios-cli",
     "tests/conformance",
@@ -67,6 +69,7 @@ fios-engine = { path = "crates/fios-engine" }
 fios-fake = { path = "crates/fios-fake" }
 fios-daemon = { path = "crates/fios-daemon" }
 fios-mcp = { path = "crates/fios-mcp" }
+fios-analytics = { path = "crates/fios-analytics" }
 gpui-status-item = { path = "crates/gpui-status-item" }
 
 # Data
