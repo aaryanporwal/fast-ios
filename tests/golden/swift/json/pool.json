@@ -1,0 +1,7 @@
+{
+  "error" : {
+    "code" : "invalid_arguments",
+    "message" : "`fast-ios pool` needs --size <size>. Nothing was changed. See `fast-ios pool --help`."
+  },
+  "schemaVersion" : 1
+}

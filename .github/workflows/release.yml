@@ -1,13 +1,18 @@
-# Builds the release assets when a version tag (v0.4.2) is pushed to the
+# Builds the release assets when a version tag (v1.0.0) is pushed to the
 # public repository, and attaches them to that tag's GitHub release:
 # fast-ios-<version>.zip (what packaging/install.sh downloads) and the DMG.
 #
-# Only the build runs here. The tests ran on the Mac before the push
-# (scripts/check.sh, through .githooks/pre-push), so this job does not run
-# them again. To keep it fast: one universal `swift build` for both
-# products, the SwiftPM build folder cached between releases, no tests.
-# The public repository's macOS minutes are free; the private working
-# repository never runs this job (the `if` below).
+# Only the build runs here: CI (.github/workflows/ci.yml) and the pre-push
+# hook (`cargo xtask check`) ran the tests before the tag was pushed. To keep
+# it fast: one release build per architecture for both products, joined with
+# lipo, the cargo folders cached between releases, no tests.
+# The private working repository never runs this job (the `if` below).
+#
+# Signing and notarization use these repository secrets when they are set
+# (all optional; without them the app is signed ad hoc):
+#   MACOS_CERTIFICATE (base64 .p12), MACOS_CERTIFICATE_PASSWORD,
+#   SIGN_IDENTITY ("Developer ID Application: ..."),
+#   APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD (notarytool).
 name: Release
 
 on:
@@ -16,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to build, such as v0.4.2"
+        description: "Existing tag to build, such as v1.0.0"
         required: true
 
 concurrency:
@@ -30,35 +35,65 @@ jobs:
   release:
     if: github.repository == 'aaryanporwal/fast-ios'
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 45
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: "0"
+      HAS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || github.ref }}
 
-      - name: Tag matches the version in the code
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release
+
+      - name: Tag matches the version in Cargo.toml
         run: |
-          version=$(scripts/version.sh)
-          [ "v$version" = "$TAG" ] || { echo "Tag $TAG does not match version $version in Sources/fast-ios/SimpleCommands.swift."; exit 1; }
+          version=$(cargo xtask version)
+          [ "v$version" = "$TAG" ] || { echo "Tag $TAG does not match version $version in Cargo.toml [workspace.package]."; exit 1; }
           [ -s "docs/releases/$version.md" ] || { echo "No release notes: write docs/releases/$version.md before tagging."; exit 1; }
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
-      - uses: actions/cache@v4
-        with:
-          path: .build
-          key: spm-release-${{ runner.os }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-${{ github.sha }}
-          restore-keys: spm-release-${{ runner.os }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-
+      # A temporary keychain with the Developer ID certificate, when the
+      # secrets are set. It is deleted with the runner.
+      - name: Import the signing certificate
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        if: env.HAS_CERTIFICATE == 'true'
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(uuidgen)
+          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/cert.p12" -P "$MACOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
 
       # The build number is a time stamp: the public repository's commit
       # count is far below the working repository's, which earlier
       # releases used.
-      - name: Build the app (universal) and the DMG and zip
+      - name: Build the app (universal), the zip and the DMG
+        env:
+          SIGN_IDENTITY: ${{ secrets.SIGN_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: |
-          FASTIOS_BUILD=$(date -u +%Y%m%d%H%M) scripts/bundle-app.sh
-          scripts/make-dmg.sh
+          export FASTIOS_BUILD=$(date -u +%Y%m%d%H%M)
+          cargo xtask bundle
+          cargo xtask dmg
 
       - name: Attach to the release
         run: |

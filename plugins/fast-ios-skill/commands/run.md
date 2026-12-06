@@ -13,8 +13,10 @@ If an argument is a folder or a `.app`, use it as the app. If one looks like
 a URL (`myapp://...`), open it as a deep link with `--url`. With no folder,
 use the current folder.
 
-1. **fast-ios installed?** Run `command -v fast-ios`. If nothing prints, stop
-   and tell the user to install fast-ios first, following the Install
+1. **fast-ios installed?** Run `command -v fast-ios`. If nothing prints, try
+   `ls /Applications/fast-ios.app/Contents/MacOS/fast-ios ~/Applications/fast-ios.app/Contents/MacOS/fast-ios ~/.local/bin/fast-ios 2>/dev/null`
+   and, if it lists one, use that full path wherever these steps say
+   `fast-ios`. If neither finds it, stop and tell the user to install fast-ios first, following the Install
    section of https://github.com/aaryanporwal/fast-ios, then run
    `/fast-ios-skill:run` again.
 

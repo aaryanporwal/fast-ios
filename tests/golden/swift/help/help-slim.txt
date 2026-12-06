@@ -1,0 +1,27 @@
+fast-ios slim <simulator> [--app <app|folder>] [--keep <category|label>]... [--full] [--boot]
+
+Make one simulator light for an app (an advanced form of `fast-ios on`).
+
+Turns off every service the app does not need. A stopped simulator is changed
+at once and starts light. A running one is changed in place, without a
+restart, when only services go off; when a service must come back on, it is
+stopped, changed and started again (30 s to 3 min). Without --app: the last
+app's light set, or --full (every service fast-ios knows off). <simulator> is
+a UDID, a unique simulator name, or "booted".
+
+OPTIONS
+  --app <app|folder>       Built .app, DerivedData folder, Build/Products or project folder.
+  --keep <category|label>  Keep a service on (repeatable): a category ID such as widgets, a category name, or a service label. All of them: `fast-ios catalog`.
+  --full                   Turn off the whole catalog when no app is given.
+  --strict                 Keep only what the app declares, not what its libraries link; pair with heal.
+  --boot                   Boot a shut-down simulator afterwards.
+  --set <path>             Use a custom CoreSimulator device set.
+  --json                   Print JSON on stdout (errors too).
+  --help                   Show help for the command.
+  --no-color               Plain text, no colour (also NO_COLOR=1).
+
+EXAMPLES
+  $ fast-ios slim booted --app ~/Library/Developer/Xcode/DerivedData/MyApp-abc
+  $ fast-ios slim 4FB5BF30-DBDB-4F07-960E-26C048C38B39 --full --boot
+  $ fast-ios slim booted --app MyApp.app --keep widgets
+

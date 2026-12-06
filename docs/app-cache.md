@@ -152,15 +152,17 @@ or `--build` is given, so projects that do not use the cache pay nothing.
 
 ## 4. What was built
 
-- `FastIOSCore/AppFingerprint.swift`: the two fingerprint kinds, the
+(Written in Swift and ported to Rust since; the Rust modules are named.)
+
+- `fios-inspect` `fingerprint`: the two fingerprint kinds, the
   pinned-dependency check, and the input diff.
-- `FastIOSCore/AppCache.swift`: the store in
+- `fios-cache` `store`: the store in
   `~/Library/Caches/fast-ios/apps/<fingerprint>/` (`FASTIOS_CACHE_DIR`
   moves it), one `manifest.json` per app (inputs, bundle ID, configuration,
   architectures, Xcode version, built at, size, build time), APFS clones
   for copies, a 10 GB cap (`FASTIOS_APP_CACHE_GB`) with least recently used
   eviction.
-- `FastIOSCore/AppCache+Build.swift`: single flight. The builder holds a
+- `fios-cache` `build`: single flight. The builder holds a
   `flock` on `.locks/<fingerprint>.lock` and writes its process ID and
   command into it; others poll for the stored app and say who they wait
   for. The kernel drops the lock when the builder dies, so the next waiter
@@ -215,10 +217,10 @@ Expo sample, two git worktrees (a, b), each with its own `bun install`:
    expoAutolinkingConfig:ios, the whole Expo fingerprint,
    node_modules/expo-haptics/ios."
 
-Tests: `swift test` runs 18 app cache tests (fingerprint rules, the
-never-reuse cases, eviction, single flight with five concurrent callers, a
-builder killed with SIGKILL, a waiter timeout, a failed builder); the full
-suite is 128 tests.
+Tests: `cargo test -p fios-cache -p fios-inspect` covers the fingerprint
+rules, the never-reuse cases, eviction, single flight with five concurrent
+callers, a builder that crashes, a waiter timeout and a failed builder.
+(The runs above used the Swift release of fast-ios.)
 
 ## What this does not prove
 

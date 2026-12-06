@@ -1,0 +1,14 @@
+{
+  "agentLabel" : "dev.fast-ios.auto",
+  "blockedBy" : null,
+  "changesAgent" : true,
+  "dryRun" : true,
+  "running" : [
+
+  ],
+  "schemaVersion" : 1,
+  "turningOn" : true,
+  "wouldChange" : [
+    "iPhone 17 Pro"
+  ]
+}

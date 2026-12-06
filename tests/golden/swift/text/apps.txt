@@ -1,0 +1,6 @@
+Stored apps (227 MB of 10.0 GB, most recently used first):
+  b94049511a35  ThirdApp.app  Debug  12 MB
+      magic-ios · keyed by every file · built 6 days ago · used 6 days ago
+  3392db047eb3  MyApp.app  Debug  215 MB
+      ios · keyed by every file · built 6 days ago · used 6 days ago
+Why a project misses: `fast-ios apps why <project>`. Remove: `fast-ios apps clear [<fingerprint>]`.

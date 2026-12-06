@@ -7,7 +7,9 @@ unknown are `null`, never missing. Errors are JSON on stdout with exit code 1;
 `error.code` is one of `usage`, `invalid_arguments`, `simulator`, `app`,
 `command_failed`, `memory_pressure` (no simulator started: the Mac is short
 of memory), `queue_timeout` (other agents' simulators were still starting),
-`internal`. Those two exit 2. A refused `lease` is an answer, not an error:
+`daemon_unavailable` (no daemon answered: `events` without one, or
+`FASTIOS_DAEMON=require`), `internal`.
+`memory_pressure` and `queue_timeout` exit 2. A refused `lease` is an answer, not an error:
 `"status": "refused"` with exit code 2.
 
 Some field names come from before fast-ios settled on the words "light"
@@ -45,6 +47,40 @@ samples (`MyApp.app`, `com.example.myapp`); nothing else is changed.
   ]
 }
 ```
+
+**`savings`.** The results of `status` (and `fast-ios --json`), `slim`,
+`off`, `lease`, `release`, `leases`, `run`, `doctor`, `lane start`,
+`lane list` and `lane stop`, and `on --json`, carry what the running
+simulators use now and what fast-ios saves. The MCP tools of the same names
+return the same field. Unlike other fields it is left out when it cannot
+be read (and older releases never send it); it never fails the command. Sample with one light simulator and four lanes in it:
+
+```json
+"savings" : {
+  "basis" : "measured",
+  "estimate" : null,
+  "lanes" : { "count" : 4, "savedBytes" : 9277800448, "simulatorsAvoided" : 3 },
+  "light" : { "count" : 1, "currentBytes" : 3219128320, "fullBytes" : 10400825344, "savedBytes" : 7181697024, "settling" : false },
+  "measured" : 1,
+  "running" : 1,
+  "savedBytes" : 16459497472,
+  "settling" : false,
+  "summary" : "Simulators use 3.0 GB now; fast-ios saves about 15.3 GB (6.7 GB by 1 light simulator, 8.6 GB by 4 lanes sharing a simulator instead of 3 more). Without it: 18.3 GB.",
+  "usingBytes" : 3219128320,
+  "withoutFastIosBytes" : 19678625792
+}
+```
+
+(Illustrative figures, not one run.) `usingBytes` adds up every running
+simulator's processes (phys_footprint), lanes included. `light` compares
+each running light simulator with the same simulator full: measured on
+this Mac when it ran full, else the same model and iOS version, else the
+published estimate (`basis`, `estimate`). `lanes` counts every lane after
+the first in a simulator as one simulator not started, at the size the
+shared simulator uses now without its lanes; lanes are compared with light
+leases, not full simulators, so that part is a floor. `summary` is the same
+in one sentence. The CLI prints it as a `Memory:` line (on stderr for
+`lease`, `release`, `run` and `lane start`, whose stdout is for scripts).
 
 `fast-ios profile MyApp.app --json`
 
@@ -173,7 +209,33 @@ samples (`MyApp.app`, `com.example.myapp`); nothing else is changed.
 `event` is `watching`, `slimmed`, `skipped` (the new simulator was already
 booting) or `error`. `watch` is not an MCP tool, because it never returns.
 
-`fast-ios help --json` prints `{"schemaVersion", "usage", "jsonCommands"}`.
+`fast-ios help --json` prints `{"helpCommands", "jsonCommands", "schemaVersion", "usage"}`.
+
+`fast-ios events --json` prints one object per line for each event of the
+daemon, until Ctrl-C: `event` (its kind), `time` (ISO 8601 with
+milliseconds, UTC), `seq` (the daemon's event number), then the event's own
+fields in camelCase, such as `udid`, `name`, `owner` or `message`. The
+kinds are `daemon_started`, `daemon_stopping`, `simulator_appeared`,
+`simulator_removed`, `simulator_booted`, `simulator_shut_down`,
+`simulator_crashed`, `simulator_changed`, `simulator_slimmed`,
+`simulator_made_full`, `repair`, `app_crashed`, `lease_acquired`,
+`lease_released`, `lease_renewed`, `lease_queued`, `pool_changed`,
+`memory_sample`, `log`, and `lagged` (this reader fell behind and `missed`
+events were dropped; read `status` again). Event lines carry no
+`schemaVersion`; new kinds and fields may appear. Without a daemon,
+`events --json` prints this and exits 1 (`nextStep` is cut; turn the
+daemon on with `fast-ios on`):
+
+```json
+{
+  "error" : {
+    "code" : "daemon_unavailable",
+    "message" : "The fast-ios daemon is not available: /path/to/state/fiosd.sock: No such file or directory (os error 2)",
+    "nextStep" : "…"
+  },
+  "schemaVersion" : 1
+}
+```
 
 An error, `fast-ios measure nope --json` (exit code 1):
 

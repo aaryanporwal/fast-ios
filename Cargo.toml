@@ -1,0 +1,135 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/fios-core",
+    "crates/fios-host",
+    "crates/fios-inspect",
+    "crates/fios-sim",
+    "crates/fios-lease",
+    "crates/fios-cache",
+    "crates/fios-shot",
+    "crates/fios-lane",
+    "crates/fios-ops",
+    "crates/fios-proto",
+    "crates/fios-fake",
+    "crates/fios-daemon",
+    "crates/fios-engine",
+    "crates/fios-mcp",
+    "crates/fios-cli",
+    "crates/fios-bar",
+    "crates/gpui-status-item",
+    "tests/conformance",
+    "xtask",
+]
+# `cargo build` / `cargo test` with no flags skip the GPUI crates, so the
+# engine builds and tests on Linux CI. `cargo xtask check` builds everything.
+default-members = [
+    "crates/fios-core",
+    "crates/fios-host",
+    "crates/fios-inspect",
+    "crates/fios-sim",
+    "crates/fios-lease",
+    "crates/fios-cache",
+    "crates/fios-shot",
+    "crates/fios-lane",
+    "crates/fios-ops",
+    "crates/fios-proto",
+    "crates/fios-fake",
+    "crates/fios-daemon",
+    "crates/fios-engine",
+    "crates/fios-mcp",
+    "crates/fios-cli",
+    "tests/conformance",
+    "xtask",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.90"
+license = "MIT"
+repository = "https://github.com/aaryanporwal/fast-ios"
+publish = false
+
+[workspace.dependencies]
+# Internal crates
+fios-core = { path = "crates/fios-core" }
+fios-host = { path = "crates/fios-host" }
+fios-inspect = { path = "crates/fios-inspect" }
+fios-sim = { path = "crates/fios-sim" }
+fios-lease = { path = "crates/fios-lease" }
+fios-cache = { path = "crates/fios-cache" }
+fios-shot = { path = "crates/fios-shot" }
+fios-lane = { path = "crates/fios-lane" }
+fios-ops = { path = "crates/fios-ops" }
+fios-proto = { path = "crates/fios-proto" }
+fios-engine = { path = "crates/fios-engine" }
+fios-fake = { path = "crates/fios-fake" }
+fios-daemon = { path = "crates/fios-daemon" }
+fios-mcp = { path = "crates/fios-mcp" }
+gpui-status-item = { path = "crates/gpui-status-item" }
+
+# Data
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+plist = "1.10"
+toml = "1.2"
+schemars = "1.2"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+
+# Errors and logs
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "ansi"] }
+
+# Async and processes
+tokio = { version = "1.54", features = ["rt", "macros", "process", "signal", "time", "fs", "io-util", "net", "sync"] }
+tokio-util = "0.7"
+futures = "0.3"
+libc = "0.2"
+notify = "9"
+memchr = "2.8"
+
+# Files
+tempfile = "3"
+sha2 = "0.11"
+hex = "0.4"
+walkdir = "2"
+
+# Mach-O
+object = { version = "0.41", default-features = false, features = ["read", "std"] }
+
+# Images
+png = "0.18"
+fast_image_resize = "6.2"
+
+# CLI and terminal
+clap = { version = "4.6", features = ["derive", "wrap_help"] }
+anstream = "1"
+anstyle = "1"
+
+# MCP and HTTP
+rmcp = { version = "3.12", features = ["server", "transport-io", "macros"] }
+ureq = "3.5"
+
+# Tests
+insta = { version = "1.49", features = ["json"] }
+proptest = "1.12"
+assert_cmd = "2.2"
+pretty_assertions = "1"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[workspace.lints.clippy]
+# stdout belongs to the JSON output and to MCP. Only fios-cli's output
+# module may print; everything else logs to stderr through tracing.
+print_stdout = "deny"
+dbg_macro = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

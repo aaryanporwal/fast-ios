@@ -1,0 +1,53 @@
+{
+  "action" : "list",
+  "apps" : [
+    {
+      "app" : "/Users/USER/Library/Caches/fast-ios/apps/b94049511a354ef9411b8e195806be251e3e0a972d9f876a75fd0917b2db97b9/ThirdApp.app",
+      "appName" : "ThirdApp.app",
+      "architectures" : [
+        "x86_64",
+        "arm64"
+      ],
+      "buildSeconds" : 24.3,
+      "builtAt" : "2026-11-26T14:22:11Z",
+      "bundleIdentifier" : "com.example.thirdapp",
+      "configuration" : "Debug",
+      "fingerprint" : "b94049511a354ef9411b8e195806be251e3e0a972d9f876a75fd0917b2db97b9",
+      "kind" : "files",
+      "lastUsedAt" : "2026-11-26T14:22:11Z",
+      "projectID" : "git:5f43364273e4:apps/magic-ios",
+      "projectName" : "magic-ios",
+      "sizeBytes" : 13430784,
+      "storedAt" : "2026-11-26T14:22:11Z",
+      "variant" : "grace-kyc-ad0529f",
+      "xcodeVersion" : "27.2 (27B52)"
+    },
+    {
+      "app" : "/Users/USER/Library/Caches/fast-ios/apps/3392db047eb37e91692c87237241d1eb4cc4aeed947f124f24460ec294ff20c4/MyApp.app",
+      "appName" : "MyApp.app",
+      "architectures" : [
+        "x86_64",
+        "arm64"
+      ],
+      "buildSeconds" : 74.5,
+      "builtAt" : "2026-11-26T12:53:23Z",
+      "bundleIdentifier" : "com.example.myapp.demo",
+      "configuration" : "Debug",
+      "fingerprint" : "3392db047eb37e91692c87237241d1eb4cc4aeed947f124f24460ec294ff20c4",
+      "kind" : "files",
+      "lastUsedAt" : "2026-11-26T12:53:24Z",
+      "projectID" : "git:5d1fc5e11651:ios",
+      "projectName" : "ios",
+      "sizeBytes" : 225468416,
+      "storedAt" : "2026-11-26T12:53:24Z",
+      "variant" : "grace-d84ac3b5-confetti",
+      "xcodeVersion" : "27.2 (27B52)"
+    }
+  ],
+  "folder" : "/Users/USER/Library/Caches/fast-ios/apps",
+  "maxBytes" : 10737418240,
+  "message" : "2 stored apps.",
+  "schemaVersion" : 1,
+  "totalBytes" : 238899200,
+  "why" : null
+}

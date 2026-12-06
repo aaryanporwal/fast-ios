@@ -1,0 +1,36 @@
+fast-ios bench [--only full,fast-ios,simslim] [--settle 180] [--app <app>]
+
+Compare full, fast-ios and simslim on throwaway simulators it creates and deletes.
+
+Creates one simulator at a time in a private device set and deletes it
+afterwards. Measures the make-light command, fresh simulator to
+light-and-ready, cold boot to ready, processes and memory after --settle
+seconds, and CLI start-up. simslim is measured when it is on PATH (or
+--simslim). Takes about 5 minutes per variant. Close other simulators first:
+memory pressure marks results noisy.
+
+OPTIONS
+  --only <list>                                  Comma-separated variants. Default: full,fast-ios,simslim.
+  --settle <seconds>                             Wait after the cold boot before measuring. Default 180.
+  --repeat <n>                                   Fresh simulators per variant; timings are medians. Default 1.
+  --scenario <boot|app|all|parallel|shot|build>  boot: make light and start. app: time to the app running. parallel: N agents run at once. shot: first and next shot, with and without the tree (uses one throwaway simulator in the default set). build: a compile with --build against an app cache hit, and the fingerprint's cost (no simulator). app, parallel and shot need --app; build needs --project and --build. Default boot.
+  --project <folder>                             Build scenario: the project folder.
+  --build <command>                              Build scenario: the command that compiles the app. Make it a clean compile (such as a fresh -derivedDataPath) to measure a cold one.
+  --built-app <path>                             Build scenario: where the build writes the .app, relative to the project.
+  --configuration <name>                         Build scenario: build configuration. Default Debug.
+  --agents <n>                                   Parallel scenario: concurrent `fast-ios run` calls. Default 3.
+  --inject-fault                                 Parallel scenario: agent 1's first boot hangs past 1 s, to exercise replacement.
+  --app <app|folder>                             Bench fast-ios's auto-profile for this app instead of --full.
+  --runtime <id|name>                            Runtime. Default: newest iOS.
+  --device-type <id|name>                        Device type. Default: newest iPhone Pro.
+  --runs <n>                                     Runs per CLI start-up measurement. Default 10.
+  --simslim <path>                               simslim binary. Default: from PATH.
+  --set <path>                                   Use a custom CoreSimulator device set.
+  --json                                         Print JSON on stdout (errors too).
+  --help                                         Show help for the command.
+  --no-color                                     Plain text, no colour (also NO_COLOR=1).
+
+EXAMPLES
+  $ fast-ios bench
+  $ fast-ios bench --only full,fast-ios --settle 60 --json > bench.json
+

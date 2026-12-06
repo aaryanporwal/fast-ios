@@ -3,7 +3,7 @@
 // envelope, each tool listing, and each structuredContent against the tool's
 // outputSchema. Prints a transcript; exits 1 on the first failed check.
 //
-//   bun run tests/mcp-client.ts --bin .build/debug/fast-ios --set <device set> \
+//   bun run tests/mcp-client.ts --bin target/debug/fast-ios --set <device set> \
 //     --simulator <UDID in that set> --app <built .app>
 //
 // The simulator must be one you created: the script slims it, boots it,
@@ -26,7 +26,8 @@ type Schema = { [k: string]: any };
 
 // JSON Schema subset: type (string or list), properties, required,
 // additionalProperties (false or a schema), items. Written apart from the
-// Swift validator so the two check each other.
+// server's own validator (crates/fios-mcp/src/schema.rs) so the two check
+// each other.
 function validate(v: Json, s: Schema, path = "$"): string[] {
   const errs: string[] = [];
   const typeOf = (x: Json) =>

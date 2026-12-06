@@ -1,0 +1,626 @@
+//! The bar's view model: plain data, as the daemon pushes it.
+//!
+//! These structs mirror what the Swift `BarModel` showed. The daemon (or a
+//! fixture) computes everything that needs the Mac: memory, light state,
+//! savings, the service catalog's groups. The bar only formats and lays out.
+//! Protocol messages and engine data convert into these types in
+//! `source::rows`, `source::daemon` and `source::direct`.
+
+use std::path::PathBuf;
+
+use fios_core::Date;
+
+/// What the list area shows.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum LoadState {
+    /// Nothing read yet: placeholders.
+    #[default]
+    Loading,
+    /// The list below is current.
+    Loaded,
+    /// The simulator list could not be read; the text is the tool's error.
+    Failed(String),
+    /// The daemon cannot be reached; the text says why.
+    Unavailable(String),
+}
+
+/// Light or full, from the simulator's real state. A running simulator keeps
+/// the services it started with until it restarts, so the switch and the
+/// buttons can change what it becomes without changing what it is now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum LightStatus {
+    /// Optional services are off.
+    Light,
+    /// Every service runs.
+    Full,
+    /// Running light, but it comes back full at its next start (the switch
+    /// was turned off while it ran).
+    LightUntilRestart,
+    /// Running full, but it starts light next time (the switch was turned on
+    /// while it ran).
+    FullUntilRestart,
+}
+
+impl LightStatus {
+    /// What it uses now: the state the memory figure belongs to.
+    pub fn is_light_now(self) -> bool {
+        matches!(self, LightStatus::Light | LightStatus::LightUntilRestart)
+    }
+}
+
+/// simctl's device state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SimState {
+    /// Running.
+    Booted,
+    /// Starting.
+    Booting,
+    /// Stopped.
+    Shutdown,
+    /// Stopping.
+    ShuttingDown,
+}
+
+impl SimState {
+    /// simctl's text: "Booted", "Shutdown", "Booting", "Shutting Down".
+    pub fn from_simctl(text: &str) -> Self {
+        match text {
+            "Booted" => SimState::Booted,
+            "Booting" => SimState::Booting,
+            "Shutting Down" => SimState::ShuttingDown,
+            _ => SimState::Shutdown,
+        }
+    }
+}
+
+/// The kind of device, for its icon.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DeviceKind {
+    /// iPhone (also the fallback).
+    Phone,
+    /// iPad.
+    Tablet,
+    /// Apple Watch.
+    Watch,
+    /// Apple TV.
+    Tv,
+    /// Apple Vision Pro.
+    Vision,
+}
+
+impl DeviceKind {
+    /// From simctl's device type identifier, as `SimRow.symbol` read it.
+    pub fn from_device_type(identifier: Option<&str>) -> Self {
+        let t = identifier.unwrap_or("");
+        if t.contains("iPad") {
+            DeviceKind::Tablet
+        } else if t.contains("Watch") {
+            DeviceKind::Watch
+        } else if t.contains("Apple-TV") {
+            DeviceKind::Tv
+        } else if t.contains("Vision") {
+            DeviceKind::Vision
+        } else {
+            DeviceKind::Phone
+        }
+    }
+}
+
+/// Memory of a running simulator: every process under its launchd_sim.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Memory {
+    /// Summed footprint in bytes.
+    pub bytes: u64,
+    /// Processes in its launchd tree.
+    pub processes: u32,
+}
+
+/// The profile a simulator was made light with (from state.json).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ProfileInfo {
+    /// "auto: MyApp.app", "full", "general" or a custom name.
+    pub name: String,
+    /// The app the profile was read from.
+    pub app_path: Option<String>,
+}
+
+impl ProfileInfo {
+    /// "MyApp" for an app path ".../MyApp.app".
+    pub fn app_name(&self) -> Option<String> {
+        self.app_path.as_deref().map(app_stem)
+    }
+}
+
+/// "MyApp" from "/x/MyApp.app" (or "MyApp.app").
+pub fn app_stem(path: &str) -> String {
+    let file = path.trim_end_matches('/').rsplit('/').next().unwrap_or(path);
+    file.strip_suffix(".app").unwrap_or(file).to_string()
+}
+
+/// "MyApp.app" from "/x/MyApp.app".
+pub fn file_name(path: &str) -> String {
+    path.trim_end_matches('/').rsplit('/').next().unwrap_or(path).to_string()
+}
+
+/// Who holds a simulator through `fast-ios lease`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct LeaseInfo {
+    /// The agent or tool name the lease was taken for.
+    pub owner: String,
+    /// When the lease runs out.
+    pub expires_at: Date,
+}
+
+/// The latest service fast-ios switched back on (or failed to) for an app on
+/// a simulator, from repairs.jsonl.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Repair {
+    /// "repair-failed" events set this.
+    pub failed: bool,
+    /// The launchd label, when known.
+    pub label: Option<String>,
+    /// The feature the label belongs to ("Photos & Media Analysis"), or the
+    /// label when the catalog has no feature for it.
+    pub feature: Option<String>,
+    /// The app's bundle identifier.
+    pub bundle_identifier: String,
+    /// From the log line to the service answering.
+    pub repair_ms: Option<u64>,
+    /// When it happened.
+    pub at: Option<Date>,
+    /// The log line that showed the failed call.
+    pub evidence: Option<String>,
+}
+
+impl Repair {
+    /// "MyApp" from "com.example.MyApp".
+    pub fn app(&self) -> &str {
+        self.bundle_identifier.rsplit('.').next().unwrap_or(&self.bundle_identifier)
+    }
+}
+
+/// Disabled services grouped by the feature they serve.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct OffGroup {
+    /// Catalog category id.
+    pub id: String,
+    /// "Siri & Dictation".
+    pub name: String,
+    /// What stops working while it is off.
+    pub downside: String,
+    /// Labels of this group that are off.
+    pub off: u32,
+    /// Slimmable labels in this group.
+    pub total: u32,
+}
+
+impl OffGroup {
+    /// Groups that are completely off first, then by name (as Swift sorted).
+    pub fn sort(groups: &mut [OffGroup]) {
+        groups.sort_by(|a, b| {
+            let rank = |g: &OffGroup| if g.off == g.total { 0 } else { 1 };
+            (rank(a), &a.name).cmp(&(rank(b), &b.name))
+        });
+    }
+
+    /// "All 12 off", or after a repair "2 of 12 on".
+    pub fn count_text(&self) -> String {
+        if self.off == self.total {
+            format!("All {} off", self.total)
+        } else {
+            format!("{} of {} on", self.total.saturating_sub(self.off), self.total)
+        }
+    }
+}
+
+/// One simulator as the menu shows it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Simulator {
+    /// simctl UDID.
+    pub udid: String,
+    /// "iPhone 18 Pro".
+    pub name: String,
+    /// "iOS 27.0".
+    pub runtime: String,
+    /// For the icon.
+    pub kind: DeviceKind,
+    /// Running or not.
+    pub state: SimState,
+    /// Light or full, now and from the next start.
+    pub light: LightStatus,
+    /// Optional services turned off right now (the running launchd's list
+    /// when running, else the overrides it will start with).
+    pub disabled_count: u32,
+    /// The profile fast-ios applied, from state.json.
+    pub profile: Option<ProfileInfo>,
+    /// Memory, when running and measured.
+    pub memory: Option<Memory>,
+    /// Seconds since boot, when booted.
+    pub boot_age_secs: Option<u64>,
+    /// Who leases it, if anyone.
+    pub lease: Option<LeaseInfo>,
+    /// The latest self-repair on it.
+    pub last_repair: Option<Repair>,
+    /// The repair's service is still on (it is not in the disabled list).
+    /// Computed by the source, which knows the labels.
+    pub repair_still_on: bool,
+    /// Disabled services by feature, sorted with [`OffGroup::sort`].
+    pub off_groups: Vec<OffGroup>,
+    /// The optional services that are not off, by feature or by the reason
+    /// the profile keeps them ("Push Notifications", "Photos").
+    pub kept: Vec<String>,
+}
+
+/// Memory keeps rising for about three minutes after boot.
+pub const SETTLE_SECONDS: u64 = 180;
+
+impl Simulator {
+    /// Running now.
+    pub fn is_booted(&self) -> bool {
+        self.state == SimState::Booted
+    }
+
+    /// Light now or from its next start: the row's actions offer Make Full.
+    pub fn has_light_settings(&self) -> bool {
+        matches!(self.light, LightStatus::Light | LightStatus::FullUntilRestart)
+    }
+
+    /// Memory keeps rising for about three minutes after boot.
+    pub fn is_settling(&self) -> bool {
+        self.boot_age_secs.is_some_and(|age| age < SETTLE_SECONDS)
+    }
+
+    /// "Light for MyApp", "Light, general set", "Full", "Full until it restarts".
+    pub fn state_title(&self) -> String {
+        match self.light {
+            LightStatus::Full => return "Full".into(),
+            // Short enough for the row; the header and the details say what follows.
+            LightStatus::LightUntilRestart => return "Light until it restarts".into(),
+            LightStatus::FullUntilRestart => return "Full until it restarts".into(),
+            LightStatus::Light => {}
+        }
+        // Nothing is off in its launchd, yet it runs light: `off` allowed its
+        // services while it ran and they have not started.
+        if self.disabled_count == 0 {
+            return "Light".into();
+        }
+        let Some(profile) = &self.profile else { return "Light, set by another tool".into() };
+        let name = profile.name.as_str();
+        if let Some(app) = name.strip_prefix("auto: ") {
+            return format!("Light for {}", app.strip_suffix(".app").unwrap_or(app));
+        }
+        match name {
+            "full" => "Light, every optional service off".into(),
+            "general" => "Light, general set".into(),
+            other => format!("Light, {other} set"),
+        }
+    }
+
+    /// The second line of the row: "iOS 27.0, Light for MyApp" or
+    /// "iOS 27.0, leased by claude".
+    pub fn subtitle(&self) -> String {
+        match &self.lease {
+            Some(lease) => format!("{}, leased by {}", self.runtime, lease.owner),
+            None => format!("{}, {}", self.runtime, self.state_title()),
+        }
+    }
+
+    /// "Kept on: Push Notifications, Photos."
+    pub fn kept_summary(&self) -> Option<String> {
+        (!self.kept.is_empty()).then(|| format!("Kept on: {}.", self.kept.join(", ")))
+    }
+}
+
+/// Where a saving's full size came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BaselineSource {
+    /// Measured on this same simulator while it ran full.
+    Measured(Date),
+    /// Measured on another simulator of the same model and iOS version.
+    SameModel(Date),
+    /// No measurement on this Mac: the published reference figure.
+    Estimated,
+}
+
+/// The published reference figure, in the words `Savings.estimateDescription` used.
+pub const ESTIMATE_DESCRIPTION: &str = "a full iPhone 18 Pro on iOS 27.0 (2,845 MB), measured on another Mac";
+
+/// What lanes spare: simulators not booted because copies of the app share
+/// one (`fios_core::savings::Summary`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct LaneSaving {
+    /// Lanes running.
+    pub lanes: u32,
+    /// Every lane but the first in each simulator.
+    pub simulators_avoided: u32,
+    /// Those simulators at the size the shared one uses without its lanes.
+    pub saved: u64,
+}
+
+/// Everything fast-ios saves now: running light simulators against full
+/// ones (`current`, `full`, `count`), plus what lanes spare.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Savings {
+    /// Light simulators' full minus now, plus what lanes spare.
+    pub saved: u64,
+    /// What they use now.
+    pub current: u64,
+    /// What they would use full.
+    pub full: u64,
+    /// Running light simulators counted.
+    pub count: u32,
+    /// Any of them is still settling after boot.
+    pub settling: bool,
+    /// The weakest source among them.
+    pub source: BaselineSource,
+    /// What lanes spare; zero without lanes.
+    pub lanes: LaneSaving,
+}
+
+impl Savings {
+    /// The light simulators' part of `saved`.
+    pub fn light_saved(&self) -> u64 {
+        self.saved.saturating_sub(self.lanes.saved)
+    }
+
+    /// The figure is the published estimate, not a measurement on this Mac.
+    pub fn is_estimate(&self) -> bool {
+        matches!(self.source, BaselineSource::Estimated)
+    }
+
+    /// Fraction of full in use, for the bar (0...1).
+    pub fn fraction_in_use(&self) -> f32 {
+        if self.full == 0 { 1.0 } else { (self.current as f64 / self.full as f64).min(1.0) as f32 }
+    }
+}
+
+/// Another tool that slims the same simulators (simslim's helper).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ConflictingAgent {
+    /// Its launchd label.
+    pub label: String,
+}
+
+/// "Keep simulators light", the helper (`fast-ios on` / `off`).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct HelperStatus {
+    /// The helper is installed: fast-ios keeps simulators light.
+    pub is_on: bool,
+    /// Its LaunchAgent plist exists.
+    pub agent_installed: bool,
+    /// launchd has it loaded.
+    pub agent_loaded: bool,
+    /// Another slimming tool would fight it, and turning on would be refused.
+    pub conflict: Option<ConflictingAgent>,
+}
+
+impl HelperStatus {
+    /// Installed but launchd is not running it: the user turned fast-ios off
+    /// under Login Items & Extensions.
+    pub fn is_paused(&self) -> bool {
+        self.agent_installed && !self.agent_loaded
+    }
+}
+
+/// Claude Code and the fast-ios plugin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ClaudeStatus {
+    /// Not looked yet.
+    #[default]
+    Checking,
+    /// No `claude` on this Mac.
+    NotFound,
+    /// Claude Code is here without the plugin.
+    NotConnected,
+    /// The plugin is installed and on.
+    Connected,
+}
+
+/// One row of the Mac check in onboarding.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetupCheck {
+    /// "xcode", "xcode-license", "runtimes", "simulators", "simslim-watch".
+    pub id: String,
+    /// One line, in plain words.
+    pub title: String,
+    /// What it means, or how to fix it.
+    pub detail: String,
+    /// Severity.
+    pub status: CheckStatus,
+    /// A command to paste into Terminal, when that is the fix.
+    pub command: Option<String>,
+    /// A button that opens something, when that is the fix.
+    pub action: Option<SetupAction>,
+}
+
+/// How a check came out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CheckStatus {
+    /// Still running.
+    Checking,
+    /// Fine.
+    Ok,
+    /// Nothing to fix but worth knowing (no simulators yet).
+    Info,
+    /// Works, but something should change.
+    Warn,
+    /// Blocks fast-ios.
+    Fail,
+}
+
+/// A button on a failed check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SetupAction {
+    /// Opens Xcode in the App Store.
+    GetXcode,
+    /// Opens Xcode.
+    OpenXcode,
+}
+
+impl SetupAction {
+    /// The button's title.
+    pub fn title(self) -> &'static str {
+        match self {
+            SetupAction::GetXcode => "Get Xcode",
+            SetupAction::OpenXcode => "Open Xcode",
+        }
+    }
+}
+
+/// Everything the bar shows, at once. Sources send it when they connect and
+/// whenever a small event would not do.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Snapshot {
+    /// What the list area shows.
+    pub load: LoadState,
+    /// Every available simulator.
+    pub simulators: Vec<Simulator>,
+    /// Saved across running light simulators; `None` when none has been
+    /// measured.
+    pub savings: Option<Savings>,
+    /// The helper; `None` until the first read comes back.
+    pub helper: Option<HelperStatus>,
+    /// The set Make Light uses: the one fast-ios last read from an app.
+    /// `None`: every optional service off.
+    pub default_profile: Option<ProfileInfo>,
+    /// Set only when fast-ios was pointed at another simulator folder
+    /// (`--set` or `FASTIOS_DEVICE_SET`).
+    pub device_set: Option<PathBuf>,
+    /// Claude Code and the plugin.
+    pub claude: ClaudeStatus,
+    /// How many optional services the catalog has ("167 of 173").
+    pub slimmable_total: u32,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    pub(crate) fn sim(light: LightStatus, disabled: u32, profile: Option<&str>) -> Simulator {
+        Simulator {
+            udid: "U1".into(),
+            name: "iPhone 18 Pro".into(),
+            runtime: "iOS 27.0".into(),
+            kind: DeviceKind::Phone,
+            state: SimState::Booted,
+            light,
+            disabled_count: disabled,
+            profile: profile.map(|n| ProfileInfo { name: n.into(), app_path: None }),
+            memory: None,
+            boot_age_secs: None,
+            lease: None,
+            last_repair: None,
+            repair_still_on: false,
+            off_groups: vec![],
+            kept: vec![],
+        }
+    }
+
+    #[test]
+    fn state_titles() {
+        assert_eq!(sim(LightStatus::Full, 0, None).state_title(), "Full");
+        assert_eq!(sim(LightStatus::LightUntilRestart, 0, None).state_title(), "Light until it restarts");
+        assert_eq!(sim(LightStatus::FullUntilRestart, 0, None).state_title(), "Full until it restarts");
+        assert_eq!(sim(LightStatus::Light, 0, Some("full")).state_title(), "Light");
+        assert_eq!(sim(LightStatus::Light, 5, None).state_title(), "Light, set by another tool");
+        assert_eq!(sim(LightStatus::Light, 5, Some("auto: MyApp.app")).state_title(), "Light for MyApp");
+        assert_eq!(sim(LightStatus::Light, 5, Some("auto: Tool")).state_title(), "Light for Tool");
+        assert_eq!(sim(LightStatus::Light, 5, Some("full")).state_title(), "Light, every optional service off");
+        assert_eq!(sim(LightStatus::Light, 5, Some("general")).state_title(), "Light, general set");
+        assert_eq!(sim(LightStatus::Light, 5, Some("custom")).state_title(), "Light, custom set");
+    }
+
+    #[test]
+    fn subtitle_prefers_the_lease() {
+        let mut s = sim(LightStatus::Light, 5, Some("general"));
+        assert_eq!(s.subtitle(), "iOS 27.0, Light, general set");
+        s.lease = Some(LeaseInfo { owner: "claude".into(), expires_at: fios_core::json::date::now() });
+        assert_eq!(s.subtitle(), "iOS 27.0, leased by claude");
+    }
+
+    #[test]
+    fn light_now() {
+        assert!(LightStatus::Light.is_light_now());
+        assert!(LightStatus::LightUntilRestart.is_light_now());
+        assert!(!LightStatus::Full.is_light_now());
+        assert!(!LightStatus::FullUntilRestart.is_light_now());
+        assert!(sim(LightStatus::FullUntilRestart, 0, None).has_light_settings());
+        assert!(!sim(LightStatus::LightUntilRestart, 0, None).has_light_settings());
+    }
+
+    #[test]
+    fn device_kinds() {
+        let k = |t: &str| DeviceKind::from_device_type(Some(t));
+        assert_eq!(k("com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5"), DeviceKind::Tablet);
+        assert_eq!(k("com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Ultra-3"), DeviceKind::Watch);
+        assert_eq!(k("com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-4K"), DeviceKind::Tv);
+        assert_eq!(k("com.apple.CoreSimulator.SimDeviceType.Apple-Vision-Pro"), DeviceKind::Vision);
+        assert_eq!(k("com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"), DeviceKind::Phone);
+        assert_eq!(DeviceKind::from_device_type(None), DeviceKind::Phone);
+    }
+
+    #[test]
+    fn sim_states() {
+        assert_eq!(SimState::from_simctl("Booted"), SimState::Booted);
+        assert_eq!(SimState::from_simctl("Shutting Down"), SimState::ShuttingDown);
+        assert_eq!(SimState::from_simctl("Creating"), SimState::Shutdown);
+    }
+
+    #[test]
+    fn off_groups_sort_full_first() {
+        let g = |name: &str, off, total| OffGroup {
+            id: name.into(),
+            name: name.into(),
+            downside: String::new(),
+            off,
+            total,
+        };
+        let mut groups = vec![g("B", 1, 3), g("C", 2, 2), g("A", 4, 4), g("A2", 1, 2)];
+        OffGroup::sort(&mut groups);
+        let names: Vec<&str> = groups.iter().map(|g| g.name.as_str()).collect();
+        assert_eq!(names, ["A", "C", "A2", "B"]);
+        assert_eq!(groups[0].count_text(), "All 4 off");
+        assert_eq!(groups[3].count_text(), "2 of 3 on");
+    }
+
+    #[test]
+    fn app_names() {
+        assert_eq!(app_stem("/Users/me/Build/MyApp.app"), "MyApp");
+        assert_eq!(app_stem("/Users/me/Build/MyApp.app/"), "MyApp");
+        assert_eq!(file_name("/Users/me/Build/MyApp.app"), "MyApp.app");
+        let r = Repair {
+            failed: false,
+            label: None,
+            feature: None,
+            bundle_identifier: "com.example.MyApp".into(),
+            repair_ms: None,
+            at: None,
+            evidence: None,
+        };
+        assert_eq!(r.app(), "MyApp");
+    }
+
+    #[test]
+    fn savings_fraction() {
+        let s = Savings {
+            saved: 2,
+            current: 1,
+            full: 4,
+            count: 1,
+            settling: false,
+            source: BaselineSource::Estimated,
+            lanes: LaneSaving::default(),
+        };
+        assert!((s.fraction_in_use() - 0.25).abs() < 1e-6);
+        assert!(s.is_estimate());
+        let empty = Savings { full: 0, ..s };
+        assert_eq!(empty.fraction_in_use(), 1.0);
+    }
+
+    #[test]
+    fn helper_paused() {
+        let h = HelperStatus { is_on: true, agent_installed: true, agent_loaded: false, conflict: None };
+        assert!(h.is_paused());
+        assert!(!HelperStatus { agent_loaded: true, ..h }.is_paused());
+    }
+}

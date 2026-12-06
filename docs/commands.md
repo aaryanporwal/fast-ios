@@ -1,6 +1,17 @@
 # Commands
 
-Back to the [README](../README.md). `fast-ios help` lists every command; `fast-ios <command> --help` explains one.
+Back to the [README](../README.md). `fast-ios help` lists every command (except the two that go with [the daemon](#the-daemon)); `fast-ios <command> --help` explains one.
+
+## Lanes
+
+`fast-ios lane start <app.app | bundle id> [--count N] [--sim <udid>]`
+runs copies of your app inside one shared simulator, each with its own
+screen, state and input. Without `--sim`, the first `lane start` leases a
+simulator for lanes and later ones reuse it. `lane list`, `lane shot`,
+`lane tree`, `lane tap`, `lane type` and `lane stop` act on lanes; the last
+stop releases the lanes simulator. Each is also an MCP tool (`lane_start`
+…). It is listed first in `fast-ios help`. What it costs and when to lease
+instead: [lanes.md](lanes.md).
 
 ## Everyday
 
@@ -8,7 +19,7 @@ Back to the [README](../README.md). `fast-ios help` lists every command; `fast-i
   settings written. A running one has its services turned off in place,
   without a restart: about 15 seconds, and its apps keep running.
 - New simulators are light from their first start.
-- A small background helper does this. It also turns services back on when
+- A small background helper, the fast-ios daemon, does this. It also turns services back on when
   an app needs them ([self-repair](how-it-works.md#self-repair-turn-on-what-the-app-calls)),
   and makes a simulator light again when it went back to full (see below).
 - If `fast-ios` shows a simulator as full, run `fast-ios on` again. It
@@ -38,13 +49,16 @@ Automatic: on. Every simulator stays light.
 Simulators: 2, 2 light, 1 running.
   My iPhone (iOS 27.0) is running light, using 773 MB
 Saving about 2.0 GB compared with full simulators.
+Memory: simulators use 773 MB now; without fast-ios they would use about 2.8 GB.
 
 Next: nothing to do. `fast-ios help` lists everything else.
 ```
 
 (Real output, 15 Nov 2026, iPhone 18 Pro on iOS 27.0, one minute after it
 started. It names only running simulators; `fast-ios status` lists all of
-them. "Saving" compares with a full simulator measured at 2,845 MB.)
+them. "Saving" compares with a full simulator measured at 2,845 MB. The
+"Memory" line was added later and is shown here with the same figures. With
+lanes running, a "Lanes save" line says how many simulators they spare.)
 
 To undo everything:
 
@@ -197,6 +211,7 @@ when a service that is off now must come back on.
 | `fast-ios shot` | Install, launch, screenshot and accessibility tree in one call |
 | `fast-ios heal` / `repairs` | Turn a service on when the app calls it, without `fast-ios on` |
 | `fast-ios mcp` | The same commands as an MCP server |
+| `fast-ios update` | Moves to the newest release, the way fast-ios was installed (`--check`: only say if one is out) |
 
 Every command takes `--set <path>` for a separate set of simulators (a
 CoreSimulator device set; the folder is created if it does not exist),
@@ -204,6 +219,37 @@ CoreSimulator device set; the folder is created if it does not exist),
 examples. Exit codes, for every command: `0` ok, `1` failed (the error says
 the next step), `2` no simulator started: memory is short or the queue ran out (the error says what to do), `64` bad
 arguments.
+
+## The daemon
+
+`fast-ios on` installs the background helper as a LaunchAgent
+(`dev.fast-ios.auto`) that runs `fast-ios daemon`; `fast-ios off` removes
+it. Two commands go with it. `fast-ios help` does not list them, and
+`--help` explains each:
+
+```bash
+fast-ios events          # the daemon's events as they happen, until Ctrl-C
+fast-ios events --json   # one JSON object per event and line
+fast-ios daemon          # run the daemon in this terminal (launchd normally does)
+```
+
+`events` prints each event's time, kind, and the simulator or message it
+is about: simulators appearing, starting and stopping, made light or full,
+repairs, leases, the pool, and the daemon's own log lines. It needs a
+running daemon; without one it stops with exit code 1 and error code
+`daemon_unavailable`. `daemon` takes `--socket <path>` (default
+`fiosd.sock` in the state folder, or `FASTIOS_SOCKET`) and `--set`.
+
+Every other command works the same whether the daemon runs or not, with
+the same output. The commands that are also MCP tools (`status`, `lease`,
+`run`, `shot` and the others) ask the daemon when it runs and do the work
+themselves when it does not; the state files and the lease pool are
+shared either way. `FASTIOS_DAEMON=off` makes them, `fast-ios mcp` and the
+menu-bar app work without the daemon; `FASTIOS_DAEMON=require` makes the
+commands and `fast-ios mcp` fail with error code `daemon_unavailable`
+when it does not answer, and the menu-bar app show that the daemon is not
+running instead of reading the simulators itself. The daemon also serves the MCP server over HTTP
+([agents.md](agents.md#mcp-over-http)). How the pieces fit: [architecture.md](architecture.md#the-daemon-and-direct-mode).
 
 ## Keep a service on
 
@@ -268,17 +314,3 @@ What works, measured with [`scripts/privacy-probe`](../scripts/privacy-probe)
 itself writes a single "all" entry that apps ignored in the probe: only
 location changed. fast-ios refuses the names in the "still asks" row with
 the reason, instead of pretending to grant them.
-
-## Anonymous usage analytics
-
-fast-ios sends anonymous usage counts (command and MCP tool names, whether
-they worked, how long they took, versions) to PostHog. No paths, names,
-arguments or error text. Details in [privacy.md](privacy.md).
-
-```sh
-fast-ios analytics        # on or off, and why
-fast-ios analytics off    # off for the command, the MCP server and the app
-FASTIOS_NO_ANALYTICS=1 fast-ios run   # off for one run (DO_NOT_TRACK=1 works too)
-```
-
-In the menu-bar app: Options (the gear) > Share Anonymous Usage Data.

@@ -1,0 +1,4 @@
+Dry run: nothing was changed.
+fast-ios on would start the background helper, so new simulators start light.
+1 stopped simulator would become light: iPhone 17 Pro.
+Run the same command without --dry-run to do it.

@@ -1,0 +1,7 @@
+{
+  "error" : {
+    "code" : "simulator",
+    "message" : "No simulator matches \"00000000-0000-0000-0000-000000000000\". `fast-ios status` lists UDIDs and names."
+  },
+  "schemaVersion" : 1
+}

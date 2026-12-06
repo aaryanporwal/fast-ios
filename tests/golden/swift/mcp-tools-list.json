@@ -1,0 +1,4223 @@
+{
+  "tools": [
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "The first choice for checking an app: start one or more copies of a built app (.app folder or installed bundle id), each with its own screen, state, HOME and input, in one shared simulator. Without simulator, fast-ios leases one simulator for lanes on first use and every later lane_start reuses it; pass simulator to use a booted one of your own. Returns each lane's id, pid and seconds to first window (2 to 6 s once the simulator runs). Then use lane_shot, lane_tree, lane_tap and lane_type with the lane id, and lane_stop when done. If the app does not draw in a lane, the error's nextStep gives the lease command to use instead. A lane is one copy of the app, started inside a simulator that is already running; it uses about 37 MB (28 MB in the simulator, 9 MB for its simctl process on the Mac) instead of a whole simulator (0.7 to 3 GB). Lease a whole simulator instead (the lease tool, then shot) for system alerts and permission prompts, push, URL opens, extensions and widgets, the software keyboard, Metal or video content, gestures beyond tap, a separate Keychain or data container, and app kinds not tested in a lane (Flutter, React Native, Unity, games).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "description": "A built simulator .app folder (installed first) or the bundle id of an installed app.",
+            "type": "string"
+          },
+          "count": {
+            "description": "How many copies to start at once, 1 to 32. Default 1.",
+            "type": "integer"
+          },
+          "simulator": {
+            "description": "The booted simulator to start the copies on: a UDID, a unique name, or \"booted\". Default: the simulator fast-ios leases for lanes, leased on first use and shared by every later lane_start.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "app"
+        ],
+        "type": "object"
+      },
+      "name": "lane_start",
+      "outputSchema": {
+        "properties": {
+          "failed": {
+            "description": "Why some copies did not start, when others did.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lanes": {
+            "items": {
+              "properties": {
+                "alive": {
+                  "description": "The pid still runs this lane's executable.",
+                  "type": "boolean"
+                },
+                "bundleId": {
+                  "type": "string"
+                },
+                "dir": {
+                  "description": "The lane's folder: socket, log, HOME.",
+                  "type": "string"
+                },
+                "executable": {
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The lane id, such as \"l-1a2b3c4d\": pass it as lane.",
+                  "type": "string"
+                },
+                "pid": {
+                  "description": "The app's process id.",
+                  "type": "integer"
+                },
+                "startSeconds": {
+                  "type": "number"
+                },
+                "startedAt": {
+                  "type": "string"
+                },
+                "udid": {
+                  "description": "The simulator the lane runs in.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "udid",
+                "bundleId",
+                "pid",
+                "dir",
+                "startSeconds",
+                "alive"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "simulator": {
+            "description": "The simulator the lanes run in.",
+            "type": "string"
+          },
+          "simulatorSource": {
+            "description": "\"given\" (simulator argument), \"shared\" (the lanes simulator, reused) or \"leased\" (leased now for lanes).",
+            "type": "string"
+          },
+          "warning": {
+            "description": "Set when the app is of a kind not tested in a lane; says what to use if it fails.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "simulator",
+          "simulatorSource",
+          "lanes"
+        ],
+        "type": "object"
+      },
+      "title": "Start the app in a lane (try this first)"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Draw the lane's window into a PNG (about 0.1 s) and return its path, size and scale. No status bar and no software keyboard are drawn; Metal and video layers are not captured.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "lane": {
+            "description": "The lane id from lane_start or lane_list, such as \"l-1a2b3c4d\". Default: the only lane running.",
+            "type": "string"
+          },
+          "out": {
+            "description": "Where to write the PNG. Default: screen.png in the lane's folder.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "lane_shot",
+      "outputSchema": {
+        "properties": {
+          "bytes": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "number"
+          },
+          "lane": {
+            "type": "string"
+          },
+          "path": {
+            "description": "The PNG.",
+            "type": "string"
+          },
+          "scale": {
+            "type": "number"
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "width": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "lane",
+          "path"
+        ],
+        "type": "object"
+      },
+      "title": "Screenshot a lane"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "The accessibility elements in the lane's window: label, identifier, value, traits and frame [x, y, width, height] in points. Read-only; answers in well under a second.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "lane": {
+            "description": "The lane id from lane_start or lane_list, such as \"l-1a2b3c4d\". Default: the only lane running.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "lane_tree",
+      "outputSchema": {
+        "properties": {
+          "elements": {
+            "description": "label, identifier, value, traits, frame [x, y, width, height] in points.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "lane": {
+            "type": "string"
+          },
+          "schemaVersion": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "lane",
+          "elements"
+        ],
+        "type": "object"
+      },
+      "title": "Read a lane's accessibility tree"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Tap the element with this accessibility id or label, or the point x, y (in points). A text field gets focus; a control gets its touch-up action; other elements get their accessibility activation. Only taps: no swipes, long presses or other gestures.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Accessibility identifier of the element to tap.",
+            "type": "string"
+          },
+          "label": {
+            "description": "Accessibility label of the element to tap, when it has no identifier.",
+            "type": "string"
+          },
+          "lane": {
+            "description": "The lane id from lane_start or lane_list, such as \"l-1a2b3c4d\". Default: the only lane running.",
+            "type": "string"
+          },
+          "x": {
+            "description": "x of the point to tap, in points. Give x and y instead of id or label.",
+            "type": "number"
+          },
+          "y": {
+            "description": "y of the point to tap, in points.",
+            "type": "number"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "lane_tap",
+      "outputSchema": {
+        "properties": {
+          "lane": {
+            "type": "string"
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "via": {
+            "description": "focus (text field), control (touch-up action) or accessibility (activation).",
+            "type": "string"
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "lane",
+          "via"
+        ],
+        "type": "object"
+      },
+      "title": "Tap in a lane"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Insert text into the focused text field of the lane (tap the field with lane_tap first). No software keyboard is involved.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "lane": {
+            "description": "The lane id from lane_start or lane_list, such as \"l-1a2b3c4d\". Default: the only lane running.",
+            "type": "string"
+          },
+          "text": {
+            "description": "The text to type into the focused text field (tap the field first).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "name": "lane_type",
+      "outputSchema": {
+        "properties": {
+          "lane": {
+            "type": "string"
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "target": {
+            "description": "The class that took the text.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "lane"
+        ],
+        "type": "object"
+      },
+      "title": "Type into a lane"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Every lane: id, app, pid, simulator, whether it is still running, and seconds to its first window; plus the simulator fast-ios leased for lanes (sharedSimulator).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "lane_list",
+      "outputSchema": {
+        "properties": {
+          "lanes": {
+            "items": {
+              "properties": {
+                "alive": {
+                  "description": "The pid still runs this lane's executable.",
+                  "type": "boolean"
+                },
+                "bundleId": {
+                  "type": "string"
+                },
+                "dir": {
+                  "description": "The lane's folder: socket, log, HOME.",
+                  "type": "string"
+                },
+                "executable": {
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The lane id, such as \"l-1a2b3c4d\": pass it as lane.",
+                  "type": "string"
+                },
+                "pid": {
+                  "description": "The app's process id.",
+                  "type": "integer"
+                },
+                "startSeconds": {
+                  "type": "number"
+                },
+                "startedAt": {
+                  "type": "string"
+                },
+                "udid": {
+                  "description": "The simulator the lane runs in.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "udid",
+                "bundleId",
+                "pid",
+                "dir",
+                "startSeconds",
+                "alive"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "sharedSimulator": {
+            "description": "The simulator fast-ios leased for lanes, if any.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "lanes",
+          "sharedSimulator"
+        ],
+        "type": "object"
+      },
+      "title": "List lanes"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Stop one lane (lane) or every lane (all) and delete its folder and HOME. When the last lane stops, the simulator fast-ios leased for lanes is released (it stays booted for the next lease) and the simulator's accessibility setting is put back.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "description": "Stop every lane.",
+            "type": "boolean"
+          },
+          "lane": {
+            "description": "The lane id from lane_start or lane_list, such as \"l-1a2b3c4d\". Default: the only lane running.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "lane_stop",
+      "outputSchema": {
+        "properties": {
+          "released": {
+            "description": "The lanes simulator, released because no lane runs on it any more.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "stopped": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "stopped",
+          "released"
+        ],
+        "type": "object"
+      },
+      "title": "Stop lanes"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "List every available simulator: UDID, name, runtime, state, whether it is light (field slim: true; and how many services are off), its light set (profileName), and process count and memory of booted ones. Read-only. Call this first to pick a simulator.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "deviceSet": {
+            "description": "Path of a custom CoreSimulator device set (simctl --set). Omit for the default set.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "status",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "deviceSet": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "simulators": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "deviceType": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "disabledCount": {
+                  "type": "integer"
+                },
+                "memoryBytes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "processes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "profileName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "runtime": {
+                  "type": "string"
+                },
+                "runtimeIdentifier": {
+                  "type": "string"
+                },
+                "slim": {
+                  "type": "boolean"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "udid": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "udid",
+                "name",
+                "runtime",
+                "runtimeIdentifier",
+                "deviceType",
+                "state",
+                "slim",
+                "disabledCount",
+                "profileName",
+                "processes",
+                "memoryBytes"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "deviceSet",
+          "simulators"
+        ],
+        "type": "object"
+      },
+      "title": "List simulators"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Read a built simulator app (Info.plist, entitlements, linked frameworks) and return which simulator services it needs and why, and which would be turned off. Changes nothing. `app` may be a .app, a DerivedData folder, Build/Products, or a project folder (newest simulator .app wins).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "description": "Path to the .app or a folder that contains a simulator build.",
+            "type": "string"
+          },
+          "keep": {
+            "description": "Services to keep on: a category id such as \"widgets\", a category name such as \"Widgets & Wallpaper\", or a launchd label such as com.apple.chronod. Unknown names are refused. See the catalog tool.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "app"
+        ],
+        "type": "object"
+      },
+      "name": "profile",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "bundleIdentifier": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "catalogCount": {
+            "type": "integer"
+          },
+          "matchedRules": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "keep": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "trigger": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "trigger",
+                "reason",
+                "keep"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "neverDisabled": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "additionalProperties": false,
+            "properties": {
+              "appPath": {
+                "type": "string"
+              },
+              "disable": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "keep": {
+                "additionalProperties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "keep",
+              "disable"
+            ],
+            "type": "object"
+          },
+          "schemaVersion": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "app",
+          "bundleIdentifier",
+          "profile",
+          "matchedRules",
+          "catalogCount",
+          "neverDisabled"
+        ],
+        "type": "object"
+      },
+      "title": "Show an app's light set"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Turn off the simulator services the app does not need (about 2.8 GB to 0.8 GB). A booted simulator is shut down and rebooted (takes 30 s to 3 min); a stopped one starts light next time, or now with boot=true. Without app: uses the last derived profile, or full=true turns off the whole catalog. Only use on a simulator you created.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "description": "Built app or folder to derive the profile from. Remembered for later calls.",
+            "type": "string"
+          },
+          "boot": {
+            "description": "Start the simulator afterwards if it is stopped.",
+            "type": "boolean"
+          },
+          "deviceSet": {
+            "description": "Path of a custom CoreSimulator device set (simctl --set). Omit for the default set.",
+            "type": "string"
+          },
+          "full": {
+            "description": "Turn off every catalog service when no app is given.",
+            "type": "boolean"
+          },
+          "keep": {
+            "description": "Services to keep on: a category id such as \"widgets\", a category name such as \"Widgets & Wallpaper\", or a launchd label such as com.apple.chronod. Unknown names are refused. See the catalog tool.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "simulator": {
+            "description": "A simulator UDID, a unique simulator name, or \"booted\" (exactly one booted simulator).",
+            "type": "string"
+          },
+          "strict": {
+            "description": "Keep only what the app declares (Info.plist, entitlements, extensions), not what its libraries link. Pair with heal, which turns a needed service back on.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "simulator"
+        ],
+        "type": "object"
+      },
+      "name": "slim",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "booted": {
+            "type": "boolean"
+          },
+          "disabled": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "log": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "notHonoured": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profile": {
+            "additionalProperties": false,
+            "properties": {
+              "appPath": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "disableCount": {
+                "type": "integer"
+              },
+              "keepCount": {
+                "type": "integer"
+              },
+              "name": {
+                "description": "\"auto: MyApp.app\", \"full\", or a saved profile name.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "appPath",
+              "keepCount",
+              "disableCount"
+            ],
+            "type": "object"
+          },
+          "reenabled": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "simulator": {
+            "additionalProperties": false,
+            "properties": {
+              "deviceType": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "runtime": {
+                "description": "Such as \"iOS 27.0\".",
+                "type": "string"
+              },
+              "runtimeIdentifier": {
+                "type": "string"
+              },
+              "state": {
+                "description": "simctl state before the command ran: Booted, Shutdown, …",
+                "type": "string"
+              },
+              "udid": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "udid",
+              "name",
+              "runtime",
+              "runtimeIdentifier",
+              "deviceType",
+              "state"
+            ],
+            "type": "object"
+          },
+          "verified": {
+            "description": "Booted and launchd reports every override.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "simulator",
+          "profile",
+          "disabled",
+          "reenabled",
+          "booted",
+          "verified",
+          "notHonoured",
+          "log"
+        ],
+        "type": "object"
+      },
+      "title": "Make a simulator light"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Remove every service override fast-ios manages, so the simulator runs full again (field alreadyStock: it was full already). A booted simulator is rebooted if anything changes. Use when a feature the app needs stops working on a light simulator and keep is not enough.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "boot": {
+            "description": "Boot the simulator afterwards if it is shut down.",
+            "type": "boolean"
+          },
+          "deviceSet": {
+            "description": "Path of a custom CoreSimulator device set (simctl --set). Omit for the default set.",
+            "type": "string"
+          },
+          "simulator": {
+            "description": "A simulator UDID, a unique simulator name, or \"booted\" (exactly one booted simulator).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "simulator"
+        ],
+        "type": "object"
+      },
+      "name": "off",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "alreadyStock": {
+            "type": "boolean"
+          },
+          "booted": {
+            "type": "boolean"
+          },
+          "log": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "reenabled": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "simulator": {
+            "additionalProperties": false,
+            "properties": {
+              "deviceType": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "runtime": {
+                "description": "Such as \"iOS 27.0\".",
+                "type": "string"
+              },
+              "runtimeIdentifier": {
+                "type": "string"
+              },
+              "state": {
+                "description": "simctl state before the command ran: Booted, Shutdown, …",
+                "type": "string"
+              },
+              "udid": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "udid",
+              "name",
+              "runtime",
+              "runtimeIdentifier",
+              "deviceType",
+              "state"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "simulator",
+          "reenabled",
+          "alreadyStock",
+          "booted",
+          "log"
+        ],
+        "type": "object"
+      },
+      "title": "Make a simulator full again"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Count the processes of a booted simulator and sum their memory (the footprint tool's numbers), with every process largest first. Read-only; takes a few seconds.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "deviceSet": {
+            "description": "Path of a custom CoreSimulator device set (simctl --set). Omit for the default set.",
+            "type": "string"
+          },
+          "simulator": {
+            "description": "A simulator UDID, a unique simulator name, or \"booted\" (exactly one booted simulator).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "simulator"
+        ],
+        "type": "object"
+      },
+      "name": "measure",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "processCount": {
+            "type": "integer"
+          },
+          "processes": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "bytes": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "pid": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "pid",
+                "name",
+                "bytes"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "simulator": {
+            "additionalProperties": false,
+            "properties": {
+              "deviceType": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "runtime": {
+                "description": "Such as \"iOS 27.0\".",
+                "type": "string"
+              },
+              "runtimeIdentifier": {
+                "type": "string"
+              },
+              "state": {
+                "description": "simctl state before the command ran: Booted, Shutdown, …",
+                "type": "string"
+              },
+              "udid": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "udid",
+              "name",
+              "runtime",
+              "runtimeIdentifier",
+              "deviceType",
+              "state"
+            ],
+            "type": "object"
+          },
+          "totalBytes": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "simulator",
+          "processCount",
+          "totalBytes",
+          "processes"
+        ],
+        "type": "object"
+      },
+      "title": "Measure a booted simulator"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Every simulator service fast-ios may turn off, by category, with what stops working while it is off, plus the services it never turns off. Use it to find the label to pass as keep.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "catalog",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "approxMemoryMB": {
+                  "type": "integer"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "downside": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "services": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "description": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "description"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "description",
+                "downside",
+                "approxMemoryMB",
+                "services"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "neverDisabled": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label",
+                "reason"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "slimmableCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "slimmableCount",
+          "categories",
+          "neverDisabled"
+        ],
+        "type": "object"
+      },
+      "title": "List the services fast-ios may turn off"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "A whole simulator, for what a lane cannot do: try lane_start first to see, tap and type in an app (about 37 MB per copy instead of 0.7 to 3 GB). Lease when you need system alerts or permission prompts, push, URL opens, extensions or widgets, the software keyboard, Metal or video content, gestures beyond tap, a separate Keychain or data container, an app kind not tested in a lane (Flutter, React Native, Unity), or your own tools (xcodebuild test, simctl). Get a light, running simulator for this agent instead of booting your own. Reuses a free booted pool simulator (seconds), boots a shut-down one, or creates one (about 1 to 2 min). The lease ends at release, after ttl, or when the owner process exits (pid, else the caller). When the Mac itself is short of memory the result comes at once with status \"refused\", reason \"memory\", what uses the memory (simulators, largestApps) and nextStep; pass waitForMemory to wait instead. Behind other agents' simulators that are still starting it waits up to 5m in a first-come queue (reason \"queue\" if that runs out). Only simulators fast-ios created are leased.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "allowExisting": {
+            "description": "Also lease shut-down simulators fast-ios did not create.",
+            "type": "boolean"
+          },
+          "app": {
+            "description": "Built app or folder: the simulator is made light for it.",
+            "type": "string"
+          },
+          "deviceSet": {
+            "description": "Path of a custom CoreSimulator device set (simctl --set). Omit for the default set.",
+            "type": "string"
+          },
+          "deviceType": {
+            "description": "Device type identifier or name. Default: newest iPhone Pro.",
+            "type": "string"
+          },
+          "full": {
+            "description": "Turn off every catalog service when no app is given.",
+            "type": "boolean"
+          },
+          "keep": {
+            "description": "Services to keep on: a category id such as \"widgets\", a category name such as \"Widgets & Wallpaper\", or a launchd label such as com.apple.chronod. Unknown names are refused. See the catalog tool.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "maxPressure": {
+            "description": "Highest kernel pressure that admits a boot: normal (default) or warning.",
+            "type": "string"
+          },
+          "needMb": {
+            "description": "Memory one more simulator needs (default 1500).",
+            "type": "integer"
+          },
+          "owner": {
+            "description": "Free-text owner id shown by leases.",
+            "type": "string"
+          },
+          "pid": {
+            "description": "Process whose exit ends the lease.",
+            "type": "integer"
+          },
+          "reserveMb": {
+            "description": "Memory that must stay free (default 2048).",
+            "type": "integer"
+          },
+          "runtime": {
+            "description": "Runtime identifier, \"iOS 27.0\" or \"27.0\". Default: newest iOS.",
+            "type": "string"
+          },
+          "timeout": {
+            "description": "Old name for waitForMemory.",
+            "type": "string"
+          },
+          "ttl": {
+            "description": "Lease length: 90s, 30m (default), 2h.",
+            "type": "string"
+          },
+          "waitForMemory": {
+            "description": "How long to wait for memory when the Mac is short of it, such as \"5m\". Default 0: answer at once with the reason and the choices.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "lease",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cloned": {
+            "description": "Copied from a light template (skips first-start setup).",
+            "type": "boolean"
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deviceSet": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deviceType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "largestApps": {
+            "description": "Refused for memory: the largest apps outside the simulators.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "memoryMB": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "memoryMB"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "memory": {
+            "properties": {
+              "availableMB": {
+                "description": "Free + inactive + speculative + purgeable memory.",
+                "type": "integer"
+              },
+              "pressure": {
+                "description": "Kernel memory pressure: normal, warning or critical.",
+                "type": "string"
+              },
+              "totalMB": {
+                "type": "integer"
+              }
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "message": {
+            "description": "Refused: the outcome and why, in one sentence.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nextStep": {
+            "description": "Refused: what to do now, with the exact flag or command.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ownerPid": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "policy": {
+            "properties": {
+              "maxPressure": {
+                "type": "string"
+              },
+              "needMB": {
+                "type": "integer"
+              },
+              "reserveMB": {
+                "type": "integer"
+              }
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "prepareSeconds": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "profile": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "queuePosition": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reason": {
+            "description": "memory or queue",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replaced": {
+            "description": "Simulators that failed to boot or answer and were retired before this one.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "deleted": {
+                  "description": "Deleted because fast-ios created it; else only dropped from the pool.",
+                  "type": "boolean"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "reason": {
+                  "description": "boot-timeout, boot-failed or not-responding",
+                  "type": "string"
+                },
+                "udid": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "udid",
+                "reason",
+                "detail",
+                "deleted"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "runtime": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "simulators": {
+            "description": "Refused for memory: the running simulators of this device set, largest first.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "appsRunning": {
+                  "description": "Non-Apple apps running on it (not necessarily in front).",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "fromPool": {
+                  "description": "fast-ios created it for run and lease.",
+                  "type": "boolean"
+                },
+                "leasedBy": {
+                  "description": "Lease owner when an agent holds it.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "memoryMB": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "udid": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "udid",
+                "name",
+                "memoryMB",
+                "fromPool",
+                "appsRunning"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "source": {
+            "description": "reused-booted, booted-shut-down or created",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "leased or refused",
+            "type": "string"
+          },
+          "udid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usage": {
+            "description": "Refused: what uses the memory, in plain words.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "waitedSeconds": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "status",
+          "udid",
+          "waitedSeconds"
+        ],
+        "type": "object"
+      },
+      "title": "Lease a light simulator"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "End a lease. The simulator stays booted for the next lease unless shutdown is true; idle pool simulators beyond one are shut down.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "deviceSet": {
+            "description": "Path of a custom CoreSimulator device set (simctl --set). Omit for the default set.",
+            "type": "string"
+          },
+          "shutdown": {
+            "description": "Shut the simulator down now.",
+            "type": "boolean"
+          },
+          "udid": {
+            "description": "The leased simulator.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "udid"
+        ],
+        "type": "object"
+      },
+      "name": "release",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "status": {
+            "description": "released or not-leased",
+            "type": "string"
+          },
+          "udid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "udid",
+          "status"
+        ],
+        "type": "object"
+      },
+      "title": "Release a leased simulator"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Who holds which simulator, the pool fast-ios created, the queue, and the Mac's memory. Also frees leases whose TTL passed or whose owner exited, and shuts down free pool simulators fast-ios created while memory is short, after the idle limit (30 min) or beyond the warm size.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "deviceSet": {
+            "description": "Path of a custom CoreSimulator device set (simctl --set). Omit for the default set.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "leases",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "deviceSet": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "leases": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "expiresAt": {
+                  "type": "string"
+                },
+                "leasedAt": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "ownerAlive": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "ownerPid": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "profile": {
+                  "type": "string"
+                },
+                "remainingSeconds": {
+                  "type": "integer"
+                },
+                "status": {
+                  "description": "preparing or ready",
+                  "type": "string"
+                },
+                "udid": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "udid",
+                "name",
+                "owner",
+                "ownerPid",
+                "ownerAlive",
+                "status",
+                "profile",
+                "leasedAt",
+                "expiresAt",
+                "remainingSeconds"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "memory": {
+            "additionalProperties": false,
+            "properties": {
+              "availableMB": {
+                "description": "Free + inactive + speculative + purgeable memory.",
+                "type": "integer"
+              },
+              "pressure": {
+                "description": "Kernel memory pressure: normal, warning or critical.",
+                "type": "string"
+              },
+              "totalMB": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "availableMB",
+              "totalMB",
+              "pressure"
+            ],
+            "type": "object"
+          },
+          "pool": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "adopted": {
+                  "type": "boolean"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "deviceSet": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "deviceType": {
+                  "type": "string"
+                },
+                "draining": {
+                  "type": "boolean"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "runtime": {
+                  "type": "string"
+                },
+                "udid": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "udid",
+                "name",
+                "deviceSet",
+                "runtime",
+                "deviceType",
+                "createdAt",
+                "adopted",
+                "draining"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "poolStatus": {
+            "description": "One line per pool simulator: what it does and what happens next.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "queue": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "enqueuedAt": {
+                  "type": "string"
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "pid": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "owner",
+                "pid",
+                "enqueuedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "released": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "shutDown": {
+            "description": "Free pool simulators this call shut down, and why.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "reason": {
+                  "description": "memory, idle or over-size",
+                  "type": "string"
+                },
+                "udid": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "udid",
+                "reason"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "deviceSet",
+          "leases",
+          "pool",
+          "queue",
+          "released",
+          "memory"
+        ],
+        "type": "object"
+      },
+      "title": "List leases"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "For `seconds`, follow a booted simulator's log. When the app fails to reach a service fast-ios turned off, turn that service on without a reboot (1 to 3 s) and save it to the app's profile, so later slims keep it. Run it while the app or its tests run, then retry the failed step. Guards: one attempt per service per cool-down, at most maxRepairs services, never touches services fast-ios never turns off. Proved for photos and contacts. Push is not detected (SpringBoard makes that call); an app with aps-environment keeps push anyway. Other services may fail without a log line it recognises.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "description": "The app: its bundle id (installed on the simulator) or a .app path.",
+            "type": "string"
+          },
+          "cooldown": {
+            "description": "Seconds before the same service is tried again (default 30).",
+            "type": "integer"
+          },
+          "deviceSet": {
+            "description": "Path of a custom CoreSimulator device set (simctl --set). Omit for the default set.",
+            "type": "string"
+          },
+          "maxRepairs": {
+            "description": "Most services to turn on in this call (default 10).",
+            "type": "integer"
+          },
+          "seconds": {
+            "description": "How long to watch, 1 to 1800.",
+            "type": "integer"
+          },
+          "simulator": {
+            "description": "A simulator UDID, a unique simulator name, or \"booted\" (exactly one booted simulator).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "simulator",
+          "app",
+          "seconds"
+        ],
+        "type": "object"
+      },
+      "name": "heal",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "bundleIdentifier": {
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "bundleIdentifier": {
+                  "type": "string"
+                },
+                "event": {
+                  "description": "healing, repaired, repair-failed, ignored, cap-reached or stopped",
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "machService": {
+                  "type": "string"
+                },
+                "process": {
+                  "type": "string"
+                },
+                "repairMs": {
+                  "type": "integer"
+                },
+                "savedToProfile": {
+                  "type": "boolean"
+                },
+                "schemaVersion": {
+                  "type": "integer"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "udid": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schemaVersion",
+                "event",
+                "time",
+                "udid",
+                "bundleIdentifier"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "repaired": {
+            "type": "integer"
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "udid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "udid",
+          "bundleIdentifier",
+          "events",
+          "repaired"
+        ],
+        "type": "object"
+      },
+      "title": "Turn on services the app turns out to need"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Every service heal turned on (or failed to), newest last: which service, the app, why (the log line), and how long the repair took; plus, per app, the services heal learned and every later profile keeps. Read-only.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "bundleId": {
+            "description": "Only this app.",
+            "type": "string"
+          },
+          "limit": {
+            "description": "Most events to return (default 100).",
+            "type": "integer"
+          },
+          "udid": {
+            "description": "Only this simulator.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "repairs",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "learned": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "repairs": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "bundleIdentifier": {
+                  "type": "string"
+                },
+                "event": {
+                  "description": "healing, repaired, repair-failed, ignored, cap-reached or stopped",
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "machService": {
+                  "type": "string"
+                },
+                "process": {
+                  "type": "string"
+                },
+                "repairMs": {
+                  "type": "integer"
+                },
+                "savedToProfile": {
+                  "type": "boolean"
+                },
+                "schemaVersion": {
+                  "type": "integer"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "udid": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schemaVersion",
+                "event",
+                "time",
+                "udid",
+                "bundleIdentifier"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "schemaVersion": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "repairs",
+          "learned"
+        ],
+        "type": "object"
+      },
+      "title": "List services heal turned on"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "For a screenshot of an app in a lane, use lane_shot (about 0.1 s) and lane_tree; use shot on a whole simulator from run or lease. Read first: the accessibility tree works only for simulators in the default device set (xcodebuild cannot see a custom set, so with deviceSet the result has a screenshot and treeStatus \"unavailable\"). Visual proof of a UI change in one call: uses the given simulator, else a running light one, else starts a stopped iPhone light; installs the app only if the build changed; relaunches it; opens url (and taps Open on iOS's \"Open in …?\" prompt); waits for the screen to settle (default at most 6 s; a spinner or other animation in under 1% of the screen is ignored, see screenStability) or for wait text; returns the PNG path, the accessibility tree as text (type, label, id, value, frame in points) and step timings. The tree takes 10 to 25 s (XCTest via xcodebuild); noTree=true skips it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "description": "Built simulator .app, or a folder to find the newest one in (DerivedData, Build/Products, project).",
+            "type": "string"
+          },
+          "build": {
+            "description": "Shell command that builds the simulator app, run in the project folder when no stored app matches. The result is stored, and agents that miss on the same fingerprint at the same time wait for this one build.",
+            "type": "string"
+          },
+          "buildTimeout": {
+            "description": "How long to wait for another agent's build of the same app, such as \"20m\" (the default).",
+            "type": "string"
+          },
+          "builtApp": {
+            "description": "Where the build writes the .app, relative to the project folder. Default: the newest simulator build in the project.",
+            "type": "string"
+          },
+          "configuration": {
+            "description": "Build configuration of the app, part of the fingerprint. Default Debug.",
+            "type": "string"
+          },
+          "deviceSet": {
+            "description": "Path of a custom CoreSimulator device set (simctl --set). Omit for the default set.",
+            "type": "string"
+          },
+          "grant": {
+            "description": "Permissions to grant before launch with simctl privacy, so no prompt appears. Grantable: calendar, contacts, contacts-limited, location, location-always, media-library, microphone, motion, photos, photos-add, reminders, siri, or all. Not grantable (the app still asks): notifications, camera, speech, tracking. Bluetooth needs no grant on the simulator.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "maxWidth": {
+            "description": "Shrink the PNG to at most this many pixels wide, such as 400.",
+            "type": "integer"
+          },
+          "noSession": {
+            "description": "Do not keep the tree runner alive after this shot (each tree then costs 10 to 25 s).",
+            "type": "boolean"
+          },
+          "noTree": {
+            "description": "Skip the accessibility tree.",
+            "type": "boolean"
+          },
+          "out": {
+            "description": "Folder for the PNG. Default: $TMPDIR/fast-ios-shots.",
+            "type": "string"
+          },
+          "scale": {
+            "description": "Shrink the PNG by this factor, between 0 and 1, such as 0.33.",
+            "type": "number"
+          },
+          "timeout": {
+            "description": "Overrides the wait timeout, in seconds.",
+            "type": "integer"
+          },
+          "udid": {
+            "description": "Simulator to use: a UDID, a unique name, or \"booted\". Booted if shut down. Omit to pick one.",
+            "type": "string"
+          },
+          "url": {
+            "description": "Deep link to open after launch, such as myapp://settings.",
+            "type": "string"
+          },
+          "variant": {
+            "description": "Free text added to the fingerprint, for builds that differ in a way the files do not show (a scheme, a setting on the build command line).",
+            "type": "string"
+          },
+          "wait": {
+            "description": "Seconds to wait for the screen to settle (default 6), or a text to wait for in a label or identifier (default 20 s).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "app"
+        ],
+        "type": "object"
+      },
+      "name": "shot",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "appCache": {
+            "description": "Whether the app came from the app cache: status hit, built, waited or miss; fingerprint; kind (expo or files); builtAt; savedSeconds; message. null when the cache was not used.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "appPath": {
+            "type": "string"
+          },
+          "bundleId": {
+            "type": "string"
+          },
+          "changedPercent": {
+            "description": "Largest share of the screen that changed between the last screenshots.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "granted": {
+            "description": "Permissions granted before launch with simctl privacy.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "installed": {
+            "description": "False when the same build was already installed.",
+            "type": "boolean"
+          },
+          "log": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "openPromptAccepted": {
+            "description": "Whether an \"Open in …?\" prompt appeared and was tapped.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "pixelsPerPoint": {
+            "description": "Multiply a tree frame by this to find it in the PNG.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "screenStability": {
+            "description": "identical, small-animation (under 1% of the screen kept moving, ignored) or still-changing (timeout).",
+            "type": "string"
+          },
+          "screenStable": {
+            "description": "The screen settled before the timeout (see screenStability).",
+            "type": "boolean"
+          },
+          "screenshot": {
+            "description": "PNG path.",
+            "type": "string"
+          },
+          "screenshotBytes": {
+            "type": "integer"
+          },
+          "screenshotHeight": {
+            "type": "integer"
+          },
+          "screenshotWidth": {
+            "type": "integer"
+          },
+          "simulator": {
+            "additionalProperties": false,
+            "properties": {
+              "deviceType": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "runtime": {
+                "description": "Such as \"iOS 27.0\".",
+                "type": "string"
+              },
+              "runtimeIdentifier": {
+                "type": "string"
+              },
+              "state": {
+                "description": "simctl state before the command ran: Booted, Shutdown, …",
+                "type": "string"
+              },
+              "udid": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "udid",
+              "name",
+              "runtime",
+              "runtimeIdentifier",
+              "deviceType",
+              "state"
+            ],
+            "type": "object"
+          },
+          "simulatorSource": {
+            "description": "given, booted-slim or booted-now.",
+            "type": "string"
+          },
+          "timings": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "ms": {
+                  "type": "integer"
+                },
+                "step": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "step",
+                "ms"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "totalMs": {
+            "type": "integer"
+          },
+          "tree": {
+            "description": "One element per line: Type \"label\" id=… value=\"…\" [x,y,w,h].",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "treeElements": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "treeNote": {
+            "description": "Why the tree is missing, or how it was read.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "treeSession": {
+            "description": "started (this shot paid for the runner start), reused (fast), off, or null without a tree.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "treeStatus": {
+            "description": "ok, skipped, unavailable or failed.",
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "urlNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "waitText": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "waitTextFound": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "simulator",
+          "simulatorSource",
+          "bundleId",
+          "appPath",
+          "installed",
+          "url",
+          "openPromptAccepted",
+          "urlNote",
+          "screenshot",
+          "screenshotBytes",
+          "screenshotWidth",
+          "screenshotHeight",
+          "pixelsPerPoint",
+          "treeSession",
+          "granted",
+          "screenStable",
+          "screenStability",
+          "changedPercent",
+          "waitText",
+          "waitTextFound",
+          "treeStatus",
+          "treeNote",
+          "tree",
+          "treeElements",
+          "timings",
+          "totalMs",
+          "log"
+        ],
+        "type": "object"
+      },
+      "title": "Screenshot an app screen with its accessibility tree"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "To try an app on a whole simulator: lane_start is lighter and faster for seeing, tapping and typing (one copy in a shared simulator); use run when a lane cannot do it (system alerts, push, URL opens, extensions, keyboard, Metal, gestures beyond tap). Leases a simulator from the fast-ios pool (reuses a free booted one, else boots or creates one), make it light for the app, install, launch, and return the UDID. When the Mac is short of memory it answers at once with error code memory_pressure, what uses the memory and the choices (reuse a running simulator with simulator, start anyway with maxPressure warning, or shut one down); pass waitForMemory to wait instead. Without app, finds the newest simulator build for the project in folder (Xcode DerivedData, ios/build, build/). For a project folder, the app cache reuses a stored build when the project's fingerprint matches (Expo: native inputs only, so JavaScript changes still hit); with build, a miss runs that command once, stores the app, and other agents missing on the same fingerprint wait for it (see appCache in the result and the apps tool). The lease ends after ttl or when your process exits; end it early with release.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "description": "Built .app, or a folder that contains a simulator build. Omit to find the build automatically.",
+            "type": "string"
+          },
+          "build": {
+            "description": "Shell command that builds the simulator app, run in the project folder when no stored app matches. The result is stored, and agents that miss on the same fingerprint at the same time wait for this one build.",
+            "type": "string"
+          },
+          "buildTimeout": {
+            "description": "How long to wait for another agent's build of the same app, such as \"20m\" (the default).",
+            "type": "string"
+          },
+          "builtApp": {
+            "description": "Where the build writes the .app, relative to the project folder. Default: the newest simulator build in the project.",
+            "type": "string"
+          },
+          "configuration": {
+            "description": "Build configuration of the app, part of the fingerprint. Default Debug.",
+            "type": "string"
+          },
+          "deviceSet": {
+            "description": "Path of a custom CoreSimulator device set (simctl --set). Omit for the default set.",
+            "type": "string"
+          },
+          "deviceType": {
+            "description": "Device type identifier or name. Default: newest iPhone Pro.",
+            "type": "string"
+          },
+          "folder": {
+            "description": "Project folder to search when app is omitted. Default: the current folder.",
+            "type": "string"
+          },
+          "grant": {
+            "description": "Permissions to grant before launch with simctl privacy, so no prompt appears. Grantable: calendar, contacts, contacts-limited, location, location-always, media-library, microphone, motion, photos, photos-add, reminders, siri, or all. Not grantable (the app still asks): notifications, camera, speech, tracking. Bluetooth needs no grant on the simulator.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "keep": {
+            "description": "Services to keep on: a category id such as \"widgets\", a category name such as \"Widgets & Wallpaper\", or a launchd label such as com.apple.chronod. Unknown names are refused. See the catalog tool.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "maxPressure": {
+            "description": "Highest memory pressure at which a new boot may start: normal (default) or warning.",
+            "type": "string"
+          },
+          "noLaunch": {
+            "description": "Install only; do not launch.",
+            "type": "boolean"
+          },
+          "runtime": {
+            "description": "Runtime identifier or name such as \"iOS 27.0\". Default: newest iOS.",
+            "type": "string"
+          },
+          "simulator": {
+            "description": "Use this simulator instead of leasing one. Only one you created.",
+            "type": "string"
+          },
+          "timeout": {
+            "description": "Old name for waitForMemory.",
+            "type": "string"
+          },
+          "ttl": {
+            "description": "Lease length such as \"30m\", \"2h\" or \"90s\". Default 30m.",
+            "type": "string"
+          },
+          "url": {
+            "description": "URL to open after launch (deep link or universal link).",
+            "type": "string"
+          },
+          "variant": {
+            "description": "Free text added to the fingerprint, for builds that differ in a way the files do not show (a scheme, a setting on the build command line).",
+            "type": "string"
+          },
+          "waitForMemory": {
+            "description": "How long to wait for memory when the Mac is short of it, such as \"5m\". Default 0: answer at once with the reason and the choices.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "run",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "appCache": {
+            "description": "Whether the app came from the app cache: status hit, built, waited or miss; fingerprint; kind (expo or files); builtAt; savedSeconds; message. null when the cache was not used.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "appSource": {
+            "type": "string"
+          },
+          "bundleIdentifier": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cloned": {
+            "description": "The leased simulator was copied from a light template.",
+            "type": "boolean"
+          },
+          "granted": {
+            "description": "Permissions granted before launch with simctl privacy.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "launched": {
+            "type": "boolean"
+          },
+          "leaseExpiresAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "log": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pid": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "profile": {
+            "additionalProperties": false,
+            "properties": {
+              "appPath": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "disableCount": {
+                "type": "integer"
+              },
+              "keepCount": {
+                "type": "integer"
+              },
+              "name": {
+                "description": "\"auto: MyApp.app\", \"full\", or a saved profile name.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "appPath",
+              "keepCount",
+              "disableCount"
+            ],
+            "type": "object"
+          },
+          "replaced": {
+            "description": "Simulators that failed to boot or answer and were retired before this one.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "deleted": {
+                  "description": "Deleted because fast-ios created it; else only dropped from the pool.",
+                  "type": "boolean"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "reason": {
+                  "description": "boot-timeout, boot-failed or not-responding",
+                  "type": "string"
+                },
+                "udid": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "udid",
+                "reason",
+                "detail",
+                "deleted"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "seconds": {
+            "additionalProperties": false,
+            "properties": {
+              "install": {
+                "type": "number"
+              },
+              "launch": {
+                "type": "number"
+              },
+              "simulator": {
+                "type": "number"
+              },
+              "total": {
+                "type": "number"
+              },
+              "waited": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "waited",
+              "simulator",
+              "install",
+              "launch",
+              "total"
+            ],
+            "type": "object"
+          },
+          "simulatorSource": {
+            "description": "leased or given",
+            "type": "string"
+          },
+          "udid": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "udid",
+          "name",
+          "app",
+          "appSource",
+          "bundleIdentifier",
+          "profile",
+          "simulatorSource",
+          "leaseExpiresAt",
+          "launched",
+          "pid",
+          "url",
+          "granted",
+          "seconds",
+          "log"
+        ],
+        "type": "object"
+      },
+      "title": "Run an app on a light simulator"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "The app cache: built simulator apps keyed by a fingerprint of the project's inputs, so an agent whose native code is unchanged skips the compile. action list (default): every stored app. why: compare the project's current fingerprint with its stored apps and name the inputs that differ. add: store a built .app (target) for a project folder (project). clear: remove one stored app (target = fingerprint) or all. Expo projects with @expo/fingerprint are keyed by native inputs only (a JavaScript change still hits, Debug builds); other projects by every file, so only identical sources hit.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "list, why, add or clear. Default list.",
+            "type": "string"
+          },
+          "buildSeconds": {
+            "description": "add: how long the build took, so a later hit can say how much it saved.",
+            "type": "number"
+          },
+          "configuration": {
+            "description": "why and add: build configuration. Default: from the app's folder name (Debug-iphonesimulator), else Debug for why.",
+            "type": "string"
+          },
+          "project": {
+            "description": "add: the project folder the app was built from (default: the current folder).",
+            "type": "string"
+          },
+          "target": {
+            "description": "why: the project folder (default: the current folder). add: the built .app. clear: a fingerprint or its first characters; omit to clear all.",
+            "type": "string"
+          },
+          "variant": {
+            "description": "why and add: the same variant text as run --variant.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "apps",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "apps": {
+            "description": "list: stored apps, most recently used first. add: the stored app. clear: what was removed.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "app": {
+                  "description": "Path of the stored .app.",
+                  "type": "string"
+                },
+                "appName": {
+                  "type": "string"
+                },
+                "architectures": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "buildSeconds": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "builtAt": {
+                  "type": "string"
+                },
+                "bundleIdentifier": {
+                  "type": "string"
+                },
+                "configuration": {
+                  "type": "string"
+                },
+                "fingerprint": {
+                  "type": "string"
+                },
+                "kind": {
+                  "description": "expo (native inputs only) or files (every file).",
+                  "type": "string"
+                },
+                "lastUsedAt": {
+                  "type": "string"
+                },
+                "projectID": {
+                  "type": "string"
+                },
+                "projectName": {
+                  "type": "string"
+                },
+                "sizeBytes": {
+                  "type": "integer"
+                },
+                "storedAt": {
+                  "type": "string"
+                },
+                "variant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "xcodeVersion": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "fingerprint",
+                "kind",
+                "projectID",
+                "configuration",
+                "bundleIdentifier",
+                "app",
+                "builtAt",
+                "sizeBytes"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "folder": {
+            "description": "The cache folder.",
+            "type": "string"
+          },
+          "maxBytes": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "totalBytes": {
+            "type": "integer"
+          },
+          "why": {
+            "description": "why: fingerprint, kind, hit (bool), comparedWith (fingerprint or null), changed/added/removed input names, message.",
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "action",
+          "folder",
+          "apps",
+          "totalBytes",
+          "maxBytes",
+          "why",
+          "message"
+        ],
+        "type": "object"
+      },
+      "title": "Stored simulator apps (app cache)"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Keep `size` light simulators booted and free in the fast-ios pool, so the next run or lease skips the boot and only installs and launches. Boots only while memory allows (the lease admission rules); free ones are shut down again while memory is short or after the idle limit (idle, default 30m); size 0 shuts down every idle pool simulator. The setting persists. Pass app so warm simulators already have that app's profile; a different profile means a reboot at lease time.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "description": "Make the warm simulators light for this app (a .app or folder). Default: the last derived profile.",
+            "type": "string"
+          },
+          "deviceSet": {
+            "description": "Path of a custom CoreSimulator device set (simctl --set). Omit for the default set.",
+            "type": "string"
+          },
+          "deviceType": {
+            "description": "Device type. Default: newest iPhone Pro.",
+            "type": "string"
+          },
+          "full": {
+            "description": "Turn off the whole catalog instead.",
+            "type": "boolean"
+          },
+          "idle": {
+            "description": "How long a free, running pool simulator is kept before it is shut down, such as \"30m\" (the default). Persists.",
+            "type": "string"
+          },
+          "maxPressure": {
+            "description": "Highest memory pressure at which a boot may start: normal (default) or warning.",
+            "type": "string"
+          },
+          "runtime": {
+            "description": "Runtime such as \"iOS 27.0\". Default: newest with an iPhone Pro.",
+            "type": "string"
+          },
+          "size": {
+            "description": "Free booted simulators to keep. 0 shuts the idle ones down.",
+            "type": "integer"
+          },
+          "timeout": {
+            "description": "How long to wait for memory per boot, such as \"60s\". Default 60s.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "size"
+        ],
+        "type": "object"
+      },
+      "name": "pool",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "booted": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "free": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "log": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "memory": {
+            "additionalProperties": false,
+            "properties": {
+              "availableMB": {
+                "type": "integer"
+              },
+              "pressure": {
+                "type": "string"
+              },
+              "totalMB": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "availableMB",
+              "totalMB",
+              "pressure"
+            ],
+            "type": "object"
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "shortBecause": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "size",
+          "free",
+          "booted",
+          "shortBecause",
+          "memory",
+          "log"
+        ],
+        "type": "object"
+      },
+      "title": "Keep light simulators warm"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Check Xcode, iOS runtimes, a simslim watch agent that would fight fast-ios, memory pressure, disk space and the fast-ios state file. Each problem comes with a fix line. Read-only.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "doctor",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "canStartSimulator": {
+            "description": "A new simulator could start now: the rule lease and run use.",
+            "type": "boolean"
+          },
+          "checks": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "fix": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "description": "ok, warn or fail",
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "status",
+                "summary",
+                "fix"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "savings": {
+            "additionalProperties": false,
+            "description": "What the simulators use now and what fast-ios saves (light simulators and lanes). Absent when it could not be read.",
+            "properties": {
+              "basis": {
+                "description": "How the full size of a light simulator is known: measured, measured on the same model, or estimated.",
+                "type": "string"
+              },
+              "estimate": {
+                "description": "The published figure used when nothing was measured on this Mac.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "description": "Lanes running.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "description": "Those simulators at the size the shared one uses now without its lanes.",
+                    "type": "integer"
+                  },
+                  "simulatorsAvoided": {
+                    "description": "Simulators not booted because lanes share one: every lane but the first in each simulator.",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "count",
+                  "simulatorsAvoided",
+                  "savedBytes"
+                ],
+                "type": "object"
+              },
+              "light": {
+                "properties": {
+                  "count": {
+                    "description": "Running light simulators.",
+                    "type": "integer"
+                  },
+                  "currentBytes": {
+                    "type": "integer"
+                  },
+                  "fullBytes": {
+                    "description": "What they would use full.",
+                    "type": "integer"
+                  },
+                  "savedBytes": {
+                    "type": "integer"
+                  },
+                  "settling": {
+                    "type": "boolean"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "measured": {
+                "description": "Running simulators whose memory was read; usingBytes adds up only these.",
+                "type": "integer"
+              },
+              "running": {
+                "description": "Running simulators.",
+                "type": "integer"
+              },
+              "savedBytes": {
+                "description": "What fast-ios saves now: light simulators against full ones, plus the simulators lanes spare.",
+                "type": "integer"
+              },
+              "settling": {
+                "description": "A simulator started under 3 minutes ago; its memory is still climbing.",
+                "type": "boolean"
+              },
+              "summary": {
+                "description": "The same figures in one sentence, for people.",
+                "type": "string"
+              },
+              "usingBytes": {
+                "description": "Every running simulator's memory now, lanes included.",
+                "type": "integer"
+              },
+              "withoutFastIosBytes": {
+                "description": "usingBytes + savedBytes: the same simulators and app copies without fast-ios.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "usingBytes",
+              "savedBytes",
+              "withoutFastIosBytes",
+              "running",
+              "measured",
+              "light",
+              "lanes",
+              "basis",
+              "estimate",
+              "settling",
+              "summary"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "schemaVersion": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "ok",
+          "checks"
+        ],
+        "type": "object"
+      },
+      "title": "Check this Mac for fast-ios"
+    }
+  ]
+}

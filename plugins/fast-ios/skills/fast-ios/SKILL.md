@@ -38,7 +38,42 @@ simulator you did not get from fast-ios or create in this task. Someone
 else, or another agent, may be using it, and `slim` and `off` restart a
 running simulator.
 
-## Get a simulator: `run` or `lease`
+## First choice: a lane
+
+To see, tap and type in an app, start it in a **lane** before you think of
+a simulator of your own. A lane is a copy of the app inside one shared,
+running simulator, with its own screen, state, HOME and input. It costs
+about 37 MB (28 MB in the simulator, 9 MB for its `simctl` process on the
+Mac) instead of 0.7 to 3 GB for a whole simulator, and a screenshot takes
+about 0.1 s.
+
+```bash
+fast-ios lane start path/to/MyApp.app --json   # leases the lanes simulator once, reused after
+fast-ios lane tap --lane <id> --id loginButton --json
+fast-ios lane type --lane <id> "ada@example.com" --json
+fast-ios lane tree --lane <id> --json          # labels, ids, values, frames in points
+fast-ios lane shot --lane <id> --out /tmp/screen.png --json
+fast-ios lane stop --lane <id> --json          # the last stop releases the lanes simulator
+```
+
+The same are MCP tools: `lane_start`, `lane_shot`, `lane_tree`, `lane_tap`,
+`lane_type`, `lane_list`, `lane_stop`.
+Each agent starts its own lane and passes its own lane id. If `lane start` fails, its `nextStep` gives the
+lease command to use instead.
+
+Use `run` or `lease` (below) instead when the task needs:
+
+- system alerts and permission prompts
+- push notifications
+- URL opens and deep links
+- app extensions and widgets
+- the software keyboard (`lane type` does not need it)
+- Metal or video content (not captured in a lane screenshot)
+- gestures beyond a tap (swipes, long presses, pinches)
+- a separate Keychain or data container per copy (lanes share them)
+- app kinds not tested in a lane: Flutter, React Native, Unity, games
+
+## When a lane is not enough: `run` or `lease`
 
 - **`run`** when you run the user's app. It finds the build, gets a light
   simulator from the shared pool, installs and launches the app, and

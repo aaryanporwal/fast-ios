@@ -1,27 +1,73 @@
-<img src=".github/tiger.png" width="120" alt="The fast-ios tiger">
+<div align="center">
+
+<img src=".github/tiger.png" width="140" alt="The fast-ios tiger logo">
 
 # fast-ios
 
 **iOS simulators that need a third of the memory.**
 
 [![License: MIT](https://img.shields.io/github/license/aaryanporwal/fast-ios)](LICENSE)
-[![Claude Code: install the plugin](https://img.shields.io/badge/Claude_Code-install_the_plugin-D97757)](#claude-code-plugin)
+[![macOS 15+](https://img.shields.io/badge/macOS-15%2B-black?logo=apple)](#requirements)
+[![Claude Code: install the plugin](https://img.shields.io/badge/Claude_Code-install_the_plugin-D97757)](#for-coding-agents)
+
+[Lanes](#lanes-your-app-without-a-simulator-each) · [Install](#install) · [Quick start](#quick-start) · [For agents](#for-coding-agents) · [Docs](#documentation)
 
 <img src="docs/demo/fast-ios-demo.gif" width="880" alt="Terminal: an iPhone 18 Pro simulator running full uses 3,108 MB; fast-ios on; after a restart the same simulator is light and uses 748 MB.">
 
-<sub>A real recording on an Apple M5 Mac; the restart and 200 s of waiting for memory to settle are cut. [How it is made](docs/benchmarks.md#the-demo-recording).</sub>
+</div>
 
-An iPhone simulator starts close to 280 background processes and uses
-almost 3 GB of memory, mostly for things your app never touches: widgets,
-Siri, iCloud, Maps. fast-ios turns those off before the simulator starts.
-It is for iOS developers on a Mac, and for coding agents that run several
-simulators at once.
+fast-ios turns off the simulator services your app never touches (widgets,
+Siri, iCloud, Maps) before the simulator starts. If your app needs one, it
+comes back on in seconds. [How it works](docs/how-it-works.md).
 
-A simulator is **light** when fast-ios has turned off the services it does
-not need, and **full** when every service runs, as Xcode sets it up. When
-an app calls a service that is off, such as the photo library, fast-ios
-turns it back on within a few seconds and keeps it on for that app.
-[How it works](docs/how-it-works.md).
+## Lanes: your app, without a simulator each
+
+```bash
+fast-ios lane start build/MyApp.app --count 4   # 4 copies of the app in one shared simulator
+fast-ios lane tap --lane <id> --id loginButton
+fast-ios lane shot --lane <id> --out screen.png
+fast-ios lane stop --all
+```
+
+A lane is a copy of your app inside one shared simulator, with its own
+screen, state, taps and typing. The first `lane start` leases that
+simulator; later ones reuse it. No app changes. Agents get the same as MCP
+tools (`lane_start`, `lane_tap`, …), and fast-ios tells them to try a lane
+before a simulator.
+
+Per agent, a lane uses 20x to 80x less memory than a lease, is ready 1.3x
+to 7.5x sooner than a lease that must start a simulator, and takes a
+screenshot 19x faster.
+
+| | A lane | A fast-ios lease | Improvement |
+|---|---|---|---|
+| Memory | **~37 MB** per copy: 28 MB in the simulator (4 lanes took a settled simulator from 2,961 to 3,072 MB) and 9 MB for its `simctl spawn` process on the Mac | 732–2,961 MB per simulator, idle | **20x to 80x less** (732 MB / 37 MB to 2,961 MB / 37 MB) |
+| Ready | **3.3–5.6 s** to first window (SwiftUI app), 1.7–2.8 s (UIKit apps), on a running simulator | 1.0 s from a booted pool simulator; 7.5–42 s when one must start | **1.3x to 7.5x sooner** than a lease that must start a simulator (7.5 s / 5.6 s, 42 s / 5.6 s); a lease from a booted pool simulator is faster (1.0 s) |
+| Screenshot | **0.09 s** | 7.3 s repeat `fast-ios shot`; 1.7 s `simctl io screenshot` (iPad) | **19x faster** than `simctl io screenshot` (1.7 s / 0.09 s), **81x faster** than a repeat `fast-ios shot` (7.3 s / 0.09 s) |
+
+Apple M5, iOS 27.0, one SwiftUI app and two UIKit apps (scene delegate,
+app delegate only). [Raw output](docs/bench/2026-12-04-lanes.md).
+
+**Lease a whole simulator instead** (`fast-ios lease`, then `fast-ios shot`)
+for: system alerts and permission prompts, push, URL opens, extensions and
+widgets, the software keyboard, Metal or video content, gestures beyond a
+tap, a separate Keychain or data container per copy (lanes share them), and
+Flutter, React Native or Unity apps (not tested in a lane). Lanes use
+private UIKit API and turn on app accessibility in the simulator while they
+run. All caveats: [docs/lanes.md](docs/lanes.md).
+
+## Features
+
+- **Light simulators:** about 830 MB instead of 2.8 GB, and 93 processes instead of 277
+- **Zero workflow change:** keep using Xcode, Expo, `simctl` or your agent
+- **Self-repair:** a service your app calls is turned back on for that app
+- **Lanes:** copies of your app in one shared simulator, about 37 MB each
+- **Built for agents:** a shared simulator pool, `--json` everywhere, MCP server and Claude Code plugin
+- **Menu-bar app:** one switch to keep every simulator light
+
+<div align="center">
+<img src="site/public/app-popover.webp" width="420" alt="The fast-ios menu-bar app: a Keep simulators light switch and a list of light simulators.">
+</div>
 
 ## Install
 
@@ -29,127 +75,73 @@ turns it back on within a few seconds and keeps it on for that app.
 curl -fsSL https://raw.githubusercontent.com/aaryanporwal/fast-ios/main/packaging/install.sh | bash
 ```
 
-This installs the menu-bar app and the `fast-ios` command, and asks for no
-password. [What the script does](packaging/install.sh), and the other ways
-in: Homebrew (`brew install aaryanporwal/fast-ios/fast-ios`) or the DMG.
-Details: [docs/install.md](docs/install.md).
+Or `brew install aaryanporwal/fast-ios/fast-ios` (the command and the
+menu-bar app, built on your Mac), or the DMG. No password needed.
+[More](docs/install.md).
+
+To move to a newer release later, run `fast-ios update` (`--check` only
+says whether one is out). It updates the same way you installed: the
+install script for the app, `brew upgrade` for Homebrew.
 
 ## Quick start
 
 ```bash
 fast-ios on     # every simulator light from now on
-fast-ios        # is it on, what is running, what you save, what to do next
-fast-ios off    # every simulator back to full
-```
-
-After setup there is nothing else to do: keep using Xcode, Expo, `simctl`
-or your AI agent exactly as before. Every simulator becomes light at once:
-a running one too, without a restart (about 15 seconds; its apps keep
-running). New ones are light from their first start. If `fast-ios` ever
-shows a simulator as full, run `fast-ios on` again. The menu-bar app's
-"Keep simulators light" switch does the same as `fast-ios on` and
-`fast-ios off`.
-
-To open your app on a light simulator, build it once for the simulator,
-then run this in the project folder:
-
-```bash
-fast-ios run
+fast-ios        # status and what you save
+fast-ios run    # open your app on a light simulator
+fast-ios off    # back to full
 ```
 
 ## For coding agents
 
-Five agents starting five full simulators is how a Mac runs out of memory.
-fast-ios gives each agent a light simulator from one shared pool, says at
-once when memory is short (and what to do), and takes it back when the
-agent is done. Every command
-takes `--json`.
-
 ```bash
-fast-ios run --app MyApp.app               # opens your app on a light simulator
-fast-ios shot --app MyApp.app --udid <ID>  # saves a screenshot and what is on screen
-fast-ios release <ID>                      # gives the simulator back
+fast-ios run --app MyApp.app               # light simulator from the shared pool
+fast-ios shot --app MyApp.app --udid <ID>  # screenshot and what is on screen
+fast-ios release <ID>                      # give it back
 ```
 
-`run` prints the simulator's ID; pass it to `shot` and `release`. The form
-for scripts, which keeps the ID in a variable, is in
-[docs/agents.md](docs/agents.md).
-
-Use `run` when the agent runs your app, and `lease` when it tests with its
-own tools.
-
-### Claude Code plugin
-
-In the fast-ios menu-bar app, click the gear, then Connect Claude Code. Or
-run these two commands, then start a new session:
+Claude Code plugin (or click the gear, then Connect Claude Code, in the menu-bar app):
 
 ```bash
 claude plugin marketplace add aaryanporwal/fast-ios
 claude plugin install fast-ios@fast-ios
 ```
 
-It adds the MCP server (`fast-ios mcp`), the skill, `/fast-ios:run` (open
-your app and see a screenshot), and a check that stops the agent from
-starting full simulators with `simctl`. Setup for Codex and other agents, a
-block to paste into `AGENTS.md`, and `shot`: [docs/agents.md](docs/agents.md).
+Several agents, one simulator: start with [lanes](#lanes-your-app-without-a-simulator-each).
+
+Codex, `AGENTS.md` and leases: [docs/agents.md](docs/agents.md).
 
 ## Measured
 
-| One iPhone 18 Pro simulator, iOS 27.0 | Full | Light |
+| iPhone 18 Pro, iOS 27.0 | Full | Light |
 |---|---|---|
-| Memory used | 2,845 MB | 829 MB |
+| Memory | 2,845 MB | 829 MB |
 | Background processes | 277 | 93 |
-| Time until the app is running, first time | 36.2 s | 12.1 s |
-| Time until the app is running, next time | | 2.3 s |
+| App running, first time | 36.2 s | 12.1 s |
+| App running, next time | | 2.3 s |
 
-Apple M5, Xcode 27.2, a real Expo app. Memory and processes: one
-measurement 3 minutes after the simulator started (`fast-ios measure`).
-Times: medians of 3 runs of `fast-ios bench --scenario app`. Your memory
-number depends on what your app uses. Every run, the comparison with
-simslim, and how to measure your own Mac:
-[docs/benchmarks.md](docs/benchmarks.md).
+Apple M5, Xcode 27.2, a real Expo app. [Method and every run](docs/benchmarks.md).
 
 ## Requirements
 
-- macOS 15 or newer, with Xcode
-- An iOS 18.5 or newer simulator runtime
-- To compile from source: Swift 6.3 or newer (Xcode 26.6 or newer)
-
-## Remove it
-
-```bash
-fast-ios off         # every simulator back to full; the background helper is removed
-fast-ios uninstall   # also deletes fast-ios's files, and says what is left for you
-```
-
-`fast-ios uninstall --dry-run` lists what it would remove. Every file, by
-hand: [docs/uninstall.md](docs/uninstall.md).
+macOS 15+ with Xcode, and an iOS 18.5+ simulator runtime. Rust to build from
+source (the toolchain is pinned in [`rust-toolchain.toml`](rust-toolchain.toml);
+[development](docs/development.md)).
 
 ## Documentation
 
-- [Commands](docs/commands.md): every command, `run`, the app cache,
-  keeping a service on, and permissions `--grant` answers
-- [For coding agents](docs/agents.md): `run` and `lease`, MCP server,
-  skill, leases, `shot`
-- [How it works](docs/how-it-works.md): light and full, self-repair, what
-  is never turned off, limits
-- [Benchmarks](docs/benchmarks.md): the method and every run
-- [App cache](docs/app-cache.md): reuse a built app across git worktrees
-- [JSON output](docs/json-output.md): a real sample for every command
-- [Install](docs/install.md) and [Uninstall](docs/uninstall.md)
-- [Development](docs/development.md): tests and the demo recording
+[Commands](docs/commands.md) ·
+[Agents](docs/agents.md) ·
+[Lanes](docs/lanes.md) ·
+[How it works](docs/how-it-works.md) ·
+[Benchmarks](docs/benchmarks.md) ·
+[App cache](docs/app-cache.md) ·
+[JSON output](docs/json-output.md) ·
+[Install](docs/install.md) ·
+[Uninstall](docs/uninstall.md) ·
+[Development](docs/development.md) ·
+[Architecture](docs/architecture.md)
 
 ## License and credits
 
-MIT. See [LICENSE](LICENSE).
-
-fast-ios follows [simslim](https://github.com/MobAI-App/simslim) (MIT,
-Copyright (c) 2026 Interlap): its way of turning off simulator services,
-the list of services it never turns off, and the service catalog, which
-fast-ios copies from simslim commit `7e374b3` (see
-[`THIRD_PARTY_SIMSLIM_LICENSE`](THIRD_PARTY_SIMSLIM_LICENSE)). fast-ios
-adds the light set read from your built app, self-repair, the shared pool
-for agents, `shot`, the MCP server and skill, and the menu-bar app.
-
-The tiger is from [page-mascot](https://github.com/nilbuild/page-mascot) by
-Kamran Ahmed (MIT). See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+MIT. Builds on [simslim](https://github.com/MobAI-App/simslim) (MIT, Copyright (c) 2026 Interlap); its service catalog is copied from commit `7e374b3` ([license](THIRD_PARTY_SIMSLIM_LICENSE)). Tiger from [page-mascot](https://github.com/nilbuild/page-mascot) by Kamran Ahmed ([notices](THIRD_PARTY_NOTICES.md)).
