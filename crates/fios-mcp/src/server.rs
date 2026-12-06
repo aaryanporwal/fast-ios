@@ -55,10 +55,21 @@ pub struct FastIosServer<B> {
 
 /// Per-connection state: resource subscriptions and the task that forwards
 /// changes to this client. The task stops with the connection.
-#[derive(Default)]
 struct Session {
     subscriptions: Arc<Mutex<BTreeSet<String>>>,
     watcher: Mutex<Option<JoinHandle<()>>>,
+    /// The analytics session: `ses_<UUIDv7>`, one per connection.
+    analytics_id: String,
+}
+
+impl Default for Session {
+    fn default() -> Self {
+        Self {
+            subscriptions: Arc::default(),
+            watcher: Mutex::default(),
+            analytics_id: format!("ses_{}", fios_analytics::uuid_v7()),
+        }
+    }
 }
 
 impl Drop for Session {
@@ -222,6 +233,7 @@ impl<B: ToolBackend + ResourceBackend> FastIosServer<B> {
             }
         };
 
+        let started = (std::time::SystemTime::now(), std::time::Instant::now());
         let mut call = pin!(tools::dispatch(&*self.backend, name, &arguments, cx));
         let outcome = loop {
             tokio::select! {
@@ -239,6 +251,13 @@ impl<B: ToolBackend + ResourceBackend> FastIosServer<B> {
                 Some(update) = rx.recv() => send(update).await,
             }
         };
+        crate::analytics::tool_call(
+            &self.session.analytics_id,
+            name,
+            context.peer.peer_info().as_deref(),
+            started,
+            outcome.as_ref().err(),
+        );
         match outcome {
             Ok(output) => success_result(output),
             Err(error) => error_result(&error),
@@ -256,6 +275,7 @@ impl<B: ToolBackend + ResourceBackend> ServerHandler for FastIosServer<B> {
     }
 
     async fn on_initialized(&self, context: NotificationContext<RoleServer>) {
+        crate::analytics::initialized(&self.session.analytics_id, context.peer.peer_info().as_deref());
         self.start_watcher(context.peer);
     }
 

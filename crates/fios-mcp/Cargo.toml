@@ -14,6 +14,7 @@ http = ["rmcp/transport-streamable-http-server", "dep:hyper", "dep:hyper-util"]
 
 [dependencies]
 fios-core.workspace = true
+fios-analytics.workspace = true
 rmcp.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true

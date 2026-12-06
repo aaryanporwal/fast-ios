@@ -24,6 +24,11 @@ pub fn welcome_once() {
     }
     let _ = std::fs::write(&marker, b"");
     output::raw_err(WELCOME);
+    if fios_analytics::status().is_on() {
+        output::raw_err(
+            "fast-ios shares anonymous usage counts (no code, paths or personal data). Turn off: fast-ios analytics off\n",
+        );
+    }
 }
 
 // MARK: - fast-ios alone
