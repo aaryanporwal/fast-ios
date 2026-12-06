@@ -16,8 +16,7 @@
   "keywords": ["ios", "simulator", "xcode", "memory", "mcp"],
   "mcpServers": {
     "fast-ios": {
-      "command": "fast-ios",
-      "args": ["mcp"]
+      "command": "${CLAUDE_PLUGIN_ROOT}/bin/fast-ios-mcp.sh"
     }
   }
 }

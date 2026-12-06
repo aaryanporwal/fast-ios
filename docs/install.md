@@ -23,7 +23,11 @@ What [`packaging/install.sh`](../packaging/install.sh) does:
    password), replacing an older copy by rename.
 3. Links the `fast-ios` command into the first writable folder of
    `/opt/homebrew/bin`, `/usr/local/bin` and `~/.local/bin`, unless another
-   install of the command is already there.
+   install of the command is already there. If that folder is
+   `~/.local/bin` and it isn't on your PATH yet, adds one line marked
+   `# added by fast-ios` to `~/.zprofile` (`~/.bash_profile` for bash), so a
+   new Terminal window finds `fast-ios`. `FASTIOS_NO_MODIFY_PATH=1` skips
+   that.
 4. Restarts fast-ios's background helper if it runs from that link, so it
    picks up the new version.
 5. Opens the app, which walks you through setup.
