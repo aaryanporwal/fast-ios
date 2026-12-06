@@ -68,9 +68,15 @@ osascript -e "tell application \"Finder\" to make alias file to POSIX file \"$(b
 drag fast-ios to Applications. The release zip and the DMG come from
 `cargo xtask bundle` and `cargo xtask dmg` in the release workflow, which
 signs and notarizes them with Apple only when the project's signing
-secrets are set. A DMG that is not notarized is blocked by macOS at the
-first open; the source is all here to read. The first time, macOS then
-shows **“fast-ios” Not Opened**, with the buttons Move to Trash and Done:
+secrets are set.
+
+**Why the DMG isn't notarized yet.** fast-ios is free and open source.
+Notarizing an app means paying Apple for a developer account, and that
+will happen once fast-ios has enough users. Until then the DMG is not
+notarized, and macOS blocks it at the first open; the source is all here
+to read. The one-line install above avoids the warning. With the DMG,
+macOS shows **“fast-ios” Not Opened** the first time, with the buttons
+Move to Trash and Done:
 
 1. Click **Done**. Never Move to Trash: that deletes the app.
 2. Open System Settings, then Privacy & Security.

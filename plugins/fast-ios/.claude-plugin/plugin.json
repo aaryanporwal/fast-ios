@@ -1,6 +1,6 @@
 {
   "name": "fast-ios",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Light iOS simulators for Claude Code: the fast-ios MCP server and skill, /fast-ios:run to open your app and show a screenshot, and a check that stops the agent from starting its own full simulators.",
   "author": {
     "name": "Aaryan Porwal",

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { Mascot } from 'page-mascot'
 import directions from './assets/tiger-directions.webp'
 import reactions from './assets/tiger-reactions.webp'
+import './sounds'
 
 const slot = document.getElementById('mascot')
 if (slot) {

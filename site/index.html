@@ -47,6 +47,12 @@ header.top .wrap { display: flex; align-items: center; justify-content: space-be
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 750; letter-spacing: -0.02em; text-decoration: none; font-size: 18px; }
 nav.links { display: flex; gap: 22px; font-size: 15px; font-weight: 550; }
 nav.links a { text-decoration: none; }
+nav.links { align-items: center; }
+.sound { display: grid; place-items: center; width: 32px; height: 32px; margin: -6px -6px -6px -8px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.sound[hidden] { display: none; }
+.sound:hover { color: var(--ink-orange); background: var(--tint); }
+.sound svg { width: 18px; height: 18px; }
+.sound[aria-pressed="true"] .off, .sound[aria-pressed="false"] .on { display: none; }
 
 /* Hero */
 .hero { text-align: center; padding-top: 40px; padding-bottom: 72px; }
@@ -135,6 +141,8 @@ footer p { margin: 4px 0; }
     <nav class="links" aria-label="Sections">
       <a href="#install">Install</a>
       <a href="https://github.com/aaryanporwal/fast-ios">GitHub</a>
+      <!-- Mute for the click sounds (src/sounds.ts); hidden without JavaScript. -->
+      <button class="sound" type="button" aria-label="Click sounds" aria-pressed="true" hidden><svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg><svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m23 9-6 6"/><path d="m17 9 6 6"/></svg></button>
     </nav>
   </div>
 </header>
@@ -146,7 +154,7 @@ footer p { margin: 4px 0; }
     <h1>Light iOS <em>simulators.</em></h1>
     <p class="lede">A third of the memory. One command.</p>
     <div class="cmd"><pre><span class="p">$ </span><code>curl -fsSL https://raw.githubusercontent.com/aaryanporwal/fast-ios/main/packaging/install.sh | bash</code></pre><button class="copy" type="button">Copy</button></div>
-    <p class="alt">Or <a href="#install">Homebrew, or the app</a>. Free and open source.</p>
+    <p class="alt">Or <a href="#install">Homebrew, or the app</a>. Free and <a href="https://github.com/aaryanporwal/fast-ios">open source</a>.</p>
   </div>
 
   <!-- Numbers from README.md on main (f57e695), "Measured". Change only with a new measurement. -->
@@ -217,11 +225,11 @@ fast-ios release &lt;ID&gt;                      # gives the simulator back</cod
           <h3>Mac app</h3>
           <div>
             <a class="btn" href="https://github.com/aaryanporwal/fast-ios/releases/latest">Download the DMG</a>
-            <p>The app is free and not notarized with Apple, so the first time macOS says “fast-ios” Not Opened. Click Done (not Move to Trash), then Open Anyway in System Settings, Privacy &amp; Security.</p>
+            <p>fast-ios is free and open source. Notarizing with Apple costs money, so the DMG isn't notarized yet; that will come once fast-ios has enough users. Until then, the first time macOS says “fast-ios” Not Opened. Click Done (not Move to Trash), then Open Anyway in System Settings, Privacy &amp; Security. The Terminal line above skips this warning.</p>
           </div>
         </div>
       </div>
-      <p class="fine">macOS 15 or newer, Xcode, and an iOS 18.5 or newer simulator.</p>
+      <p class="fine">Free and open source under the MIT license. macOS 15 or newer, Xcode, and an iOS 18.5 or newer simulator.</p>
     </div>
   </section>
 </main>
@@ -230,6 +238,7 @@ fast-ios release &lt;ID&gt;                      # gives the simulator back</cod
   <div class="wrap">
     <p>MIT licensed, by Aaryan Porwal. Follows the launchd approach of <a href="https://github.com/MobAI-App/simslim">simslim</a> (MIT).</p>
     <p>Tiger from <a href="https://github.com/nilbuild/page-mascot">page-mascot</a> by Kamran Ahmed (MIT, <a href="THIRD_PARTY_NOTICES.txt">notice</a>). <a href="llms.txt">llms.txt</a></p>
+    <p>Click sounds from <a href="https://github.com/joshwcomeau/button-sounds">button-sounds</a> by Josh Comeau (MIT, <a href="THIRD_PARTY_NOTICES.txt">notice</a>).</p>
   </div>
 </footer>
 
