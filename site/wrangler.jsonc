@@ -6,5 +6,5 @@
   "compatibility_date": "2026-11-01",
   "assets": { "directory": "./dist" },
   "workers_dev": false,
-  "routes": [{ "pattern": "fast-ios.odinlabs.me", "custom_domain": true, "zone_name": "odinlabs.me" }]
+  "routes": [{ "pattern": "fast.odinlabs.me", "custom_domain": true, "zone_name": "odinlabs.me" }]
 }
