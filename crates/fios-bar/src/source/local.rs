@@ -1,6 +1,6 @@
 //! What the bar does on this Mac whatever the source: the helper switch
-//! (`fast-ios on` / `off`), Claude Code's plugin, and the onboarding's Mac
-//! check. The same in daemon and direct mode, as in the Swift app (which ran
+//! (`fast-ios on` / `off`), Claude Code's plugin, the onboarding's Mac
+//! check, and updates. The same in daemon and direct mode, as in the Swift app (which ran
 //! these through FastIOSCore, never through the helper).
 //!
 //! Every tool runs through `fios_host::shell::run`.
@@ -13,7 +13,7 @@ use fios_host::shell::{self, Cmd, ShellResult};
 use serde::Deserialize;
 
 use super::{ActionError, ActionId, BarAction, BarEvent, EventSink};
-use crate::model::{CheckStatus, ClaudeStatus, ConflictingAgent, HelperStatus, SetupAction, SetupCheck};
+use crate::model::{CheckStatus, ClaudeStatus, ConflictingAgent, HelperStatus, SetupAction, SetupCheck, UpdateInfo};
 
 // MARK: the command line tool
 
@@ -472,13 +472,103 @@ pub async fn run_checks() -> Vec<SetupCheck> {
     rows
 }
 
+// MARK: updates
+
+/// `fast-ios update --check --json`.
+pub async fn check_for_updates() -> Result<UpdateInfo, ActionError> {
+    let Some(cli) = cli() else {
+        return Err(ActionError::new("The fast-ios command line tool was not found."));
+    };
+    let cmd = Cmd::new(cli.to_string_lossy())
+        .args(["update", "--check", "--json"])
+        .timeout(Duration::from_secs(60))
+        .unchecked();
+    let result = shell::run(cmd).await.map_err(|e| ActionError::new(e.to_string()))?;
+    if !result.ok() {
+        return Err(cli_error(&result));
+    }
+    UpdateInfo::from_json(&result.stdout)
+        .ok_or_else(|| ActionError::new("`fast-ios update --check --json` printed something unexpected."))
+}
+
+/// Where the output of an update from the menu bar goes.
+pub fn update_log() -> PathBuf {
+    crate::settings::state_dir().join("update.log")
+}
+
+/// The app a Homebrew update installed: `<brew prefix>/opt/fast-ios/fast-ios.app`
+/// for a command at `<brew prefix>/Cellar/...`. None for other installs.
+pub fn homebrew_app(cli: &Path) -> Option<PathBuf> {
+    let text = cli.to_string_lossy();
+    let at = text.find("/Cellar/")?;
+    Some(PathBuf::from(&text[..at]).join("opt/fast-ios/fast-ios.app"))
+}
+
+/// The line of the update log that says why it stopped: the last `error:`
+/// line, else the last line.
+pub fn update_failure(log: &str) -> String {
+    let lines: Vec<String> = log.lines().map(|l| strip_ansi(l).trim().to_string()).filter(|l| !l.is_empty()).collect();
+    lines
+        .iter()
+        .rev()
+        .find_map(|l| l.strip_prefix("error:").map(|r| r.trim().to_string()))
+        .or_else(|| lines.last().cloned())
+        .unwrap_or_else(|| "The update stopped without saying why.".into())
+}
+
+/// Runs `fast-ios update` in a process group of its own, writing to
+/// [`update_log`] instead of a pipe: the install script quits this app part
+/// way through (and opens the new one at the end), and the update must not
+/// die with it.
+///
+/// Nothing here downloads a file itself. The install script fetches the
+/// release with curl, which does not mark files as downloaded, so the new
+/// app opens without macOS's "Not Opened" warning, as on a first install.
+async fn install_update(sink: &EventSink, id: ActionId) -> Result<(), ActionError> {
+    let Some(cli) = cli() else {
+        return Err(ActionError::new("The fast-ios command line tool was not found."));
+    };
+    let log = update_log();
+    if let Some(dir) = log.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let open = || std::fs::File::create(&log).map_err(|e| ActionError::new(format!("{}: {e}", log.display())));
+    let (out, err) = (open()?, open()?);
+    let mut cmd = std::process::Command::new(&cli);
+    cmd.arg("update").stdin(std::process::Stdio::null()).stdout(out).stderr(err);
+    std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
+    let mut child = cmd.spawn().map_err(|e| ActionError::new(format!("Could not start fast-ios update: {e}")))?;
+    sink.send(BarEvent::ActionProgress { id, note: "Downloading and installing the new version…".into() });
+    let status = tokio::task::spawn_blocking(move || child.wait())
+        .await
+        .map_err(|e| ActionError::new(e.to_string()))?
+        .map_err(|e| ActionError::new(e.to_string()))?;
+    if !status.success() {
+        let text = std::fs::read_to_string(&log).unwrap_or_default();
+        return Err(ActionError {
+            message: update_failure(&text),
+            next_step: Some(format!("The full output is in {}.", log.display())),
+        });
+    }
+    // The install script opens the new app itself. Homebrew does not.
+    if let Some(app) = homebrew_app(&cli) {
+        sink.send(BarEvent::Relaunch(app));
+    }
+    Ok(())
+}
+
 // MARK: dispatch
 
 /// True for actions [`perform`] handles.
 pub fn handles(action: &BarAction) -> bool {
     matches!(
         action,
-        BarAction::SetHelper { .. } | BarAction::ConnectClaude | BarAction::RefreshClaude | BarAction::RunChecks
+        BarAction::SetHelper { .. }
+            | BarAction::ConnectClaude
+            | BarAction::RefreshClaude
+            | BarAction::RunChecks
+            | BarAction::CheckForUpdates
+            | BarAction::InstallUpdate
     )
 }
 
@@ -500,6 +590,10 @@ pub async fn perform(sink: EventSink, id: ActionId, action: BarAction) {
             sink.send(BarEvent::Checks(run_checks().await));
             Ok(())
         }
+        BarAction::CheckForUpdates => check_for_updates().await.map(|info| {
+            sink.send(BarEvent::Update(info));
+        }),
+        BarAction::InstallUpdate => install_update(&sink, id).await,
         other => Err(ActionError::new(format!("{other:?} is not a local action."))),
     };
     sink.send(BarEvent::ActionFinished { id, outcome });
@@ -553,6 +647,19 @@ mod tests {
         let e = cli_error(&r);
         assert_eq!(e.message, "simslim is on");
         assert_eq!(e.next_step.as_deref(), Some("Run `fast-ios doctor`."));
+    }
+
+    #[test]
+    fn update_helpers() {
+        assert_eq!(
+            homebrew_app(Path::new("/opt/homebrew/Cellar/fast-ios/1.0.0/fast-ios.app/Contents/MacOS/fast-ios")),
+            Some(PathBuf::from("/opt/homebrew/opt/fast-ios/fast-ios.app"))
+        );
+        assert_eq!(homebrew_app(Path::new("/Applications/fast-ios.app/Contents/MacOS/fast-ios")), None);
+        let log = "fast-ios: downloading x\n\u{1b}[31merror:\u{1b}[0m The install script stopped (exit 1)\nhint\n";
+        assert_eq!(update_failure(log), "The install script stopped (exit 1)");
+        assert_eq!(update_failure("one\nlast line\n"), "last line");
+        assert_eq!(update_failure(""), "The update stopped without saying why.");
     }
 
     #[test]

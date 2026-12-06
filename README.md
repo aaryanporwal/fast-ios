@@ -87,9 +87,12 @@ users. Until then macOS says **“fast-ios” Not Opened** the first time you
 open the DMG's app ([what to click](docs/install.md)).
 The one-line install above shows no warning.
 
-To move to a newer release later, run `fast-ios update` (`--check` only
-says whether one is out). It updates the same way you installed: the
-install script for the app, `brew upgrade` for Homebrew.
+Updates come to the menu bar: when a newer release is out, an **Update to
+x.y.z** button appears next to Quit, and one click installs it and reopens
+the app. From Terminal, `fast-ios update` does the same (`--check` only says
+whether one is out). Either way it updates the way you installed (the
+install script for the app, `brew upgrade` for Homebrew) and brings the
+Claude Code plugin to the same release.
 
 ## Quick start
 

@@ -14,8 +14,9 @@ use fios_core::json::date;
 
 use super::{ActionError, ActionId, BarAction, BarEvent, BarSource, Connection, EventSink, ProfileChoice};
 use crate::model::{
-    BaselineSource, CheckStatus, ClaudeStatus, ConflictingAgent, DeviceKind, HelperStatus, LeaseInfo, LightStatus,
-    LoadState, Memory, OffGroup, ProfileInfo, Repair, Savings, SetupAction, SetupCheck, SimState, Simulator, Snapshot,
+    BaselineSource, CheckStatus, ClaudeStatus, ConflictingAgent, DeviceKind, HelperStatus, InstallMethod, LeaseInfo,
+    LightStatus, LoadState, Memory, OffGroup, ProfileInfo, Repair, Savings, SetupAction, SetupCheck, SimState,
+    Simulator, Snapshot, UpdateInfo,
 };
 
 const MB: u64 = 1_048_576;
@@ -730,6 +731,17 @@ fn simulate(world: &Mutex<World>, id: ActionId, action: BarAction, delay: Durati
             send(BarEvent::Checks(fixture.checks()));
             send(BarEvent::ActionFinished { id, outcome: Ok(()) });
         }
+        BarAction::CheckForUpdates => {
+            pause(delay / 2);
+            send(BarEvent::Update(fixture_update()));
+            send(BarEvent::ActionFinished { id, outcome: Ok(()) });
+        }
+        BarAction::InstallUpdate => {
+            send(BarEvent::ActionProgress { id, note: "Downloading and installing the new version…".into() });
+            pause(delay * 2);
+            send(BarEvent::Update(UpdateInfo { available: false, ..fixture_update() }));
+            send(BarEvent::ActionFinished { id, outcome: Ok(()) });
+        }
         BarAction::ConnectClaude => {
             for note in ["Looking for Claude Code", "Adding the fast-ios marketplace", "Installing the fast-ios plugin"]
             {
@@ -874,6 +886,18 @@ fn simulate(world: &Mutex<World>, id: ActionId, action: BarAction, delay: Durati
             send(BarEvent::ActionFinished { id, outcome: Ok(()) });
         }
     }
+}
+
+/// What a fixture's update check finds: `FASTIOS_LATEST_VERSION` as the
+/// newest release (for screenshots of "Update to x.y.z"), else this version.
+fn fixture_update() -> UpdateInfo {
+    let current = env!("CARGO_PKG_VERSION").to_string();
+    let latest = std::env::var("FASTIOS_LATEST_VERSION")
+        .ok()
+        .map(|v| v.trim_start_matches('v').to_string())
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| current.clone());
+    UpdateInfo { available: latest != current, current, latest, installed_with: InstallMethod::App }
 }
 
 /// Changes one simulator, recomputes the saved figure and sends both, the

@@ -960,6 +960,17 @@ pub async fn installed_version(command: &str) -> Option<String> {
     fios_ops::self_update::installed_version(command).await
 }
 
+/// After an update: moves the Claude Code plugin to the same release.
+/// `None` when Claude Code or the plugin is not installed.
+pub async fn update_claude_plugin() -> Option<std::result::Result<(), String>> {
+    let claude = fios_ops::claude_code_plugin::locate().await?;
+    match fios_ops::claude_code_plugin::update_installed(&claude).await {
+        Ok(true) => Some(Ok(())),
+        Ok(false) => None,
+        Err(e) => Some(Err(e.to_string())),
+    }
+}
+
 // MARK: - Leases, pool, templates (fios-lease)
 
 pub async fn pool_set_idle_minutes(ctx: &Ctx, minutes: i64) -> Result<()> {
