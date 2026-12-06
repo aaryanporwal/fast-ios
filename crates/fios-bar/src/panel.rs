@@ -26,7 +26,7 @@ use crate::label::LabelMode;
 use crate::model::{ClaudeStatus, LoadState, Savings};
 use crate::quit_flow::{self, Choice};
 use crate::sim_row;
-use crate::state::{BarModel, ClaudeConnect, HelperPhase, KeepLight};
+use crate::state::{BarModel, ClaudeConnect, HelperPhase, KeepLight, Updates};
 use crate::theme::{self, BarThemeExt as _, Palette, text};
 use crate::widgets::{self, OnClick, divider, notice, secondary};
 
@@ -72,6 +72,7 @@ impl PanelView {
             }),
             cx.observe(&bar.keep_light, |_, _, cx| cx.notify()),
             cx.observe(&bar.claude, |_, _, cx| cx.notify()),
+            cx.observe(&bar.updates, |_, _, cx| cx.notify()),
             cx.observe(&bar.prefs, |_, _, cx| cx.notify()),
             cx.observe_window_appearance(window, |_, window, cx| {
                 if Bar::get(cx).options.appearance.is_none() {
@@ -670,6 +671,10 @@ impl PanelView {
             return self.quit_question(p, keep_light, cx);
         }
         let (claude_working, claude_state) = (claude.is_working(), claude.status);
+        let bar = Bar::get(cx);
+        let updates = bar.updates.read(cx).clone();
+        let auto_updates = !bar.prefs.read(cx).settings.skip_update_checks;
+        let menu_updates = updates.clone();
         // `gearshape` at the body size, as a borderless menu button draws it:
         // the SF Symbol's gear is about 12 pt across, which the Lucide cog
         // (drawn inside a 24-unit grid with a 2-unit margin) reaches at 14.
@@ -689,8 +694,40 @@ impl PanelView {
                         });
                     }));
                 }
-                menu.separator().label("Claude Code").item(claude_menu_item(claude_working, claude_state))
+                menu = menu.separator().label("Claude Code").item(claude_menu_item(claude_working, claude_state));
+                let mut menu = menu.separator().label("Updates");
+                for item in update_menu_items(&menu_updates) {
+                    menu = menu.item(item);
+                }
+                menu.item(PopupMenuItem::new("Check Automatically").checked(auto_updates).on_click(move |_, _, cx| {
+                    let bar = Bar::get(cx);
+                    bar.prefs.update(cx, |prefs, cx| {
+                        prefs.update(|s| s.skip_update_checks = auto_updates);
+                        cx.notify();
+                    });
+                }))
             });
+        // "Update to x.y.z" beside Quit, or the update's progress.
+        let update_control = if let Some(note) = &updates.installing {
+            Some(
+                h_flex()
+                    .gap(px(6.))
+                    .min_w_0()
+                    .child(Spinner::new().small())
+                    .child(secondary(p, text::CAPTION, note.clone()).truncate())
+                    .into_any_element(),
+            )
+        } else {
+            updates.offer().map(|latest| {
+                Button::new("update")
+                    .label(format!("Update to {latest}"))
+                    .primary()
+                    .small()
+                    .tooltip("Install the new version of fast-ios. The app reopens when it is done.")
+                    .on_click(|_, _, cx| Bar::get(cx).install_update(cx))
+                    .into_any_element()
+            })
+        };
         let set_caption = model.device_set.as_ref().map(|set| {
             let name =
                 set.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| set.display().to_string());
@@ -703,6 +740,7 @@ impl PanelView {
             .child(options)
             .children(set_caption)
             .child(div().flex_1())
+            .children(update_control)
             .child(
                 Button::new("quit")
                     .label("Quit")
@@ -759,6 +797,44 @@ impl PanelView {
             )
             .into_any_element()
     }
+}
+
+/// The Options menu's update items: the action, or what the last check found.
+fn update_menu_items(updates: &Updates) -> Vec<PopupMenuItem> {
+    let mut items = Vec::new();
+    if let Some(note) = &updates.installing {
+        items.push(PopupMenuItem::new(note.clone()).disabled(true));
+        return items;
+    }
+    match &updates.info {
+        Some(info) if info.installable() => {
+            let latest = info.latest.clone();
+            items.push(
+                PopupMenuItem::new(format!("Update to fast-ios {latest}"))
+                    .on_click(|_, _, cx| Bar::get(cx).install_update(cx)),
+            );
+        }
+        Some(info) if info.available => {
+            // A build from a checkout: `git pull` and build again.
+            items.push(
+                PopupMenuItem::new(format!("fast-ios {} is out (this copy is a source build)", info.latest))
+                    .disabled(true),
+            );
+        }
+        Some(info) if !updates.checking => {
+            items.push(PopupMenuItem::new(format!("fast-ios {} is the newest", info.current)).disabled(true));
+        }
+        _ => {}
+    }
+    if let Some(error) = &updates.check_error {
+        items.push(PopupMenuItem::new(format!("Could not check: {error}")).disabled(true));
+    }
+    items.push(if updates.checking {
+        PopupMenuItem::new("Checking for Updates…").disabled(true)
+    } else {
+        PopupMenuItem::new("Check for Updates").on_click(|_, _, cx| Bar::get(cx).check_for_updates(cx, true))
+    });
+    items
 }
 
 /// One item that is the state and, when not connected, the action.

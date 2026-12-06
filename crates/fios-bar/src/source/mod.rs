@@ -37,7 +37,7 @@ use std::path::PathBuf;
 use futures::channel::mpsc;
 
 use crate::model::{
-    ClaudeStatus, HelperStatus, LeaseInfo, Memory, ProfileInfo, Savings, SetupCheck, Simulator, Snapshot,
+    ClaudeStatus, HelperStatus, LeaseInfo, Memory, ProfileInfo, Savings, SetupCheck, Simulator, Snapshot, UpdateInfo,
 };
 
 /// Identifies one action so its progress and outcome can be matched to it.
@@ -96,6 +96,12 @@ pub enum BarAction {
     RunChecks,
     /// Read everything again now (Try Again, panel opened).
     Refresh,
+    /// `fast-ios update --check --json`: is a newer release out?
+    CheckForUpdates,
+    /// `fast-ios update`, detached from the app: the install script quits
+    /// the app and opens the new one; after a Homebrew update the app opens
+    /// the new copy itself ([`BarEvent::Relaunch`]).
+    InstallUpdate,
 }
 
 impl BarAction {
@@ -197,6 +203,10 @@ pub enum BarEvent {
     },
     /// Reading the simulators failed (simctl did not answer).
     LoadFailed(String),
+    /// What the last update check found.
+    Update(UpdateInfo),
+    /// The update installed a new copy of the app here: open it and quit.
+    Relaunch(PathBuf),
 }
 
 /// The sending half of the event channel. Cheap to clone, `Send`.

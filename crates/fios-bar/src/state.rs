@@ -1,6 +1,7 @@
 //! The bar's state, as GPUI entities: [`BarModel`] (simulators, savings,
 //! actions in flight), [`KeepLight`] (the helper switch), [`ClaudeConnect`]
-//! (the Claude Code plugin) and [`Prefs`] (stored settings).
+//! (the Claude Code plugin), [`Updates`] (updating from the menu bar) and
+//! [`Prefs`] (stored settings).
 //!
 //! Each is a plain struct with plain methods, so the logic is tested without
 //! a window; the app wraps them with `cx.new(...)` and calls `cx.notify()`
@@ -16,7 +17,7 @@ use fios_core::Date;
 use crate::bytes;
 use crate::model::{
     BaselineSource, ClaudeStatus, ConflictingAgent, ESTIMATE_DESCRIPTION, HelperStatus, LightStatus, LoadState,
-    ProfileInfo, Savings, Simulator, Snapshot,
+    ProfileInfo, Savings, Simulator, Snapshot, UpdateInfo,
 };
 use crate::source::{ActionError, ActionId, BarEvent, Connection, ProfileChoice};
 
@@ -140,7 +141,11 @@ impl BarModel {
                 None => false,
             },
             BarEvent::ActionFinished { id, outcome } => self.finish(*id, outcome.clone()),
-            BarEvent::Helper(_) | BarEvent::Claude(_) | BarEvent::Checks(_) => false,
+            BarEvent::Helper(_)
+            | BarEvent::Claude(_)
+            | BarEvent::Checks(_)
+            | BarEvent::Update(_)
+            | BarEvent::Relaunch(_) => false,
         }
     }
 
@@ -732,6 +737,93 @@ impl ClaudeConnect {
     }
 }
 
+/// Updates from the menu bar: the last check and an update in progress.
+#[derive(Debug, Clone, Default)]
+pub struct Updates {
+    /// What the last check found.
+    pub info: Option<UpdateInfo>,
+    /// A check is running.
+    pub checking: bool,
+    /// The step of the update running now.
+    pub installing: Option<String>,
+    /// Why the last check the person asked for failed.
+    pub check_error: Option<String>,
+    /// Why the last update failed, for the banner (taken once).
+    failure: Option<ActionError>,
+    pending_check: Option<(ActionId, bool)>,
+    pending_install: Option<ActionId>,
+}
+
+impl Updates {
+    /// Starts a check. `manual` checks report a failure in the menu;
+    /// automatic ones only log it. Returns false while one runs.
+    pub fn begin_check(&mut self, id: ActionId, manual: bool) -> bool {
+        if self.checking || self.installing.is_some() {
+            return false;
+        }
+        self.checking = true;
+        self.check_error = None;
+        self.pending_check = Some((id, manual));
+        true
+    }
+
+    /// Starts the update. Returns false when there is nothing this copy can
+    /// install, or one already runs.
+    pub fn begin_install(&mut self, id: ActionId) -> bool {
+        let Some(info) = self.info.as_ref().filter(|i| i.installable()) else { return false };
+        if self.installing.is_some() {
+            return false;
+        }
+        self.installing = Some(format!("Updating to {}…", info.latest));
+        self.pending_install = Some(id);
+        true
+    }
+
+    /// The menu bar can offer "Update to x.y.z" now.
+    pub fn offer(&self) -> Option<&str> {
+        self.info.as_ref().filter(|i| i.installable() && self.installing.is_none()).map(|i| i.latest.as_str())
+    }
+
+    /// Why the update failed, once.
+    pub fn take_failure(&mut self) -> Option<ActionError> {
+        self.failure.take()
+    }
+
+    /// Applies an update event or the end of a check or an update.
+    pub fn apply(&mut self, event: &BarEvent) -> bool {
+        match event {
+            BarEvent::Update(info) => {
+                self.info = Some(info.clone());
+                true
+            }
+            BarEvent::ActionProgress { id, note } if self.pending_install == Some(*id) => {
+                self.installing = Some(note.clone());
+                true
+            }
+            BarEvent::ActionFinished { id, outcome } if self.pending_check.is_some_and(|(p, _)| p == *id) => {
+                let manual = self.pending_check.take().is_some_and(|(_, m)| m);
+                self.checking = false;
+                if let Err(e) = outcome {
+                    tracing::info!("update check failed: {}", e.message);
+                    if manual {
+                        self.check_error = Some(e.message.clone());
+                    }
+                }
+                true
+            }
+            BarEvent::ActionFinished { id, outcome } if self.pending_install == Some(*id) => {
+                self.pending_install = None;
+                self.installing = None;
+                if let Err(e) = outcome {
+                    self.failure = Some(e.clone());
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
 /// Stored settings as an entity, so the label follows a change at once.
 #[derive(Debug, Clone, Default)]
 pub struct Prefs {
@@ -1035,5 +1127,42 @@ mod tests {
         let d = Local.with_ymd_and_hms(2026, 12, 1, 22, 41, 0).unwrap().with_timezone(&chrono::Utc);
         assert_eq!(format_date_time(d), "Dec 1, 2026 at 10:41 PM");
         assert_eq!(format_time(d), "10:41 PM");
+    }
+
+    /// A check stores what it found; "Update to" shows only for copies
+    /// that can update themselves; a failed update reaches the banner once.
+    #[test]
+    fn updates_from_the_menu_bar() {
+        let json = br#"{"schemaVersion":1,"current":"1.0.0","latest":"1.1.0","updateAvailable":true,"installedWith":"app","updated":false,"version":"1.0.0"}"#;
+        let info = UpdateInfo::from_json(json).unwrap();
+        assert_eq!(info.installed_with, crate::model::InstallMethod::App);
+        assert!(info.installable());
+        assert!(UpdateInfo::from_json(b"nope").is_none());
+
+        let mut u = Updates::default();
+        assert!(!u.begin_install(ActionId(1)), "nothing to install before a check");
+        assert!(u.begin_check(ActionId(2), true));
+        assert!(!u.begin_check(ActionId(3), false), "one check at a time");
+        u.apply(&BarEvent::Update(info.clone()));
+        u.apply(&BarEvent::ActionFinished { id: ActionId(2), outcome: Ok(()) });
+        assert!(!u.checking);
+        assert_eq!(u.offer(), Some("1.1.0"));
+
+        assert!(u.begin_install(ActionId(4)));
+        assert_eq!(u.offer(), None, "no second button while it runs");
+        u.apply(&BarEvent::ActionProgress { id: ActionId(4), note: "Downloading".into() });
+        assert_eq!(u.installing.as_deref(), Some("Downloading"));
+        u.apply(&BarEvent::ActionFinished { id: ActionId(4), outcome: Err(ActionError::new("no network")) });
+        assert!(u.installing.is_none());
+        assert_eq!(u.take_failure().map(|e| e.message), Some("no network".into()));
+        assert!(u.take_failure().is_none());
+
+        let source_build = UpdateInfo { installed_with: crate::model::InstallMethod::Other, ..info };
+        u.apply(&BarEvent::Update(source_build));
+        assert_eq!(u.offer(), None);
+
+        assert!(u.begin_check(ActionId(5), true));
+        u.apply(&BarEvent::ActionFinished { id: ActionId(5), outcome: Err(ActionError::new("offline")) });
+        assert_eq!(u.check_error.as_deref(), Some("offline"));
     }
 }

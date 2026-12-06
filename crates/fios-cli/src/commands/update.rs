@@ -1,6 +1,8 @@
 //! `fast-ios update [--check]`: move to the newest release, the same way this
 //! copy was installed (the install script for the app, `brew upgrade` for
 //! Homebrew). A copy built from a checkout says how to update it instead.
+//! After an update it also moves the Claude Code plugin, when installed, to
+//! the same release.
 
 use std::collections::BTreeMap;
 
@@ -120,6 +122,18 @@ pub async fn run(ctx: &Ctx, check_only: bool) -> Result<i32> {
 
     match engine::installed_version(&new_command).await {
         Some(now) if !engine::is_newer(&latest, &now) => {
+            // The Claude Code plugin ships in the same release; keep it in step.
+            match engine::update_claude_plugin().await {
+                Some(Ok(())) => {
+                    say("Updated the fast-ios plugin for Claude Code; it loads in your next Claude Code session."
+                        .into())
+                }
+                Some(Err(e)) => say(format!(
+                    "{} {e}. Run `claude plugin update fast-ios@fast-ios` to try again.",
+                    st.bad("Could not update the Claude Code plugin:")
+                )),
+                None => {}
+            }
             say(format!(
                 "{} What changed: https://github.com/{REPO}/releases/tag/v{now}",
                 st.good(&format!("fast-ios is now {now}."))

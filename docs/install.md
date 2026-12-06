@@ -83,6 +83,21 @@ If that is more than you want, use the one-line install above instead.
 
 ## Update
 
+The menu-bar app checks GitHub for a newer release about 20 seconds after it
+opens and every 6 hours after that. When one is out, **Update to x.y.z**
+appears next to Quit (and in Options > Updates). One click runs
+`fast-ios update` for you: the app closes, the new version installs, and
+the app opens again. The output goes to
+`~/Library/Application Support/fast-ios/update.log`. Options > Updates >
+Check for Updates checks now; untick **Check Automatically** to stop the
+background checks. A copy built from a checkout says a release is out but
+cannot install it.
+
+The new app is downloaded with curl, as on a first install, so it is not
+marked as downloaded and macOS does not show its "Not Opened" warning.
+
+From Terminal:
+
 ```bash
 fast-ios update --check   # is a newer release out? Changes nothing.
 fast-ios update           # move to it
@@ -98,9 +113,16 @@ fast-ios was installed:
 - **Homebrew:** runs `brew upgrade aaryanporwal/fast-ios/fast-ios` (the
   command and the menu-bar app), then moves the background helper to the
   new version (Homebrew deletes the old version's folder, which the helper
-  ran from). If the menu-bar app is open, quit it and open it again.
+  ran from). If you update from the menu bar, the app reopens on the new
+  version by itself; after `fast-ios update` in Terminal, quit it and open
+  it again.
 - **Built from a checkout:** it cannot update itself and says so; `git pull`
   and build again (see below), or use the one-line install.
+
+After an update, if the fast-ios plugin is installed in Claude Code, it is
+moved to the same release too (`claude plugin marketplace update fast-ios`,
+then `claude plugin update fast-ios@fast-ios`). Claude Code loads it in
+its next session.
 
 Your settings, leases and simulators are kept. With `--json` it prints
 `current`, `latest`, `updateAvailable`, `installedWith` (`app`, `homebrew`
