@@ -28,7 +28,8 @@ pub fn main(argv: Vec<String>) -> i32 {
             return exit::FAILURE;
         }
     };
-    runtime.block_on(async move {
+    let usage = crate::usage::Usage::start(&argv);
+    let code = runtime.block_on(async move {
         let ctx = Ctx::new(argv);
         tokio::select! {
             code = run_and_report(ctx) => code,
@@ -36,7 +37,9 @@ pub fn main(argv: Vec<String>) -> i32 {
             // process groups of the tools it started (fios-host).
             _ = tokio::signal::ctrl_c() => exit::INTERRUPTED,
         }
-    })
+    });
+    usage.finish(code);
+    code
 }
 
 /// Logs go to stderr, off unless FASTIOS_LOG asks (such as FASTIOS_LOG=debug).
@@ -134,6 +137,7 @@ pub async fn run(ctx: &mut Ctx) -> Result<i32> {
         "daemon" => return commands::daemon::daemon(ctx, &rest).await,
         "events" => return commands::daemon::events(ctx).await,
         "lane" => return commands::lane::run(ctx, &rest).await,
+        "analytics" => return crate::usage::command(ctx, &scan.positional),
         _ => {}
     }
     // heal streams events; its MCP tool is the bounded, all-at-once form.

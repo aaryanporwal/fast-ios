@@ -671,6 +671,7 @@ impl PanelView {
             return self.quit_question(p, keep_light, cx);
         }
         let (claude_working, claude_state) = (claude.is_working(), claude.status);
+        let share_usage = fios_analytics::status().is_on();
         let bar = Bar::get(cx);
         let updates = bar.updates.read(cx).clone();
         let auto_updates = !bar.prefs.read(cx).settings.skip_update_checks;
@@ -706,6 +707,15 @@ impl PanelView {
                         cx.notify();
                     });
                 }))
+                .separator()
+                .item(
+                    // The same switch as onboarding and `fast-ios analytics on|off`.
+                    PopupMenuItem::new("Share Anonymous Usage Data").checked(share_usage).on_click(move |_, _, _| {
+                        if let Err(e) = fios_analytics::set_enabled(!share_usage) {
+                            tracing::warn!("could not save the usage data choice: {e}");
+                        }
+                    }),
+                )
             });
         // "Update to x.y.z" beside Quit, or the update's progress.
         let update_control = if let Some(note) = &updates.installing {

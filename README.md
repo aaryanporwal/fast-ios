@@ -6,6 +6,8 @@
 
 **iOS simulators that need a third of the memory.**
 
+Free and open source (MIT).
+
 [![License: MIT](https://img.shields.io/github/license/aaryanporwal/fast-ios)](LICENSE)
 [![macOS 15+](https://img.shields.io/badge/macOS-15%2B-black?logo=apple)](#requirements)
 [![Claude Code: install the plugin](https://img.shields.io/badge/Claude_Code-install_the_plugin-D97757)](#for-coding-agents)
@@ -78,6 +80,12 @@ curl -fsSL https://raw.githubusercontent.com/aaryanporwal/fast-ios/main/packagin
 Or `brew install aaryanporwal/fast-ios/fast-ios` (the command and the
 menu-bar app, built on your Mac), or the DMG. No password needed.
 [More](docs/install.md).
+
+fast-ios is free and open source. Notarizing with Apple costs money, so
+the DMG isn't notarized yet; that will come once fast-ios has enough
+users. Until then macOS says **“fast-ios” Not Opened** the first time you
+open the DMG's app ([what to click](docs/install.md)).
+The one-line install above shows no warning.
 
 Updates come to the menu bar: when a newer release is out, an **Update to
 x.y.z** button appears next to Quit, and one click installs it and reopens

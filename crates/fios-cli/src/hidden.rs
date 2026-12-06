@@ -3,7 +3,8 @@
 //! options, and `--help` explains them.
 //!
 //! `daemon` and `events` stay out of the listed help until the docs give
-//! them a place.
+//! them a place. `analytics` is the usage-analytics switch; the first-run
+//! welcome and docs/privacy.md point to it.
 
 use std::sync::OnceLock;
 
@@ -33,6 +34,18 @@ pub fn commands() -> &'static [CommandSpec] {
                     help: "Listen on this socket. Default: fiosd.sock in the state folder (FASTIOS_SOCKET).".into(),
                 }],
                 examples: vec!["fast-ios daemon", "fast-ios daemon --socket /tmp/fiosd.sock"],
+                positional: None,
+            },
+            CommandSpec {
+                name: "analytics",
+                synopsis: "fast-ios analytics [on|off|status]",
+                summary: "Show or change anonymous usage analytics (on unless you turn it off).",
+                details: format!(
+                    "{} Each Mac gets a random ID; no person profile, no location. One switch covers this command, the MCP server and the menu bar app (also in the app's Options menu). FASTIOS_NO_ANALYTICS=1 or DO_NOT_TRACK=1 turns it off too. Turning it off deletes events not yet sent. Details: docs/privacy.md.",
+                    fios_analytics::WHAT_IS_SENT
+                ),
+                options: vec![],
+                examples: vec!["fast-ios analytics", "fast-ios analytics off", "FASTIOS_NO_ANALYTICS=1 fast-ios run"],
                 positional: None,
             },
             CommandSpec {

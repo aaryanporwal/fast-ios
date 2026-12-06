@@ -175,6 +175,7 @@ impl Bar {
 
     /// The helper switch.
     pub fn set_helper(&self, cx: &mut App, on: bool) {
+        fios_analytics::capture("keep_light_changed", usage_props([("on", on)]));
         let id = self.next_id();
         let started = self.keep_light.update(cx, |k, cx| {
             let ok = k.begin(id, on);
@@ -188,6 +189,7 @@ impl Bar {
 
     /// Connect Claude Code.
     pub fn connect_claude(&self, cx: &mut App) {
+        fios_analytics::capture("claude_code_connect", serde_json::Map::new());
         let id = self.next_id();
         let started = self.claude.update(cx, |c, cx| {
             let ok = c.begin(id);
@@ -254,8 +256,20 @@ impl Bar {
     /// Quits, stopping the source first.
     pub fn quit(&self, cx: &mut App) {
         self.source.stop();
+        fios_analytics::flush(std::time::Duration::from_secs(2));
         cx.quit();
     }
+}
+
+/// Boolean event properties, for [`fios_analytics::capture`].
+pub fn usage_props<const N: usize>(pairs: [(&str, bool); N]) -> serde_json::Map<String, serde_json::Value> {
+    pairs.into_iter().map(|(k, v)| (k.to_string(), serde_json::Value::Bool(v))).collect()
+}
+
+/// Starts sending usage analytics (after the first-launch choice).
+pub fn start_usage() {
+    fios_analytics::capture("app_opened", serde_json::Map::new());
+    fios_analytics::start_periodic_flush(std::time::Duration::from_secs(300));
 }
 
 /// Applies one event to every entity that cares.
@@ -361,6 +375,12 @@ pub fn run(options: LaunchOptions) {
 
 fn start(options: LaunchOptions, cx: &mut App) {
     gpui_component::init(cx);
+    fios_analytics::configure("app", env!("CARGO_PKG_VERSION"));
+    if options.fixture.is_some() || options.is_debug_launch() || options.show_onboarding || options.label_dir.is_some()
+    {
+        // Screenshot and test launches are not real use.
+        fios_analytics::suspend();
+    }
     cx.set_activation_policy(gpui::ActivationPolicy::Accessory);
 
     if let Some(appearance) = options.appearance {
@@ -425,6 +445,11 @@ fn start(options: LaunchOptions, cx: &mut App) {
     status::init(cx);
 
     let onboarding_done = bar.prefs.read(cx).settings.onboarding_done;
+    // Nothing is recorded before the first-launch choice (onboarding has
+    // the switch); after it, `start_usage` runs on every launch.
+    if onboarding_done {
+        start_usage();
+    }
     if options.show_onboarding
         || options.fixture.is_some_and(|f| f.is_onboarding())
         || (!onboarding_done && !options.is_debug_launch())
