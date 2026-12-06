@@ -17,6 +17,7 @@ pub mod output;
 pub mod spec;
 pub mod style;
 pub mod tools;
+pub mod usage;
 
 /// The version `fast-ios --version` prints.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
