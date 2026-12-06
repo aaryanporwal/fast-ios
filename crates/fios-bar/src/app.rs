@@ -10,6 +10,7 @@ use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 use futures::StreamExt as _;
 use gpui::{App, AppContext as _, ClipboardItem, Entity, Global, PathPromptOptions, QuitMode};
@@ -20,7 +21,7 @@ use crate::settings::{self, Settings};
 use crate::source::auto::AutoSource;
 use crate::source::fixture::FixtureSource;
 use crate::source::{ActionId, BarAction, BarEvent, BarSource, ProfileChoice, channel};
-use crate::state::{Banner, BarModel, ClaudeConnect, KeepLight, Prefs};
+use crate::state::{Banner, BarModel, ClaudeConnect, KeepLight, Prefs, Updates};
 use crate::{assets, onboarding, status, theme};
 
 /// The Mac check's rows, for the onboarding.
@@ -37,6 +38,8 @@ pub struct Bar {
     pub keep_light: Entity<KeepLight>,
     /// Connect Claude Code.
     pub claude: Entity<ClaudeConnect>,
+    /// Updating from the menu bar.
+    pub updates: Entity<Updates>,
     /// Stored settings.
     pub prefs: Entity<Prefs>,
     /// The Mac check.
@@ -203,6 +206,33 @@ impl Bar {
         }
     }
 
+    /// Asks GitHub whether a newer release is out. `manual` is the menu's
+    /// Check for Updates, which shows a failure; the timer's checks only log it.
+    pub fn check_for_updates(&self, cx: &mut App, manual: bool) {
+        let id = self.next_id();
+        let started = self.updates.update(cx, |u, cx| {
+            let ok = u.begin_check(id, manual);
+            cx.notify();
+            ok
+        });
+        if started {
+            self.perform(id, BarAction::CheckForUpdates);
+        }
+    }
+
+    /// "Update to x.y.z".
+    pub fn install_update(&self, cx: &mut App) {
+        let id = self.next_id();
+        let started = self.updates.update(cx, |u, cx| {
+            let ok = u.begin_install(id);
+            cx.notify();
+            ok
+        });
+        if started {
+            self.perform(id, BarAction::InstallUpdate);
+        }
+    }
+
     /// Runs the Mac check (onboarding).
     pub fn run_checks(&self) {
         self.perform(self.next_id(), BarAction::RunChecks);
@@ -258,6 +288,63 @@ fn dispatch(bar: &Bar, event: BarEvent, cx: &mut App) {
             cx.notify();
         }
     });
+    let failure = bar.updates.update(cx, |u, cx| {
+        if u.apply(&event) {
+            cx.notify();
+        }
+        u.take_failure()
+    });
+    if let Some(e) = failure {
+        let detail = match e.next_step {
+            Some(next) => format!("{} {next}", e.message),
+            None => e.message,
+        };
+        bar.model.update(cx, |m, cx| {
+            m.banner = Some(Banner { title: "Could not update fast-ios".into(), detail });
+            cx.notify();
+        });
+    }
+    if let BarEvent::Relaunch(app) = event {
+        relaunch(bar, &app, cx);
+    }
+}
+
+/// Opens the copy of the app an update installed, once this one has quit.
+fn relaunch(bar: &Bar, app: &std::path::Path, cx: &mut App) {
+    tracing::info!(app = %app.display(), "opening the updated app");
+    let spawned = std::process::Command::new("/bin/sh")
+        .args(["-c", "sleep 1; exec /usr/bin/open \"$0\"", &app.to_string_lossy()])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn();
+    match spawned {
+        Ok(_) => bar.quit(cx),
+        Err(e) => tracing::warn!("could not open {}: {e}", app.display()),
+    }
+}
+
+/// How long after launch the first update check runs, and how often after.
+const FIRST_UPDATE_CHECK: Duration = Duration::from_secs(20);
+const UPDATE_CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+
+/// Checks for updates soon after launch and then every few hours, unless
+/// the person turned it off.
+fn schedule_update_checks(bar: &Bar, cx: &mut App) {
+    let bar = bar.clone();
+    cx.spawn(async move |cx| {
+        let mut wait = FIRST_UPDATE_CHECK;
+        loop {
+            cx.background_executor().timer(wait).await;
+            wait = UPDATE_CHECK_EVERY;
+            cx.update(|cx| {
+                if !bar.prefs.read(cx).settings.skip_update_checks {
+                    bar.check_for_updates(cx, false);
+                }
+            });
+        }
+    })
+    .detach();
 }
 
 /// Runs the app. Returns when it quits.
@@ -310,6 +397,7 @@ fn start(options: LaunchOptions, cx: &mut App) {
         model: cx.new(|_| model),
         keep_light: cx.new(|_| KeepLight::default()),
         claude: cx.new(|_| claude),
+        updates: cx.new(|_| Updates::default()),
         prefs: cx.new(|_| prefs),
         checks: cx.new(|_| Checks::default()),
         options: Rc::new(options.clone()),
@@ -329,6 +417,10 @@ fn start(options: LaunchOptions, cx: &mut App) {
     .detach();
     source.start(sink);
     bar.refresh_claude(cx);
+    // Fixtures check only when asked (FASTIOS_LATEST_VERSION shows an update).
+    if options.fixture.is_none() || std::env::var_os("FASTIOS_LATEST_VERSION").is_some() {
+        schedule_update_checks(&bar, cx);
+    }
 
     status::init(cx);
 

@@ -416,6 +416,63 @@ pub enum ClaudeStatus {
     Connected,
 }
 
+/// How fast-ios got onto this Mac, which decides how it updates
+/// (`installedWith` in `fast-ios update --json`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum InstallMethod {
+    /// fast-ios.app from the install script or the DMG: the install script
+    /// replaces it.
+    App,
+    /// Homebrew: `brew upgrade`.
+    Homebrew,
+    /// A build from a checkout: it cannot update itself.
+    #[default]
+    Other,
+}
+
+impl InstallMethod {
+    /// From `installedWith`.
+    pub fn from_id(id: &str) -> Self {
+        match id {
+            "app" => Self::App,
+            "homebrew" => Self::Homebrew,
+            _ => Self::Other,
+        }
+    }
+}
+
+/// What `fast-ios update --check --json` found.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct UpdateInfo {
+    /// This copy's version.
+    pub current: String,
+    /// The newest release on GitHub.
+    pub latest: String,
+    /// `latest` is newer than `current`.
+    pub available: bool,
+    /// How this copy updates.
+    pub installed_with: InstallMethod,
+}
+
+impl UpdateInfo {
+    /// Reads `fast-ios update --check --json`.
+    pub fn from_json(json: &[u8]) -> Option<UpdateInfo> {
+        let v: serde_json::Value = serde_json::from_slice(json).ok()?;
+        let text = |k: &str| v.get(k).and_then(|x| x.as_str()).map(str::to_string);
+        Some(UpdateInfo {
+            current: text("current")?,
+            latest: text("latest")?,
+            available: v.get("updateAvailable").and_then(|x| x.as_bool())?,
+            installed_with: InstallMethod::from_id(&text("installedWith").unwrap_or_default()),
+        })
+    }
+
+    /// An update is out and this copy can install it from the menu bar.
+    pub fn installable(&self) -> bool {
+        self.available && self.installed_with != InstallMethod::Other
+    }
+}
+
 /// One row of the Mac check in onboarding.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SetupCheck {
