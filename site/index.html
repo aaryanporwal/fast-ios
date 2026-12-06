@@ -91,6 +91,10 @@ h2 { font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem); line-height: 1; letter-spa
 
 /* Launch film */
 .film video { display: block; width: 100%; height: auto; border-radius: 16px; background: #18336b; }
+.film-box { position: relative; }
+.film-unmute { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 8px; padding: 10px 16px; border: 0; border-radius: 999px; background: var(--orange); color: #fff; font: 700 16px/1 var(--sans); cursor: pointer; box-shadow: 0 2px 12px rgb(0 0 0 / .25); }
+.film-unmute[hidden] { display: none; }
+.film-unmute svg { width: 18px; height: 18px; }
 
 /* Three words */
 .words { display: grid; gap: 14px; }
@@ -192,11 +196,14 @@ footer p { margin: 4px 0; }
   <section class="block" id="film" aria-labelledby="film-h">
     <div class="wrap film">
       <h2 id="film-h">The film.</h2>
-      <!-- 30 s launch film, 1280x720, about 2.6 MB. preload="none": nothing loads until it scrolls into view (script below). Captions are burned in. -->
+      <!-- 30 s launch film, 1280x720, about 2.6 MB. preload="none": nothing loads until it scrolls into view; then it tries to play with sound (script below). Captions are burned in. -->
+      <div class="film-box">
       <video controls muted playsinline preload="none" poster="launch-film-poster.webp" width="1280" height="720" data-inview aria-label="fast-ios 1.0.1 launch film, drawn as a blueprint: the iOS simulator with ten services plugged in uses 2,845 MB; fast-ios turns them off and it uses 829 MB; your app opens in 12.1 seconds instead of 36.2; one-line install, a tiger in the menu bar, a Claude Code plugin; free and open source.">
         <source src="launch-film-v2.webm" type="video/webm">
         <source src="launch-film-v2.mp4" type="video/mp4">
       </video>
+      <button class="film-unmute" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>Tap for sound</button>
+      </div>
     </div>
   </section>
 
@@ -268,13 +275,30 @@ document.querySelectorAll('.copy').forEach((b) => {
     setTimeout(() => (b.textContent = 'Copy'), 1600);
   });
 });
-// Launch film: start muted when it scrolls into view, pause when it leaves (unless the viewer took over with sound on).
+// Launch film: when it scrolls into view, play with sound. Browsers allow that only after the visitor has tapped or
+// clicked the page; otherwise it plays muted and shows "Tap for sound". It pauses when it leaves the view.
 const film = document.querySelector('video[data-inview]');
-if (film && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  new IntersectionObserver(([e]) => {
-    if (e.isIntersecting) { if (film.paused && !film.ended) film.play().catch(() => {}); }
-    else if (film.muted) film.pause();
-  }, { threshold: 0.5 }).observe(film);
+const unmute = document.querySelector('.film-unmute');
+if (film && unmute) {
+  let userPaused = false, auto = false;
+  const showUnmute = () => { unmute.hidden = !film.muted; };
+  const start = async () => {
+    auto = true;
+    try { film.muted = false; await film.play(); }
+    catch { film.muted = true; try { await film.play(); } catch {} }
+    auto = false; showUnmute();
+  };
+  unmute.addEventListener('click', () => { film.muted = false; userPaused = false; film.play().catch(() => {}); showUnmute(); });
+  film.addEventListener('volumechange', showUnmute);
+  film.addEventListener('pause', () => { if (!auto && !film.ended && document.visibilityState === 'visible' && film.dataset.inview === 'yes') userPaused = true; });
+  film.addEventListener('play', () => { userPaused = false; });
+  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    new IntersectionObserver(([e]) => {
+      film.dataset.inview = e.isIntersecting ? 'yes' : 'no';
+      if (e.isIntersecting) { if (film.paused && !film.ended && !userPaused) start(); }
+      else if (!film.paused) { auto = true; film.pause(); auto = false; }
+    }, { threshold: 0.5 }).observe(film);
+  } else showUnmute();
 }
 </script>
 <script type="module" src="/src/main.tsx"></script>
