@@ -8,6 +8,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "button-sounds": "1.0.2",
     "page-mascot": "0.1.0",
     "preact": "^10.29.8"
   },
