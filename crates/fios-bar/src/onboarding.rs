@@ -14,6 +14,7 @@ use gpui::{
     WindowHandle, WindowOptions, div, point, prelude::FluentBuilder as _, px, size,
 };
 use gpui_component::button::{Button, ButtonVariants as _};
+use gpui_component::checkbox::Checkbox;
 use gpui_component::spinner::Spinner;
 use gpui_component::switch::Switch;
 use gpui_component::{Disableable as _, Root, Sizable as _, h_flex, v_flex};
@@ -56,6 +57,8 @@ pub struct OnboardingState {
     pub open_at_login: bool,
     /// "Connect Claude Code".
     pub connect_claude: bool,
+    /// "Share anonymous usage data"; on by default, the person can opt out.
+    pub share_usage: bool,
     /// Where `fast-ios` already is, if anywhere: nothing to install then.
     pub cli_already_at: Option<PathBuf>,
     /// Finish pressed, choices running.
@@ -85,6 +88,7 @@ impl OnboardingState {
             install_cli: cli_already_at.is_none(),
             open_at_login: false,
             connect_claude: true,
+            share_usage: true,
             cli_already_at,
             applying: false,
             applied: false,
@@ -309,6 +313,19 @@ impl OnboardingView {
             return;
         }
         self.state.applying = true;
+        if let Err(e) = fios_analytics::set_enabled(self.state.share_usage) {
+            tracing::warn!("could not save the usage data choice: {e}");
+        }
+        crate::app::start_usage();
+        fios_analytics::capture(
+            "onboarding_finished",
+            crate::app::usage_props([
+                ("keep_light", self.state.keep_light_choice),
+                ("install_cli", self.state.install_cli && self.state.cli_already_at.is_none()),
+                ("open_at_login", self.state.open_at_login),
+                ("connect_claude", self.state.connect_claude),
+            ]),
+        );
         if self.state.keep_light_choice && !bar.keep_light.read(cx).is_on() {
             bar.set_helper(cx, true);
         }
@@ -705,6 +722,23 @@ impl OnboardingView {
             .pb(px(20.))
             .child(page_title(p, "Set up fast-ios", "You can change these later."))
             .child(v_flex().rounded(px(12.)).bg(widgets::group_bg(p)).children(rows))
+            .child(
+                // Low-key on purpose: a small checkbox under the choices.
+                h_flex()
+                    .px(px(12.))
+                    .gap(px(6.))
+                    .child(
+                        Checkbox::new("choice-usage")
+                            .checked(self.state.share_usage)
+                            .disabled(locked)
+                            .xsmall()
+                            .on_click(cx.listener(|this, &checked, _, cx| {
+                                this.state.share_usage = checked;
+                                cx.notify();
+                            })),
+                    )
+                    .child(secondary(p, text::CAPTION, "Share anonymous usage data. No code, paths or personal data.")),
+            )
             .when(claude.has_status_row(), |this| this.child(crate::panel::claude_status(p, &claude, false)))
             .when(self.state.applying, |this| {
                 this.child(h_flex().gap(px(8.)).child(Spinner::new().small()).child(secondary(

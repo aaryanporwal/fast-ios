@@ -16,6 +16,7 @@
 //! stderr through `tracing`.
 #![forbid(unsafe_code)]
 
+mod analytics;
 pub mod args;
 pub mod backend;
 #[cfg(feature = "http")]
@@ -149,6 +150,10 @@ where
 
 /// `fast-ios mcp`: MCP over stdin and stdout until stdin closes.
 pub async fn serve_stdio<B: Backend>(backend: Arc<B>, options: ServeOptions) -> Result<(), FiosError> {
+    fios_analytics::configure("mcp", env!("CARGO_PKG_VERSION"));
+    fios_analytics::start_periodic_flush(std::time::Duration::from_secs(300));
     let (reader, writer) = rmcp::transport::io::stdio_pipes();
-    serve_io(backend, options, reader, writer).await
+    let result = serve_io(backend, options, reader, writer).await;
+    fios_analytics::flush(std::time::Duration::from_secs(2));
+    result
 }

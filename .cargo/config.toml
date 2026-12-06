@@ -1,2 +1,7 @@
 [alias]
 xtask = "run --package xtask --"
+
+# Tests and `cargo run` never send usage analytics (fios-analytics). To try
+# it from a dev build, run with FASTIOS_NO_ANALYTICS=0.
+[env]
+FASTIOS_NO_ANALYTICS = "1"

@@ -1786,10 +1786,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3e44f110d1777dc6559a51e7d45083945ded4f1bf3305494350f693b6d20b9c8"
 
 [[package]]
+name = "fios-analytics"
+version = "1.0.0"
+dependencies = [
+ "chrono",
+ "fios-host",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tracing",
+ "ureq",
+ "uuid",
+]
+
+[[package]]
 name = "fios-bar"
 version = "1.0.0"
 dependencies = [
  "chrono",
+ "fios-analytics",
  "fios-core",
  "fios-daemon",
  "fios-host",
@@ -1840,6 +1855,7 @@ dependencies = [
  "assert_cmd",
  "chrono",
  "clap",
+ "fios-analytics",
  "fios-cache",
  "fios-core",
  "fios-daemon",
@@ -2030,6 +2046,7 @@ name = "fios-mcp"
 version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
+ "fios-analytics",
  "fios-core",
  "fios-host",
  "hyper",

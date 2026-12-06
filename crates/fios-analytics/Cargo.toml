@@ -1,0 +1,23 @@
+[package]
+name = "fios-analytics"
+description = "Anonymous usage analytics (PostHog), with one opt-out switch for the CLI, the MCP server and the menu bar app."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fios-host.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+uuid = { workspace = true, features = ["v7"] }
+ureq.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

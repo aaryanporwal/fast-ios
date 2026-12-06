@@ -670,6 +670,7 @@ impl PanelView {
             return self.quit_question(p, keep_light, cx);
         }
         let (claude_working, claude_state) = (claude.is_working(), claude.status);
+        let share_usage = fios_analytics::status().is_on();
         // `gearshape` at the body size, as a borderless menu button draws it:
         // the SF Symbol's gear is about 12 pt across, which the Lucide cog
         // (drawn inside a 24-unit grid with a 2-unit margin) reaches at 14.
@@ -689,7 +690,20 @@ impl PanelView {
                         });
                     }));
                 }
-                menu.separator().label("Claude Code").item(claude_menu_item(claude_working, claude_state))
+                menu.separator()
+                    .label("Claude Code")
+                    .item(claude_menu_item(claude_working, claude_state))
+                    .separator()
+                    .item(
+                        // The same switch as onboarding and `fast-ios analytics on|off`.
+                        PopupMenuItem::new("Share Anonymous Usage Data").checked(share_usage).on_click(
+                            move |_, _, _| {
+                                if let Err(e) = fios_analytics::set_enabled(!share_usage) {
+                                    tracing::warn!("could not save the usage data choice: {e}");
+                                }
+                            },
+                        ),
+                    )
             });
         let set_caption = model.device_set.as_ref().map(|set| {
             let name =
