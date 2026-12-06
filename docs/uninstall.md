@@ -55,7 +55,10 @@ You do every step. Run each command in any folder.
    link=$(command -v fast-ios) && [ -L "$link" ] && rm "$link"
    ```
 
-   This removes only a link, never a real file.
+   This removes only a link, never a real file. If the script added the
+   link's folder to your PATH, it left one line ending in
+   `# added by fast-ios` in `~/.zprofile` (or `~/.bash_profile`). Delete
+   that line, or leave it: it only adds `~/.local/bin` to your PATH.
 5. Move the app to the Trash: drag `fast-ios` from Applications (or
    `~/Applications`) to the Trash.
 6. Delete what fast-ios saved:
