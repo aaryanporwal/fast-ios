@@ -227,7 +227,10 @@ async fn release_renew_and_ttl_leases() {
 
     let grant = c.lease_acquire(LeaseAcquireParams { ttl_seconds: Some(120), ..lease_params(LeaseBind::Ttl) }).await;
     let lease = grant.unwrap().lease.unwrap();
-    assert_eq!((lease.expires_at - lease.leased_at).num_seconds(), 120);
+    // The TTL counts from when the lease is ready, a moment after it was
+    // claimed, and both times are stored in whole seconds.
+    let ttl = (lease.expires_at - lease.leased_at).num_seconds();
+    assert!((120..=121).contains(&ttl), "TTL {ttl}");
     assert_eq!(stored_lease(&lease.udid).unwrap().owner_process, None, "TTL only: no owner process");
 
     let renewed = c
