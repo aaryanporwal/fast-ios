@@ -16,7 +16,7 @@ use crate::bytes;
 use crate::model::{LightStatus, Simulator};
 use crate::panel::PanelView;
 use crate::source::ProfileChoice;
-use crate::state::{self, BarModel};
+use crate::state::{self, BarModel, DeleteAsk};
 use crate::theme::{Palette, text};
 use crate::widgets::{self, secondary};
 
@@ -147,7 +147,12 @@ fn detail(
         .pb(px(10.))
         .children(lease)
         .child(profile(p, row, model))
-        .child(actions(p, row, model, running, busy))
+        .child(if model.confirm_delete == Some(DeleteAsk::One(row.udid.clone())) {
+            let (title, detail) = BarModel::delete_question(row);
+            delete_question(p, "delete", title, detail)
+        } else {
+            actions(p, row, model, running, busy)
+        })
         .when(!row.off_groups.is_empty(), |this| this.child(what_is_off(p, row, show_off, cx)))
         .into_any_element()
 }
@@ -257,6 +262,7 @@ fn actions(p: &Palette, row: &Simulator, model: &BarModel, running: bool, busy: 
         }
     };
     let last_title = model.last_profile_title();
+    let delete_blocked = model.delete_blocked(row);
     let more = Button::new("more")
         .icon(IconName::CircleEllipsis)
         .ghost()
@@ -282,10 +288,46 @@ fn actions(p: &Palette, row: &Simulator, model: &BarModel, running: bool, busy: 
                     .on_click(move |_, _, cx| Bar::get(cx).make_light(cx, &u, ProfileChoice::EverythingOff)),
             );
             let u = udid.clone();
-            menu.separator()
-                .item(PopupMenuItem::new("Copy Simulator ID").on_click(move |_, _, cx| Bar::get(cx).copy_udid(cx, &u)))
+            menu = menu
+                .separator()
+                .item(PopupMenuItem::new("Copy Simulator ID").on_click(move |_, _, cx| Bar::get(cx).copy_udid(cx, &u)));
+            let u = udid.clone();
+            let title = if delete_blocked.is_some() { "Delete… (leased)" } else { "Delete…" };
+            menu.separator().item(
+                PopupMenuItem::new(title)
+                    .disabled(delete_blocked.is_some())
+                    .on_click(move |_, _, cx| Bar::get(cx).ask_delete(cx, &u)),
+            )
         });
     h_flex().gap(px(6.)).child(main).child(start_stop).child(div().flex_1()).child(more).into_any_element()
+}
+
+/// "Delete X?" with Cancel and Delete, in a row or under the list.
+pub fn delete_question(p: &Palette, id: &'static str, title: String, detail: String) -> AnyElement {
+    v_flex()
+        .gap(px(4.))
+        .child(widgets::label(p, text::CALLOUT, FontWeight::SEMIBOLD, title))
+        .child(secondary(p, text::CAPTION, detail))
+        .child(
+            h_flex()
+                .gap(px(6.))
+                .pt(px(4.))
+                .child(
+                    Button::new(SharedString::from(format!("{id}-confirm")))
+                        .label("Delete")
+                        .danger()
+                        .small()
+                        .on_click(|_, _, cx| Bar::get(cx).confirm_delete(cx)),
+                )
+                .child(
+                    Button::new(SharedString::from(format!("{id}-cancel")))
+                        .label("Cancel")
+                        .outline()
+                        .small()
+                        .on_click(|_, _, cx| Bar::get(cx).cancel_delete(cx)),
+                ),
+        )
+        .into_any_element()
 }
 
 /// "What's turned off", grouped by feature.
