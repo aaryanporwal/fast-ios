@@ -1,9 +1,3 @@
-    if (url.pathname === '/install.sh' || (url.pathname === '/' && SCRIPT_CLIENT.test(agent))) {
-      // Plain http could be tampered with on the way; send script clients to https.
-      if (url.protocol === 'http:') {
-        url.protocol = 'https:'
-        return Response.redirect(url.toString(), 301)
-      }
 // Serves the landing page (static files in dist/) and the install script.
 // `curl -fsSL fast.odinlabs.me | bash` works because a request to / from curl
 // or Wget gets packaging/install.sh (copied to dist/install.sh at build time);
