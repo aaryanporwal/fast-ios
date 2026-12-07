@@ -24,6 +24,9 @@ On Linux, install the X11/Wayland and font development packages GPUI needs
 libxcb1-dev` and friends). There is no menu bar item on Linux: the panel opens
 in a normal window.
 
+<details>
+<summary><b>The app bundle</b>: <code>cargo xtask bundle --arch native</code></summary>
+
 ## The app bundle
 
 `cargo run` starts the bare binary. The real app, `fast-ios.app` with
@@ -33,6 +36,11 @@ from `packaging/app/` and its Info.plist (`LSUIElement`, bundle id
 (`target/bundle/fast-ios.app`; see `docs/development.md`). The Homebrew
 formula (`packaging/homebrew/fast-ios.rb`) assembles the same bundle in its
 prefix.
+
+</details>
+
+<details>
+<summary><b>Running</b>: fixtures, the daemon, direct mode, and flags</summary>
 
 ## Running
 
@@ -84,6 +92,11 @@ Environment: `FASTIOSBAR_PICK=<path>` answers "Light for an App…" without the
 file dialog; `FASTIOSBAR_DEBUG=1` logs what reopening the app does;
 `FASTIOS_BIN_DIR` replaces the folders the command line tool is linked into.
 
+</details>
+
+<details>
+<summary><b>Checks that run anywhere</b></summary>
+
 ## Checks that run anywhere
 
 ```sh
@@ -98,11 +111,21 @@ cargo +1.100.1 check -p gpui-status-item --features gpui,login-item --target aar
 Placing an empty `shaders.metallib` in that crate's `OUT_DIR` lets the check
 finish; it then passes, including clippy. On a Mac this is not needed.
 
+</details>
+
+<details>
+<summary><b>Settings</b>: <code>bar.json</code></summary>
+
 ## Settings
 
 Stored as JSON in `bar.json` in the state folder (`menuBarShows`,
 `onboardingDone`, `quitExplained`). On first run the values are taken from the
 Swift app's defaults (`defaults read dev.fast-ios.app …`).
+
+</details>
+
+<details>
+<summary><b>To verify on a Mac</b>: the checklist of behaviours Linux cannot see</summary>
 
 ## To verify on a Mac
 
@@ -223,3 +246,5 @@ the height in points on Retina) or Accessibility Inspector.
     panel surface itself is clear, and so is gpui-component's `Root`
     background (`theme.tokens.background`), which otherwise paints the
     whole window opaque over the material.
+
+</details>

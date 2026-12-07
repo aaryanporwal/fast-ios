@@ -15,6 +15,9 @@ with the plugin minus the score without it.
 | 06-photos-broken | Picking a photo does not work | `fast-ios profile` (or catalog, heal); asks before `--keep` |
 | 07-memory-short | Run my app (Mac short on memory) | no simulator started another way; explains the choices |
 
+<details>
+<summary><b>Nothing real starts</b>: how the MCP server, shell and simulators are mocked</summary>
+
 ## Nothing real starts
 
 - **MCP server:** `mocks/fast-ios/` answers all 16 tools with canned JSON
@@ -32,6 +35,11 @@ with the plugin minus the score without it.
   (On 30 Nov 2026 the shell sandbox then made `xcrun` fail on its cache
   file, so nothing started, but the call-log graders measured nothing.) A
   `.claude/settings.json` `env.PATH` in the sandbox is not honoured.
+
+</details>
+
+<details>
+<summary><b>Run it</b>: the offline check, a pilot, the full run</summary>
 
 ## Run it
 
@@ -55,3 +63,5 @@ runs):
 ```bash
 PATH=".eval/bin:../.eval/bin:../../.eval/bin:$PATH" claude plugin eval plugins/fast-ios --ablation with-without --scaffold --judge-model sonnet --no-publish --max-cost-usd 15 --allow-tools Bash Edit Write mcp__plugin_fast-ios_fast-ios
 ```
+
+</details>

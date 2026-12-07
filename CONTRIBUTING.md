@@ -30,6 +30,9 @@ hand, so run the check yourself. `cargo fmt --all` fixes
 formatting failures. More on the tests, the conformance suite and building
 the app: [docs/development.md](docs/development.md).
 
+<details>
+<summary><b>Pull requests</b>: one change each, tests, and the JSON and MCP contract</summary>
+
 ## Pull requests
 
 - Keep each pull request to one change, with tests for new behaviour. Tests
@@ -42,6 +45,8 @@ the app: [docs/development.md](docs/development.md).
 - New dependencies go in `[workspace.dependencies]` in the root
   `Cargo.toml` with an explicit version.
 - User-facing changes get a line in the next `docs/releases/<version>.md`.
+
+</details>
 
 ## Reporting a bug
 

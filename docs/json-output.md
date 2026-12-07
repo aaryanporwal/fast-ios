@@ -12,17 +12,17 @@ of memory), `queue_timeout` (other agents' simulators were still starting),
 `memory_pressure` and `queue_timeout` exit 2. A refused `lease` is an answer, not an error:
 `"status": "refused"` with exit code 2.
 
-Some field names come from before fast-ios settled on the words "light"
-and "full" for people. They stay, because fields are never renamed within
-a version: `"slim": true` means the simulator is light, a `profile` is the
-light set for one app (`"general"` when no app is known), and `"full"`
-as a profile name means every optional service is off. When an agent
-reports to a person, it should say light and full.
+Old field names stay, because fields are never renamed within a version:
+`"slim": true` means light, a `profile` is the light set for one app
+(`"general"` when no app is known), and a `"full"` profile means every
+optional service is off. Agents should say light and full to people.
 
-The samples below are from real runs on 15 Nov 2026 (iPhone 18 Pro, iOS
-27.0, a private device set). Long arrays are cut to their first items and
-paths are shortened. The app name and bundle id are replaced with neutral
-samples (`MyApp.app`, `com.example.myapp`); nothing else is changed.
+Open a command below for a real sample (15 Nov 2026, iPhone 18 Pro, iOS
+27.0, a private device set; long arrays cut, paths shortened, app name and
+bundle id replaced with `MyApp.app` and `com.example.myapp`).
+
+<details>
+<summary><b>status</b>: every simulator</summary>
 
 `fast-ios status --json`
 
@@ -47,6 +47,11 @@ samples (`MyApp.app`, `com.example.myapp`); nothing else is changed.
   ]
 }
 ```
+
+</details>
+
+<details>
+<summary><b>savings</b>: the memory-saved object in many results</summary>
 
 **`savings`.** The results of `status` (and `fast-ios --json`), `slim`,
 `off`, `lease`, `release`, `leases`, `run`, `doctor`, `lane start`,
@@ -82,6 +87,11 @@ leases, not full simulators, so that part is a floor. `summary` is the same
 in one sentence. The CLI prints it as a `Memory:` line (on stderr for
 `lease`, `release`, `run` and `lane start`, whose stdout is for scripts).
 
+</details>
+
+<details>
+<summary><b>profile</b>: the light set for an app</summary>
+
 `fast-ios profile MyApp.app --json`
 
 ```json
@@ -110,6 +120,11 @@ in one sentence. The CLI prints it as a `Memory:` line (on stderr for
   "schemaVersion": 1
 }
 ```
+
+</details>
+
+<details>
+<summary><b>slim</b></summary>
 
 `fast-ios slim 4FB5BF30-DBDB-4F07-960E-26C048C38B39 --app MyApp.app --json`
 
@@ -143,6 +158,11 @@ in one sentence. The CLI prints it as a `Memory:` line (on stderr for
 }
 ```
 
+</details>
+
+<details>
+<summary><b>measure</b></summary>
+
 `fast-ios measure 4FB5BF30-DBDB-4F07-960E-26C048C38B39 --json`
 
 ```json
@@ -157,6 +177,11 @@ in one sentence. The CLI prints it as a `Memory:` line (on stderr for
   "totalBytes": 490948992
 }
 ```
+
+</details>
+
+<details>
+<summary><b>off</b></summary>
 
 `fast-ios off 4FB5BF30-DBDB-4F07-960E-26C048C38B39 --json`
 
@@ -174,6 +199,11 @@ in one sentence. The CLI prints it as a `Memory:` line (on stderr for
   "simulator": { "deviceType": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro", "name": "fastios-mcp-test", "runtime": "iOS 27.0", "runtimeIdentifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-0", "state": "Booted", "udid": "4FB5BF30-DBDB-4F07-960E-26C048C38B39" }
 }
 ```
+
+</details>
+
+<details>
+<summary><b>catalog</b></summary>
 
 `fast-ios catalog --json`
 
@@ -198,6 +228,11 @@ in one sentence. The CLI prints it as a `Memory:` line (on stderr for
   "slimmableCount": 173
 }
 ```
+
+</details>
+
+<details>
+<summary><b>watch</b>, <b>help</b> and <b>events</b> (one line per event)</summary>
 
 `fast-ios watch --full --json` (one line per event; it runs until stopped)
 
@@ -236,6 +271,11 @@ daemon on with `fast-ios on`):
   "schemaVersion" : 1
 }
 ```
+
+</details>
+
+<details>
+<summary><b>Errors</b>, and <code>run</code> refused for memory</summary>
 
 An error, `fast-ios measure nope --json` (exit code 1):
 
@@ -282,7 +322,10 @@ the app bundle ids are replaced with neutral samples)
 }
 ```
 
-`fast-ios shot` output is in [agents.md](agents.md#shot-see-the-screen-in-one-call).
+</details>
+
+<details>
+<summary><b>App cache</b>: <code>appCache</code> in <code>run</code> and <code>shot</code>, and <code>apps</code></summary>
 
 ## App cache
 
@@ -347,3 +390,7 @@ shortened). `why` is filled by `apps why <project>`: `fingerprint`, `kind`,
 
 The real run printed `29.5258709192276` and `0.8002629280090332`; fast-ios
 now rounds both to tenths.
+
+</details>
+
+`fast-ios shot` output is in [agents.md](agents.md#shot-see-the-screen-in-one-call).

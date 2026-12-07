@@ -27,7 +27,11 @@ up their memory. Your number depends on what your app uses.
 From one run of `fast-ios bench --scenario app --repeat 3` with a real Expo
 app, measured until the app's process starts. `fast-ios run` keeps a light
 simulator running after you are done, so the next run only installs and
-launches. Every row, the comparison with simslim and what to keep in mind:
+launches. Every row, the comparison with simslim and what to keep in mind
+are under Every run below.
+
+<details>
+<summary><b>The demo recording</b>: how the README GIF was made</summary>
 
 ## The demo recording
 
@@ -45,6 +49,11 @@ settled. Nothing else is cut or sped up. The captions are
 burned in from [`docs/demo/captions.txt`](demo/captions.txt); the site's
 video also carries them as a subtitles track. How to record it again:
 [development.md](development.md#the-demo-recording).
+
+</details>
+
+<details>
+<summary><b>Every run</b>: all scenarios, the comparison with simslim, and caveats</summary>
 
 ## Every run
 
@@ -147,6 +156,11 @@ lowest available memory 6.9 GB.
   Self-repair; the benchmark does not time it, since the app has to call the
   service). simslim's `enable` turns services on live when you name them.
 
+</details>
+
+<details>
+<summary><b>Shot speed and size</b></summary>
+
 ## Shot speed and size
 
 `fast-ios bench --scenario shot --repeat 5 --app <app>` printed this
@@ -167,6 +181,11 @@ depends on the app. `--max-width <px>` or `--scale <0-1>` shrinks the PNG
 (ImageIO, on the Mac); `screenshotBytes`, `screenshotWidth` and
 `pixelsPerPoint` (to map tree frames onto the PNG) are in the JSON.
 
+</details>
+
+<details>
+<summary><b>App cache</b>: compile vs reuse</summary>
+
 ## App cache
 
 | Sample project (17 Nov 2026, Apple M5, busy Mac) | Compile | Reuse |
@@ -179,3 +198,5 @@ for the check, not real apps. Install and launch are not included: they
 cost the same either way.
 
 Rules and evidence: [app-cache.md](app-cache.md).
+
+</details>
