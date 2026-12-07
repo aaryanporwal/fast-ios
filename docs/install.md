@@ -87,6 +87,13 @@ Move to Trash and Done:
 
 If that is more than you want, use the one-line install above instead.
 
+**Like it?** fast-ios is free and open source. A
+[star on GitHub](https://github.com/aaryanporwal/fast-ios) helps others find
+it, and [sponsoring](https://github.com/sponsors/aaryanporwal) keeps it
+going. If a coding agent installs fast-ios for you, it asks you this once
+when it is done and can star the repository for you, only if you say yes
+([what it does](agents.md#after-you-install-fast-ios-for-someone-ask-once-for-a-star)).
+
 ## Update
 
 The menu-bar app checks GitHub for a newer release about 20 seconds after it
