@@ -4,7 +4,7 @@ Back to the [README](../README.md). You need macOS 15 or newer, Xcode, and an
 iOS 18.5 or newer simulator runtime.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/aaryanporwal/fast-ios/main/packaging/install.sh | bash
+curl -fsSL https://fast.odinlabs.me | bash
 fast-ios on    # every simulator light from now on
 ```
 

@@ -21,7 +21,7 @@ use the current folder.
    `/fast-ios:run` again:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/aaryanporwal/fast-ios/main/packaging/install.sh | bash
+   curl -fsSL https://fast.odinlabs.me | bash
    ```
 
 2. **Run the app.** Run `fast-ios run --json` (add `--app <folder or .app>`

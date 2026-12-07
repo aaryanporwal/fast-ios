@@ -22,7 +22,7 @@ Built for Xcode, Expo and a fleet of coding agents.
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/aaryanporwal/fast-ios/main/packaging/install.sh | bash
+curl -fsSL https://fast.odinlabs.me | bash
 fast-ios on    # every simulator light from now on
 ```
 

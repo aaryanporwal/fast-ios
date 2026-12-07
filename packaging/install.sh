@@ -1,7 +1,7 @@
 #!/bin/bash
 # fast-ios installer. Paste into Terminal:
 #
-#   curl -fsSL https://raw.githubusercontent.com/aaryanporwal/fast-ios/main/packaging/install.sh | bash
+#   curl -fsSL https://fast.odinlabs.me | bash
 #
 # What it does, in order:
 #   1. Checks this is macOS 15 or newer.

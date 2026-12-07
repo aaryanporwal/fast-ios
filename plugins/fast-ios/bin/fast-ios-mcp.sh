@@ -17,5 +17,5 @@ candidates=(
 for c in "${candidates[@]}"; do
   [ -n "$c" ] && [ -x "$c" ] && exec "$c" mcp "$@"
 done
-echo "fast-ios is not installed. Install it with: curl -fsSL https://raw.githubusercontent.com/aaryanporwal/fast-ios/main/packaging/install.sh | bash" >&2
+echo "fast-ios is not installed. Install it with: curl -fsSL https://fast.odinlabs.me | bash" >&2
 exit 127
