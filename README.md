@@ -23,7 +23,7 @@ Built for Xcode, Expo and a fleet of coding agents.
 
 ```bash
 curl -fsSL https://fast.odinlabs.me | bash
-fast-ios on    # every simulator light from now on
+fast-ios on    # every simulator light, even ones already running
 ```
 
 Homebrew, the DMG and updates: [docs/install.md](docs/install.md).
