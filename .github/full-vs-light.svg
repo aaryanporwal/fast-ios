@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="352" viewBox="0 0 880 352" role="img" aria-labelledby="t d">
+<title id="t">Full vs light simulator</title>
+<desc id="d">iPhone 18 Pro simulator, iOS 27.0. Memory: full 2,845 MB, light 829 MB (3.4x less); Background processes: full 277, light 93 (3x fewer); App running, first time: full 36.2 s, light 12.1 s (3x faster).</desc>
+<style>
+.bg{fill:#ffffff}.t1{fill:#191919}.t2{fill:#666666}.full{fill:#b0b0b0}.light{fill:#f47230}.gain{fill:#c4500f}
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+@media (prefers-color-scheme: dark){.bg{fill:#0d1117}.t1{fill:#efefef}.t2{fill:#9c9c9c}.full{fill:#6b6b6b}.light{fill:#e76624}.gain{fill:#f4925c}}
+</style>
+<rect class="bg" width="880" height="352" rx="12"/>
+<text class="t1" x="24" y="38" font-size="20" font-weight="700">One iPhone simulator, full vs light</text>
+<rect class="full" x="250" y="52" width="12" height="12" rx="3"/><text class="t2" x="268" y="62" font-size="13">Full (stock simulator)</text>
+<rect class="light" x="430" y="52" width="12" height="12" rx="3"/><text class="t2" x="448" y="62" font-size="13">Light (fast-ios)</text>
+<text class="t1" x="24" y="118" font-size="15" font-weight="600">Memory</text>
+<rect class="full" x="250" y="94" width="400" height="20" rx="4"/>
+<text class="t2" x="658" y="109" font-size="13">2,845 MB</text>
+<rect class="light" x="250" y="118" width="117" height="20" rx="4"/>
+<text class="t1" x="375" y="133" font-size="13" font-weight="700">829 MB</text>
+<text class="gain" x="856" y="123" font-size="20" font-weight="800" text-anchor="end">3.4x less</text>
+<text class="t1" x="24" y="196" font-size="15" font-weight="600">Background processes</text>
+<rect class="full" x="250" y="172" width="400" height="20" rx="4"/>
+<text class="t2" x="658" y="187" font-size="13">277</text>
+<rect class="light" x="250" y="196" width="134" height="20" rx="4"/>
+<text class="t1" x="392" y="211" font-size="13" font-weight="700">93</text>
+<text class="gain" x="856" y="201" font-size="20" font-weight="800" text-anchor="end">3x fewer</text>
+<text class="t1" x="24" y="274" font-size="15" font-weight="600">App running, first time</text>
+<rect class="full" x="250" y="250" width="400" height="20" rx="4"/>
+<text class="t2" x="658" y="265" font-size="13">36.2 s</text>
+<rect class="light" x="250" y="274" width="134" height="20" rx="4"/>
+<text class="t1" x="392" y="289" font-size="13" font-weight="700">12.1 s</text>
+<text class="gain" x="856" y="279" font-size="20" font-weight="800" text-anchor="end">3x faster</text>
+<text class="t2" x="24" y="336" font-size="12">Apple M5, Xcode 27.2, iOS 27.0, a real Expo app. Method and every run: docs/benchmarks.md</text>
+</svg>

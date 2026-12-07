@@ -54,6 +54,14 @@ starts it but adds a `warning` with the same commands.
 
 ## What a lane costs
 
+**In short:** per agent, a lane uses 20x to 80x less memory than a lease
+(732 MB / 37 MB to 2,961 MB / 37 MB), is ready 1.3x to 7.5x sooner than a
+lease that must start a simulator (7.5 s / 5.6 s, 42 s / 5.6 s; a lease from
+a booted pool simulator is faster, 1.0 s), and takes a screenshot 19x faster
+than `simctl io screenshot` (1.7 s / 0.09 s) and 81x faster than a repeat
+`fast-ios shot` (7.3 s / 0.09 s). Lanes use private UIKit API and turn on app
+accessibility in the simulator while they run.
+
 Measured on 4 December 2026: Apple M5 (Mac17,2), macOS 27.2.1, Xcode 27.2,
 iOS 27.0 runtime, a small SwiftUI app (`com.example.myapp`). Method and raw
 output: [bench/2026-12-04-lanes.md](bench/2026-12-04-lanes.md).
