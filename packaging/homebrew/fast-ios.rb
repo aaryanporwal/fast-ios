@@ -78,6 +78,9 @@ class FastIos < Formula
       To find it in Spotlight and Launchpad, add an alias to Applications
       (it points at the opt path, so it survives `brew upgrade`):
         osascript -e 'tell application "Finder" to make alias file to POSIX file "#{opt_prefix}/fast-ios.app" at POSIX file "/Applications"'
+
+      Like it? Star https://github.com/aaryanporwal/fast-ios
+      or sponsor https://github.com/sponsors/aaryanporwal
     EOS
   end
 
