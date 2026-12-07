@@ -6,9 +6,9 @@
 
 **iOS simulators that need a third of the memory.**
 
-Free and open source (MIT).
+Free and open source (PolyForm Noncommercial).
 
-[![License: MIT](https://img.shields.io/github/license/aaryanporwal/fast-ios)](LICENSE)
+[![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm_Noncommercial-blue)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/aaryanporwal/fast-ios/total)](https://github.com/aaryanporwal/fast-ios/releases)
 [![macOS 15+](https://img.shields.io/badge/macOS-15%2B-black?logo=apple)](#requirements)
 [![Claude Code: install the plugin](https://img.shields.io/badge/Claude_Code-install_the_plugin-D97757)](#for-coding-agents)
@@ -156,4 +156,6 @@ source (the toolchain is pinned in [`rust-toolchain.toml`](rust-toolchain.toml);
 
 ## License and credits
 
-MIT. Builds on [simslim](https://github.com/MobAI-App/simslim) (MIT, Copyright (c) 2026 Interlap); its service catalog is copied from commit `7e374b3` ([license](THIRD_PARTY_SIMSLIM_LICENSE)). Tiger from [page-mascot](https://github.com/nilbuild/page-mascot) by Kamran Ahmed ([notices](THIRD_PARTY_NOTICES.md)).
+[PolyForm Noncommercial 1.0.0](LICENSE). Commercial use needs a license from [Aaryan Porwal](https://github.com/aaryanporwal). The `gpui-status-item` crate keeps its own MIT OR Apache-2.0 license.
+
+Builds on [simslim](https://github.com/MobAI-App/simslim) (MIT, Copyright (c) 2026 Interlap); its service catalog is copied from commit `7e374b3` ([license](THIRD_PARTY_SIMSLIM_LICENSE)). Tiger from [page-mascot](https://github.com/nilbuild/page-mascot) by Kamran Ahmed ([notices](THIRD_PARTY_NOTICES.md)).

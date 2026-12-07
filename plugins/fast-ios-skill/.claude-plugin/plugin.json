@@ -12,6 +12,6 @@
   "privacyPolicyUrl": "https://github.com/aaryanporwal/fast-ios/blob/main/docs/privacy.md",
   "supportUrl": "https://github.com/aaryanporwal/fast-ios/issues",
   "documentationUrl": "https://github.com/aaryanporwal/fast-ios/blob/main/docs/agents.md",
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "keywords": ["ios", "simulator", "xcode", "memory", "expo"]
 }

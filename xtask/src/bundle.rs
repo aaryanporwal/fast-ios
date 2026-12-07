@@ -187,7 +187,7 @@ pub fn info_plist(version: &str, build: &str) -> String {
 	<key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
 	<key>LSMinimumSystemVersion</key><string>15.0</string>
 	<key>LSUIElement</key><true/>
-	<key>NSHumanReadableCopyright</key><string>MIT licence. Tiger from page-mascot by Kamran Ahmed (MIT).</string>
+	<key>NSHumanReadableCopyright</key><string>Copyright Aaryan Porwal. PolyForm Noncommercial 1.0.0. Tiger from page-mascot by Kamran Ahmed (MIT).</string>
 </dict>
 </plist>
 "#

@@ -49,7 +49,7 @@ default-members = [
 version = "1.0.1"
 edition = "2024"
 rust-version = "1.90"
-license = "MIT"
+license = "PolyForm-Noncommercial-1.0.0"
 repository = "https://github.com/aaryanporwal/fast-ios"
 publish = false
 
