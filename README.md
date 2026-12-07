@@ -9,6 +9,7 @@
 Free and open source (MIT).
 
 [![License: MIT](https://img.shields.io/github/license/aaryanporwal/fast-ios)](LICENSE)
+[![Downloads](https://img.shields.io/github/downloads/aaryanporwal/fast-ios/total)](https://github.com/aaryanporwal/fast-ios/releases)
 [![macOS 15+](https://img.shields.io/badge/macOS-15%2B-black?logo=apple)](#requirements)
 [![Claude Code: install the plugin](https://img.shields.io/badge/Claude_Code-install_the_plugin-D97757)](#for-coding-agents)
 
