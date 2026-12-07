@@ -885,6 +885,18 @@ fn simulate(world: &Mutex<World>, id: ActionId, action: BarAction, delay: Durati
             });
             send(BarEvent::ActionFinished { id, outcome: Ok(()) });
         }
+        BarAction::Delete { udid } => {
+            pause(delay);
+            let mut w = FixtureSource::lock(world);
+            w.snapshot.simulators.retain(|s| s.udid != udid);
+            let source = w.snapshot.savings.map(|s| s.source).unwrap_or(BaselineSource::Estimated);
+            w.snapshot.savings = savings_for(&w.snapshot.simulators, source);
+            let savings = w.snapshot.savings;
+            drop(w);
+            send(BarEvent::SimulatorRemoved { udid });
+            send(BarEvent::Savings(savings));
+            send(BarEvent::ActionFinished { id, outcome: Ok(()) });
+        }
     }
 }
 

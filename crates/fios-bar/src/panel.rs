@@ -26,7 +26,7 @@ use crate::label::LabelMode;
 use crate::model::{ClaudeStatus, LoadState, Savings};
 use crate::quit_flow::{self, Choice};
 use crate::sim_row;
-use crate::state::{BarModel, ClaudeConnect, HelperPhase, KeepLight, Updates};
+use crate::state::{BarModel, ClaudeConnect, DeleteAsk, HelperPhase, KeepLight, Updates};
 use crate::theme::{self, BarThemeExt as _, Palette, text};
 use crate::widgets::{self, OnClick, divider, notice, secondary};
 
@@ -470,6 +470,10 @@ impl PanelView {
                 children.push(sim_row::render(p, row, model, show_off, cx));
             }
         }
+        let leftovers = model.leftover_lease_sims().len();
+        if leftovers > 0 {
+            children.push(leftovers_line(p, model, leftovers));
+        }
         // An overlay scrollbar, shown while the list scrolls, as a SwiftUI
         // ScrollView has.
         div()
@@ -485,6 +489,29 @@ impl PanelView {
             .vertical_scrollbar(&self.scroll)
             .into_any_element()
     }
+}
+
+/// Under the list: the leftover lease simulators, with Delete… (or the
+/// question once it was pressed).
+fn leftovers_line(p: &Palette, model: &BarModel, count: usize) -> AnyElement {
+    let body = if model.confirm_delete == Some(DeleteAsk::Leftovers) {
+        let (title, detail) = BarModel::leftovers_question(count);
+        sim_row::delete_question(p, "delete-leftovers", title, detail)
+    } else {
+        h_flex()
+            .gap(px(8.))
+            .child(secondary(p, text::CAPTION, BarModel::leftovers_line(count)).flex_1().min_w_0().truncate())
+            .child(
+                Button::new("delete-leftovers")
+                    .label("Delete…")
+                    .ghost()
+                    .small()
+                    .tooltip("Delete the stopped simulators fast-ios made for leases that have ended.")
+                    .on_click(|_, _, cx| Bar::get(cx).ask_delete_leftovers(cx)),
+            )
+            .into_any_element()
+    };
+    div().px(px(10.)).pt(px(6.)).pb(px(4.)).child(body).into_any_element()
 }
 
 // MARK: States
