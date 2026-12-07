@@ -47,3 +47,11 @@ the app: [docs/development.md](docs/development.md).
 
 Open an issue with what you ran, what you expected, what happened, and the
 output of `fast-ios doctor`.
+
+## License of contributions
+
+fast-ios is licensed under
+[PolyForm Noncommercial 1.0.0](LICENSE), and Aaryan Porwal sells commercial
+licenses separately. By opening a pull request you agree that your
+contribution is licensed under those same terms, and that Aaryan Porwal may
+also license it to others commercially.

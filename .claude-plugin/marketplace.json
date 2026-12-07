@@ -13,7 +13,7 @@
       "description": "Light iOS simulators for Claude Code: the fast-ios MCP server and skill, /fast-ios:run to open your app and show a screenshot, and a check that stops the agent from starting its own full simulators.",
       "category": "development",
       "homepage": "https://github.com/aaryanporwal/fast-ios",
-      "license": "MIT",
+      "license": "PolyForm-Noncommercial-1.0.0",
       "keywords": ["ios", "simulator", "xcode", "memory", "mcp"]
     }
   ]
