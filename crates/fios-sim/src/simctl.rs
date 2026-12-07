@@ -303,6 +303,19 @@ pub async fn shutdown_and_wait_within(udid: &str, timeout: Duration) -> Result<(
     )))
 }
 
+/// Deletes the device with its apps and data, shutting it down first when
+/// it runs. A device that is already gone counts as deleted.
+pub async fn delete_device(udid: &str) -> Result<(), FiosError> {
+    let Some(found) = list_devices().await?.into_iter().find(|d| d.udid.eq_ignore_ascii_case(udid)) else {
+        return Ok(());
+    };
+    if found.state != "Shutdown" {
+        shutdown_and_wait(&found.udid).await?;
+    }
+    simctl(["delete", found.udid.as_str()]).await?;
+    Ok(())
+}
+
 /// Labels launchd inside the booted simulator reports as disabled.
 pub async fn print_disabled(udid: &str) -> Result<BTreeSet<String>, FiosError> {
     let out = simctl(["spawn", udid, "launchctl", "print-disabled", "system"]).await?;

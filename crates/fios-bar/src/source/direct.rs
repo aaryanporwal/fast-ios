@@ -355,6 +355,7 @@ async fn perform(sink: &EventSink, id: ActionId, action: BarAction) -> Result<()
         }
         BarAction::Boot { udid } => simctl::boot_and_wait(&udid).await?,
         BarAction::ShutDown { udid } => simctl::shutdown_and_wait(&udid).await?,
+        BarAction::Delete { udid } => simctl::delete_device(&udid).await?,
         other => return Err(FiosError::internal(format!("{other:?} is not a simulator action"))),
     }
     Ok(())

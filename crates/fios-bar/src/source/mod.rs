@@ -82,6 +82,12 @@ pub enum BarAction {
         /// The simulator.
         udid: String,
     },
+    /// Delete the simulator with its apps and data (`simctl delete`),
+    /// stopping it first when it runs.
+    Delete {
+        /// The simulator.
+        udid: String,
+    },
     /// "Keep simulators light": `fast-ios on` / `fast-ios off`.
     SetHelper {
         /// On or off.
@@ -111,7 +117,8 @@ impl BarAction {
             BarAction::MakeLight { udid, .. }
             | BarAction::MakeFull { udid }
             | BarAction::Boot { udid }
-            | BarAction::ShutDown { udid } => Some(udid),
+            | BarAction::ShutDown { udid }
+            | BarAction::Delete { udid } => Some(udid),
             _ => None,
         }
     }

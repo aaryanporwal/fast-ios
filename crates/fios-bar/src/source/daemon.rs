@@ -260,6 +260,11 @@ pub(crate) async fn session(client: Client, sink: &EventSink, commands: &mut Com
                         spawn_task(local::perform(sink.clone(), id, action));
                     } else if action == BarAction::Refresh {
                         let _ = done_tx.send((id, Ok(()), true));
+                    } else if let BarAction::Delete { udid } = action {
+                        // fiosd has no delete request: simctl deletes it here,
+                        // in the daemon's device set, and the daemon's next
+                        // scan drops it.
+                        spawn_task(delete_here(mirror.device_set.clone(), done_tx.clone(), id, udid));
                     } else if let Some(request) = request_for(&action) {
                         spawn_task(run_request(client.clone(), sink.clone(), done_tx.clone(), id, request));
                     }
@@ -293,6 +298,27 @@ pub(crate) async fn session(client: Client, sink: &EventSink, commands: &mut Com
                     tracing::debug!("resync: {e}");
                 }
             },
+        }
+    }
+}
+
+/// Deletes a simulator in this process. The session sends `ActionFinished`
+/// (after reading the list again on success).
+async fn delete_here(
+    device_set: Option<String>,
+    done: mpsc::UnboundedSender<(ActionId, Result<(), ActionError>, bool)>,
+    id: ActionId,
+    udid: String,
+) {
+    let result = fios_sim::simctl::with_device_set(device_set, fios_sim::simctl::delete_device(&udid)).await;
+    match result {
+        Ok(()) => {
+            tokio::time::sleep(SETTLE_AFTER_ACTION).await;
+            let _ = done.send((id, Ok(()), true));
+        }
+        Err(e) => {
+            tracing::info!(%udid, "delete failed: {e}");
+            let _ = done.send((id, Err(action_error(&e)), false));
         }
     }
 }
@@ -567,6 +593,7 @@ mod tests {
         assert!(matches!(request_for(&BarAction::Boot { udid: u() }), Some(Request::Boot(_))));
         assert!(matches!(request_for(&BarAction::ShutDown { udid: u() }), Some(Request::Shutdown(_))));
         assert!(request_for(&BarAction::Refresh).is_none());
+        assert!(request_for(&BarAction::Delete { udid: u() }).is_none());
         assert!(request_for(&BarAction::SetHelper { on: true }).is_none());
     }
 

@@ -30,6 +30,20 @@ pub struct Banner {
     pub detail: String,
 }
 
+/// What the panel asks before deleting.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DeleteAsk {
+    /// One simulator, asked in its row.
+    One(String),
+    /// Every leftover lease simulator ([`BarModel::leftover_lease_sims`]),
+    /// asked under the list.
+    Leftovers,
+}
+
+/// The names fast-ios gives the simulators it creates for leases
+/// (`fios_lease::POOL_PREFIX`).
+pub const LEASE_SIM_PREFIX: &str = "fast-ios-lease-";
+
 #[derive(Debug, Clone)]
 struct Pending {
     udid: String,
@@ -61,6 +75,8 @@ pub struct BarModel {
     pub slimmable_total: u32,
     /// The daemon connection.
     pub connection: Option<Connection>,
+    /// A delete waiting for "Delete" or "Cancel".
+    pub confirm_delete: Option<DeleteAsk>,
     /// A row keeps its section while an action on it runs (making a running
     /// simulator light restarts it), so it does not jump.
     booted_when_started: HashMap<String, bool>,
@@ -104,6 +120,9 @@ impl BarModel {
                 self.rows.retain(|r| &r.udid != udid);
                 if self.expanded.as_ref() == Some(udid) {
                     self.expanded = None;
+                }
+                if self.confirm_delete.as_ref() == Some(&DeleteAsk::One(udid.clone())) {
+                    self.confirm_delete = None;
                 }
                 true
             }
@@ -160,6 +179,11 @@ impl BarModel {
             && !self.rows.iter().any(|r| &r.udid == id)
         {
             self.expanded = None;
+        }
+        if let Some(DeleteAsk::One(id)) = &self.confirm_delete
+            && !self.rows.iter().any(|r| &r.udid == id)
+        {
+            self.confirm_delete = None;
         }
     }
 
@@ -243,12 +267,96 @@ impl BarModel {
     pub fn toggle(&mut self, udid: &str) {
         self.expanded = if self.expanded.as_deref() == Some(udid) { None } else { Some(udid.to_string()) };
         self.selected = Some(udid.to_string());
+        if matches!(self.confirm_delete, Some(DeleteAsk::One(_))) {
+            self.confirm_delete = None;
+        }
     }
 
     /// The panel opens with every row closed, as a menu does.
     pub fn panel_closed(&mut self) {
         self.expanded = None;
         self.selected = None;
+        self.confirm_delete = None;
+    }
+
+    // MARK: Delete
+
+    /// Why the row cannot be deleted now, or None when it can. A leased
+    /// simulator is someone's run in progress, so it is never deleted from
+    /// here; the lease has to end first.
+    pub fn delete_blocked(&self, row: &Simulator) -> Option<&'static str> {
+        if row.lease.is_some() {
+            Some("It is leased. Delete it once the lease ends.")
+        } else if self.busy.contains_key(&row.udid) {
+            Some("Something is running on it. Wait for it to finish.")
+        } else {
+            None
+        }
+    }
+
+    /// Simulators fast-ios made for leases that nobody holds and that are
+    /// stopped: left over from runs that ended. Running free ones are the
+    /// pool's warm spares, so they stay.
+    pub fn leftover_lease_sims(&self) -> Vec<&Simulator> {
+        self.rows
+            .iter()
+            .filter(|r| r.name.starts_with(LEASE_SIM_PREFIX))
+            .filter(|r| !r.is_booted() && self.delete_blocked(r).is_none())
+            .collect()
+    }
+
+    /// "Delete…" chosen for a row: show the question in it.
+    pub fn ask_delete(&mut self, udid: &str) {
+        let Some(row) = self.row(udid) else { return };
+        if self.delete_blocked(row).is_some() {
+            return;
+        }
+        self.expanded = Some(udid.to_string());
+        self.confirm_delete = Some(DeleteAsk::One(udid.to_string()));
+    }
+
+    /// "Delete…" chosen under the list for the leftover lease simulators.
+    pub fn ask_delete_leftovers(&mut self) {
+        if !self.leftover_lease_sims().is_empty() {
+            self.confirm_delete = Some(DeleteAsk::Leftovers);
+        }
+    }
+
+    /// The simulators a "Delete" answer deletes now, and forgets the
+    /// question. Rows that became blocked since it was asked are left out.
+    pub fn take_delete(&mut self) -> Vec<String> {
+        let udids = match self.confirm_delete.take() {
+            Some(DeleteAsk::One(udid)) => {
+                self.row(&udid).filter(|r| self.delete_blocked(r).is_none()).map(|r| vec![r.udid.clone()])
+            }
+            Some(DeleteAsk::Leftovers) => Some(self.leftover_lease_sims().iter().map(|r| r.udid.clone()).collect()),
+            None => None,
+        };
+        udids.unwrap_or_default()
+    }
+
+    /// The question in a row: its title and sentence.
+    pub fn delete_question(row: &Simulator) -> (String, String) {
+        let stops = if row.is_booted() { "It stops first. " } else { "" };
+        (format!("Delete {}?", row.name), format!("{stops}Its apps, data and settings go too. This can't be undone."))
+    }
+
+    /// The question under the list.
+    pub fn leftovers_question(count: usize) -> (String, String) {
+        let title = if count == 1 {
+            "Delete 1 leftover lease simulator?".to_string()
+        } else {
+            format!("Delete {count} leftover lease simulators?")
+        };
+        (
+            title,
+            "fast-ios made them for leases that have ended. Nobody holds them and they are stopped. New leases make fresh ones when needed.".into(),
+        )
+    }
+
+    /// The line under the list that offers to delete them.
+    pub fn leftovers_line(count: usize) -> String {
+        if count == 1 { "1 leftover lease simulator".into() } else { format!("{count} leftover lease simulators") }
     }
 
     /// Up and down arrows, in the order the list shows the rows.
@@ -857,6 +965,102 @@ mod tests {
         let mut m = BarModel::default();
         m.apply(&BarEvent::Snapshot(Box::new(fixture.snapshot())));
         m
+    }
+
+    /// Sample plus three lease simulators: stopped and free, running and
+    /// free, stopped and leased.
+    fn with_lease_sims() -> BarModel {
+        let mut m = model(Fixture::Sample);
+        let base = m.shut_down()[0].clone();
+        let lease_sim = |udid: &str, state: SimState, leased: bool| {
+            let mut s = base.clone();
+            s.udid = udid.into();
+            s.name = format!("{LEASE_SIM_PREFIX}{}", udid.to_lowercase());
+            s.state = state;
+            s.lease = leased.then(|| crate::model::LeaseInfo {
+                owner: "claude".into(),
+                expires_at: chrono::Utc::now() + chrono::Duration::minutes(10),
+            });
+            s
+        };
+        for sim in [
+            lease_sim("AAAA", SimState::Shutdown, false),
+            lease_sim("BBBB", SimState::Booted, false),
+            lease_sim("CCCC", SimState::Shutdown, true),
+        ] {
+            m.apply(&BarEvent::Simulator(Box::new(sim)));
+        }
+        m
+    }
+
+    #[test]
+    fn leased_simulators_cannot_be_deleted() {
+        let mut m = with_lease_sims();
+        let leased = m.row("CCCC").unwrap().clone();
+        assert!(m.delete_blocked(&leased).is_some());
+        m.ask_delete("CCCC");
+        assert_eq!(m.confirm_delete, None);
+        assert!(m.take_delete().is_empty());
+    }
+
+    #[test]
+    fn deleting_one_asks_first_and_skips_rows_that_became_leased() {
+        let mut m = model(Fixture::Sample);
+        let udid = m.shut_down()[0].udid.clone();
+        m.ask_delete(&udid);
+        assert_eq!(m.confirm_delete, Some(DeleteAsk::One(udid.clone())));
+        assert_eq!(m.expanded.as_deref(), Some(udid.as_str()));
+        assert_eq!(m.take_delete(), vec![udid.clone()]);
+        assert_eq!(m.confirm_delete, None);
+
+        // A lease starts while the question shows: nothing is deleted.
+        m.ask_delete(&udid);
+        let lease = crate::model::LeaseInfo { owner: "ci".into(), expires_at: chrono::Utc::now() };
+        m.apply(&BarEvent::Lease { udid: udid.clone(), lease: Some(lease) });
+        assert!(m.take_delete().is_empty());
+    }
+
+    #[test]
+    fn question_goes_away_with_its_row() {
+        let mut m = model(Fixture::Sample);
+        let udid = m.shut_down()[0].udid.clone();
+        m.ask_delete(&udid);
+        m.apply(&BarEvent::SimulatorRemoved { udid: udid.clone() });
+        assert_eq!(m.confirm_delete, None);
+        // Opening another row closes the question too.
+        let other = m.shut_down()[0].udid.clone();
+        m.ask_delete(&other);
+        m.toggle(&m.booted()[0].udid.clone());
+        assert_eq!(m.confirm_delete, None);
+    }
+
+    #[test]
+    fn leftovers_are_stopped_unleased_lease_simulators() {
+        let mut m = with_lease_sims();
+        let left: Vec<_> = m.leftover_lease_sims().iter().map(|r| r.udid.clone()).collect();
+        assert_eq!(left, vec!["AAAA".to_string()], "running spares and leased ones stay");
+        m.ask_delete_leftovers();
+        assert_eq!(m.confirm_delete, Some(DeleteAsk::Leftovers));
+        assert_eq!(m.take_delete(), vec!["AAAA".to_string()]);
+        // None left over: nothing to ask.
+        let mut plain = model(Fixture::Sample);
+        plain.ask_delete_leftovers();
+        assert_eq!(plain.confirm_delete, None);
+    }
+
+    #[test]
+    fn delete_words() {
+        let mut m = model(Fixture::Sample);
+        let running = m.booted()[0].clone();
+        let (title, detail) = BarModel::delete_question(&running);
+        assert_eq!(title, format!("Delete {}?", running.name));
+        assert!(detail.starts_with("It stops first."));
+        let stopped = m.shut_down()[0].clone();
+        assert!(!BarModel::delete_question(&stopped).1.contains("stops"));
+        assert_eq!(BarModel::leftovers_question(1).0, "Delete 1 leftover lease simulator?");
+        assert_eq!(BarModel::leftovers_line(3), "3 leftover lease simulators");
+        m.panel_closed();
+        assert_eq!(m.confirm_delete, None);
     }
 
     #[test]

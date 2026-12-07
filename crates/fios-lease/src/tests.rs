@@ -683,3 +683,17 @@ async fn the_pool_boots_up_to_its_size_and_leaves_them_free() {
     assert!(out.short_because.as_deref().unwrap().starts_with("memory pressure is critical"), "{out:?}");
     assert!(out.log.iter().any(|l| l.starts_with("stopping at 2 of 3: memory pressure is critical")), "{:?}", out.log);
 }
+
+#[tokio::test]
+async fn delete_device_stops_a_running_simulator_and_accepts_one_already_gone() {
+    let _g = fresh().await;
+    let sim = fake();
+    let running = sim.add_device("fast-ios-lease-left", "Booted");
+    let stopped = sim.add_device("iPhone Old", "Shutdown");
+    sim.run(fios_sim::simctl::delete_device(&running)).await.unwrap();
+    sim.run(fios_sim::simctl::delete_device(&stopped)).await.unwrap();
+    assert!(sim.device(&running).is_none());
+    assert!(sim.device(&stopped).is_none());
+    // Gone already (deleted elsewhere meanwhile): nothing to do.
+    sim.run(fios_sim::simctl::delete_device(&running)).await.unwrap();
+}

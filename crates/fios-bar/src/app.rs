@@ -168,6 +168,58 @@ impl Bar {
         );
     }
 
+    /// "Delete…" in a row's More menu: asks in the row first.
+    pub fn ask_delete(&self, cx: &mut App, udid: &str) {
+        self.model.update(cx, |m, cx| {
+            m.ask_delete(udid);
+            cx.notify();
+        });
+    }
+
+    /// "Delete…" beside the leftover lease simulators: asks first.
+    pub fn ask_delete_leftovers(&self, cx: &mut App) {
+        self.model.update(cx, |m, cx| {
+            m.ask_delete_leftovers();
+            cx.notify();
+        });
+    }
+
+    /// "Cancel" on a delete question.
+    pub fn cancel_delete(&self, cx: &mut App) {
+        self.model.update(cx, |m, cx| {
+            m.confirm_delete = None;
+            cx.notify();
+        });
+    }
+
+    /// "Delete" on a delete question: deletes what it asked about.
+    pub fn confirm_delete(&self, cx: &mut App) {
+        let udids = self.model.update(cx, |m, cx| {
+            let udids = m.take_delete();
+            cx.notify();
+            udids
+        });
+        if !udids.is_empty() {
+            let mut props = serde_json::Map::new();
+            props.insert("count".into(), udids.len().into());
+            fios_analytics::capture("simulators_deleted", props);
+        }
+        for udid in udids {
+            let Some((note, name)) = self.with_row(cx, &udid, |_, row| {
+                (if row.is_booted() { "Stopping and deleting." } else { "Deleting." }.to_string(), row.name.clone())
+            }) else {
+                continue;
+            };
+            self.row_action(
+                cx,
+                &udid,
+                note,
+                format!("Could not delete {name}"),
+                BarAction::Delete { udid: udid.clone() },
+            );
+        }
+    }
+
     /// Copy Simulator ID.
     pub fn copy_udid(&self, cx: &mut App, udid: &str) {
         cx.write_to_clipboard(ClipboardItem::new_string(udid.to_string()));
