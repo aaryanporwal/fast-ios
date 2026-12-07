@@ -113,7 +113,7 @@ fn claude_title(agent: &ProcessRef, cwd: Option<&Path>) -> Option<String> {
     }
     let dir = claude_dir();
     let session = Session::of(&dir, agent.pid);
-    let user_name = session.as_ref().filter(|s| s.user_named).and_then(|s| s.name.clone());
+    let user_name = session.as_ref().filter(|s| s.user_named).and_then(|s| s.name.clone()).filter(|n| !placeholder(n));
     user_name
         .or_else(|| session.as_ref().and_then(|s| s.host_id.as_deref()).and_then(app_title))
         .or_else(|| {
@@ -121,7 +121,15 @@ fn claude_title(agent: &ProcessRef, cwd: Option<&Path>) -> Option<String> {
             let transcript = transcript(&dir.join("projects"), Some(&id).filter(|id| safe_id(id))?, cwd)?;
             title_in(&std::fs::read_to_string(transcript).ok()?)
         })
-        .or_else(|| session.and_then(|s| s.name))
+        .or_else(|| session.and_then(|s| s.name).filter(|n| !placeholder(n)))
+}
+
+/// A title the Claude app gives every session before it has a real one,
+/// "Local session (from a project)". It may show up as the session's name,
+/// a rename or the app's title; it tells sessions apart no better than the
+/// folder does, so the project folder is used instead.
+fn placeholder(title: &str) -> bool {
+    title.starts_with("Local session")
 }
 
 /// What `~/.claude/sessions/<pid>.json` says about the session `pid` runs.
@@ -176,7 +184,7 @@ fn app_title(host_id: &str) -> Option<String> {
 fn app_title_in(json: &str) -> Option<String> {
     let v: serde_json::Value = serde_json::from_str(json).ok()?;
     let title = v.get("title")?.as_str()?.trim();
-    (!title.is_empty() && !title.starts_with("Local session")).then(|| title.to_string())
+    (!title.is_empty() && !placeholder(title)).then(|| title.to_string())
 }
 
 /// A session id is a file name: letters, digits and dashes only.
@@ -214,8 +222,10 @@ pub fn title_in(transcript: &str) -> Option<String> {
             v.get(key).and_then(|t| t.as_str()).map(str::trim).filter(|t| !t.is_empty()).map(str::to_string)
         };
         match v.get("type").and_then(|t| t.as_str()) {
-            Some("custom-title") => custom = text("customTitle").or(custom),
-            Some("ai-title") => generated = text("aiTitle").or_else(|| text("title")).or(generated),
+            Some("custom-title") => custom = text("customTitle").filter(|t| !placeholder(t)).or(custom),
+            Some("ai-title") => {
+                generated = text("aiTitle").or_else(|| text("title")).filter(|t| !placeholder(t)).or(generated)
+            }
             _ => {}
         }
     }
@@ -237,6 +247,9 @@ mod tests {
         ]
         .join("\n");
         assert_eq!(title_in(&t).as_deref(), Some("Checkout crash"));
+        let placeholder_rename =
+            format!("{t}\n{}", r#"{"type":"custom-title","customTitle":"Local session (from a project)"}"#);
+        assert_eq!(title_in(&placeholder_rename).as_deref(), Some("Checkout crash"));
     }
 
     #[test]
