@@ -4,9 +4,7 @@
 
 # fast-ios
 
-**iOS simulators that need a third of the memory.**
-
-Free and open source (PolyForm Noncommercial).
+**iOS simulators, 71% faster**
 
 [![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm_Noncommercial-blue)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/aaryanporwal/fast-ios/total)](https://github.com/aaryanporwal/fast-ios/releases)
