@@ -259,6 +259,15 @@ impl<L: DaemonLink> DaemonBackend<L> {
                 };
             }
         }
+        // The daemon can't see this process's session; name it here.
+        let owner = match &mut request {
+            Request::LeaseAcquire(p) => Some(&mut p.owner),
+            Request::Run(p) => Some(&mut p.owner),
+            _ => None,
+        };
+        if let Some(owner) = owner.filter(|o| o.is_none()) {
+            *owner = fios_lease::session::label();
+        }
         let reporter = Reporter::new(cx.progress.clone(), self.hub().clone());
         let method = request.method();
         let sent = self.link.request(request, |p| reporter.daemon(p));

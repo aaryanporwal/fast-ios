@@ -78,6 +78,7 @@ pub mod commands;
 pub mod manager;
 pub mod output;
 pub mod pool;
+pub mod session;
 pub mod store;
 pub mod templates;
 pub mod trim;

@@ -1107,7 +1107,8 @@ impl RunRequest {
 
 /// `fast-ios run`; returns the run tool's output object.
 pub async fn run_app(ctx: &Ctx, request: &RunRequest, log: Log<'_>) -> Result<Value> {
-    let r = request.engine()?;
+    let mut r = request.engine()?;
+    r.owner = fios_lease::session::label();
     let out = scoped(ctx, fios_ops::run::run(&r, log)).await?;
     value(&out)
 }

@@ -251,7 +251,7 @@ impl ToolBackend for DirectBackend {
             runtime: args.runtime,
             device_type: args.device_type,
             ttl: args.ttl,
-            owner: args.owner,
+            owner: args.owner.or_else(fios_lease::session::label),
             pid: args.pid,
             wait_for_memory: args.wait_for_memory,
             timeout: args.timeout,
@@ -349,7 +349,8 @@ impl ToolBackend for DirectBackend {
             cache: cache_input(args.cache),
         };
         scoped(&cx, async {
-            let request = fios_ops::run::run_request(&input)?;
+            let mut request = fios_ops::run::run_request(&input)?;
+            request.owner = fios_lease::session::label();
             fios_ops::run::run(&request, &|l| r.line(l)).await
         })
         .await

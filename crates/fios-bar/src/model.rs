@@ -151,6 +151,27 @@ pub struct LeaseInfo {
     pub expires_at: Date,
 }
 
+impl LeaseInfo {
+    /// The holder as shown: the session's name, such as "Claude · Fix
+    /// login" (fast-ios names it when the lease is taken). A lease named
+    /// only after its process, "claude[64076]", shows as "Claude (pid 64076)".
+    pub fn holder(&self) -> String {
+        let named_by_pid = self
+            .owner
+            .strip_suffix(']')
+            .and_then(|o| o.rsplit_once('['))
+            .filter(|(name, pid)| !name.is_empty() && !pid.is_empty() && pid.chars().all(|c| c.is_ascii_digit()));
+        match named_by_pid {
+            Some((name, pid)) => {
+                let mut chars = name.chars();
+                let first = chars.next().map(|c| c.to_uppercase().collect::<String>()).unwrap_or_default();
+                format!("{first}{} (pid {pid})", chars.as_str())
+            }
+            None => self.owner.clone(),
+        }
+    }
+}
+
 /// The latest service fast-ios switched back on (or failed to) for an app on
 /// a simulator, from repairs.jsonl.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -300,7 +321,7 @@ impl Simulator {
     /// "iOS 27.0, leased by claude".
     pub fn subtitle(&self) -> String {
         match &self.lease {
-            Some(lease) => format!("{}, leased by {}", self.runtime, lease.owner),
+            Some(lease) => format!("{}, leased by {}", self.runtime, lease.holder()),
             None => format!("{}, {}", self.runtime, self.state_title()),
         }
     }
@@ -593,6 +614,17 @@ mod tests {
         assert_eq!(s.subtitle(), "iOS 27.0, Light, general set");
         s.lease = Some(LeaseInfo { owner: "claude".into(), expires_at: fios_core::json::date::now() });
         assert_eq!(s.subtitle(), "iOS 27.0, leased by claude");
+        s.lease = Some(LeaseInfo { owner: "Claude · Fix login".into(), expires_at: fios_core::json::date::now() });
+        assert_eq!(s.subtitle(), "iOS 27.0, leased by Claude · Fix login");
+    }
+
+    #[test]
+    fn leases_named_by_process_show_the_pid_last() {
+        let l = |o: &str| LeaseInfo { owner: o.into(), expires_at: fios_core::json::date::now() }.holder();
+        assert_eq!(l("claude[64076]"), "Claude (pid 64076)");
+        assert_eq!(l("Claude · fast-ios"), "Claude · fast-ios");
+        assert_eq!(l("tests [beta]"), "tests [beta]");
+        assert_eq!(l("pid 12"), "pid 12");
     }
 
     #[test]
