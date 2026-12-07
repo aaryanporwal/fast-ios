@@ -30,6 +30,9 @@ git config core.hooksPath .githooks
 Which crate holds what, and the rules every crate follows:
 [architecture.md](architecture.md).
 
+<details>
+<summary><b>Tests</b>: unit, integration, conformance</summary>
+
 ## Tests
 
 ```bash
@@ -98,6 +101,11 @@ need something from your Mac and are skipped without it:
 `FASTIOS_CONFORMANCE_UDID=<a booted simulator>` for `measure`, and
 `FASTIOS_CONFORMANCE_APP=<a built simulator .app>` for `profile`.
 
+</details>
+
+<details>
+<summary><b>CI</b>: manual-only for now</summary>
+
 ## CI
 
 `.github/workflows/ci.yml` has a Linux job (`cargo fmt`, `cargo clippy`,
@@ -105,6 +113,11 @@ need something from your Mac and are skipped without it:
 For now it runs only when started by hand (Actions tab, Run workflow), not
 on pull requests or pushes, so `cargo xtask check` before each push (the
 pre-push hook) is the check that counts.
+
+</details>
+
+<details>
+<summary><b>Building the app and a release</b></summary>
 
 ## Building the app and a release
 
@@ -160,6 +173,11 @@ resources as `cargo xtask bundle`; an xtask test fails when the two drift
 apart. `fast-ios` finds that app (`fios_ops::homebrew_app`) to remind the
 user to open it, and `fast-ios update` upgrades it with the formula.
 
+</details>
+
+<details>
+<summary><b>The demo recording</b></summary>
+
 ## The demo recording
 
 The README's GIF and the site's video are recorded with
@@ -182,3 +200,5 @@ hand; the recording does not use it.
 
 What the recording shows and why its numbers differ from the tables:
 [benchmarks.md](benchmarks.md#the-demo-recording).
+
+</details>

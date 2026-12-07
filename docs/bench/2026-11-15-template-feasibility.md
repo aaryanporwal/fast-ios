@@ -3,6 +3,11 @@
 Question: can a new pool simulator start from a prepared slim simulator
 faster than create plus first boot?
 
+**Result:** yes. A `simctl clone` of a stopped slim template boots in about 3 s instead of 14 to 19 s, and each clone has its own UDID and data. Decision: build it (`lease` now clones templates).
+
+<details>
+<summary><b>Set-up, timings and the shared-state check</b></summary>
+
 Set-up: Apple M5, 24 GB, macOS 27.0.1, Xcode 27.2; iPhone 18 Pro, iOS 27.0;
 a private device set; the same Expo development build as the other bench
 files. Memory pressure normal. Timed by hand with a monotonic clock, one
@@ -37,3 +42,5 @@ Shared state, checked on the three booted clones:
 
 Decision: build it. `lease` clones the template when one is ready and
 builds one in the background after a plain create.
+
+</details>

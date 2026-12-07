@@ -22,6 +22,9 @@ adds one, and the behaviour menu bar apps expect around it:
 Off macOS every constructor returns `Error::Unsupported`, so an app can show
 the same view in a normal window with one code path.
 
+<details>
+<summary><b>Usage</b>: a menu bar item with a popup</summary>
+
 ## Usage
 
 ```toml
@@ -78,6 +81,11 @@ Subscribe to the popup entity for `PopupEvent::Opened` and `PopupEvent::Closed`
 while a file dialog started from the popup is in front, so the popup does not
 close when the dialog takes focus.
 
+</details>
+
+<details>
+<summary><b>Layers</b>: which item needs which feature</summary>
+
 ## Layers
 
 | Item | Feature | What it is |
@@ -87,6 +95,11 @@ close when the dialog takes focus.
 | `StatusItemPopup`, `content_height_probe`, `fit_window_height` | `gpui` | The GPUI popup window and its behaviour. |
 | `login_item` | `login-item` | "Open at login" for the running app bundle through `SMAppService.mainApp`. |
 | `window_number`, `invalidate_shadow`, `set_height_keeping_top` | none | Small AppKit helpers that take any window with a raw window handle. |
+
+</details>
+
+<details>
+<summary><b>Notes</b>: the popup window, positioning, clicks and threads</summary>
 
 ## Notes
 
@@ -105,6 +118,8 @@ close when the dialog takes focus.
   `Error::NotMainThread` elsewhere; GPUI apps already run on the main thread.
 - Without the `gpui` feature the crate needs no GPUI build, so it type-checks
   for `aarch64-apple-darwin` from any host.
+
+</details>
 
 ## Licence
 

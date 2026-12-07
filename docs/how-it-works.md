@@ -20,6 +20,9 @@ proved for photos and contacts on iOS 27.0. Push notifications are not
 turned back on this way; an app that can receive push keeps them from the
 start. Nothing is deleted, and no app data is touched. See [Self-repair](#self-repair-turn-on-what-the-app-calls) below.
 
+<details>
+<summary><b>Self-repair</b>: how a service that is off comes back when the app calls it</summary>
+
 ## Self-repair: turn on what the app calls
 
 When an app calls a service that is off, such as the photo library or
@@ -78,6 +81,10 @@ test app on a simulator with every optional service off:
   gives up silently, or a service reached without a Mach lookup, is not
   seen. Then use `--keep` or `off`.
 
+</details>
+
+<details>
+<summary><b>How it works</b>: reading the app, picking the light set, writing launchd overrides</summary>
 
 ## How it works
 
@@ -143,6 +150,11 @@ turns them back on if another tool turned them off. `assistantd` and
 `gamed` are core processes; the Siri and game-controller services in the
 [service table](commands.md#keep-a-service-on) are other labels, which are turned off.
 
+</details>
+
+<details>
+<summary><b>Limits</b>: simslim, older runtimes, clones, and what the light set cannot see</summary>
+
 ## Limits
 
 - Do not run fast-ios and `simslim watch` on the same set of simulators.
@@ -161,3 +173,5 @@ turns them back on if another tool turned them off. `assistantd` and
 - The light set only sees what the app declares and links. A service reached
   some other way (a deep link into Settings, a test that opens Maps) needs
   `--keep`, or self-repair when the failure shows in the log.
+
+</details>

@@ -16,6 +16,11 @@ app and its login item, and the `fast-ios` command link (steps 2, 4 and 5
 below). It never deletes simulators, so the pool simulators (step 3) stay,
 and so do the settings an older menu-bar app saved (step 7).
 
+To do it yourself, open the step-by-step version below.
+
+<details>
+<summary><b>By hand, step by step</b> (seven steps, each one explained)</summary>
+
 ## By hand, step by step
 
 You do every step. Run each command in any folder.
@@ -86,3 +91,5 @@ Left behind on purpose: each simulator's
 belongs to CoreSimulator, and after `fast-ios off` it holds no entries
 fast-ios turned off. Screenshots and other temporary files are in the macOS
 temporary folder, which macOS clears by itself.
+
+</details>

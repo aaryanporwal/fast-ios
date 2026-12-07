@@ -1,10 +1,9 @@
 # Lanes: many copies of one app in one simulator
 
-A lane is one running copy of your app, with its own screen, its own state
-and its own input. Several lanes run at once in one simulator. Each agent
-(or each test) takes a lane instead of a whole simulator. It is the first
-choice in fast-ios's help, its MCP tools and its agent skill; a lease is the
-fallback for what a lane cannot do (see [When to lease instead](#when-to-lease-instead)).
+A lane is one running copy of your app, with its own screen, state and
+input. Several run at once in one simulator, so each agent or test takes a
+lane instead of a whole simulator. For what a lane cannot do, lease a
+simulator ([when](#when-to-lease-instead)).
 
 ```bash
 fast-ios lane start build/MyApp.app --count 4   # leases the lanes simulator the first time
@@ -17,8 +16,15 @@ fast-ios lane stop --all
 ```
 
 No change to the app, its project or its build. Every subcommand takes
-`--json`, and each is also an MCP tool: `lane_start`, `lane_list`,
-`lane_shot`, `lane_tree`, `lane_tap`, `lane_type`, `lane_stop`.
+`--json` and is also an MCP tool (`lane_start`, `lane_shot` and so on).
+
+Per agent, a lane uses 20x to 80x less memory than a lease (about 37 MB) and
+takes a screenshot in 0.09 s. It uses private UIKit API and turns on app
+accessibility in the simulator while it runs; read the caveats before you
+rely on it.
+
+<details>
+<summary><b>The lanes simulator</b>: which simulator lanes run in, and when it is released</summary>
 
 **The lanes simulator.** Without `--sim`, the first `lane start` leases one
 simulator through the lease manager (owner `fast-ios lanes`, TTL 2 h, made
@@ -30,6 +36,11 @@ gets one back in about a second. The lease is bound like any lease: it
 also ends when the process that started the first lane exits (its shell or
 agent) or after 2 h. `--sim <udid>` uses a booted simulator of your own
 instead. Lanes work in the default device set only.
+
+</details>
+
+<details>
+<summary><b>When to lease instead</b>: alerts, push, deep links, widgets, keyboard, Metal, gestures</summary>
 
 ## When to lease instead
 
@@ -51,6 +62,11 @@ that copy and fails with the exact `lease` and `shot` commands (`nextStep`
 in JSON, a `Next:` line in text). For an app that looks like Flutter, React
 Native or Unity (by the frameworks in its bundle), `lane start` still
 starts it but adds a `warning` with the same commands.
+
+</details>
+
+<details>
+<summary><b>What a lane costs</b>: memory, time to first window, screenshot speed</summary>
 
 ## What a lane costs
 
@@ -82,6 +98,11 @@ The first `lane start` for an app on a simulator also compiles the agent
 (about 6 s, once per fast-ios version) and runs one calibration launch
 (about 7 s, once per app and simulator; see below).
 
+</details>
+
+<details>
+<summary><b>How it works</b>: <code>simctl spawn</code>, an injected agent, an offscreen window</summary>
+
 ## How it works
 
 1. `simctl spawn` starts the app's executable from its installed bundle.
@@ -110,6 +131,11 @@ The first `lane start` for an app on a simulator also compiles the agent
    answers on the lane's socket with the saved pid, so a stale lane after a
    reboot never kills an unrelated process.
 
+</details>
+
+<details>
+<summary><b>Calibration</b>: matching a real launch's safe area</summary>
+
 ## Calibration
 
 A lane's scene has no status bar, so UIKit gives it a top safe area of 0.
@@ -124,6 +150,11 @@ With calibration, a lane screenshot matched `simctl io screenshot` of the
 same screen in all but 0.016% of pixels (iPad) and 0.008% (iPhone), by
 more than 8 of 255 in any channel, outside the status bar. The difference
 on the iPad is the corner glyph that only the real screen draws.
+
+</details>
+
+<details>
+<summary><b>Caveats</b>: what a lane changes outside itself, and what it cannot do</summary>
 
 ## Caveats
 
@@ -190,3 +221,5 @@ Read these before you rely on lanes.
 - Not tested: Flutter, React Native, Unity, games, apps with several
   windows.
 - Lanes kept running for 233 s while another app was in front.
+
+</details>

@@ -17,6 +17,11 @@ sources match.
 | Expo SDK 58 with `expo-dev-client`, keyed by native inputs | 254 s | 0.90 s | 253.1 s |
 | SwiftUI app, 62 Swift files, keyed by every file | 70.9 s | 0.30 s | 70.6 s |
 
+Use it with `fast-ios run --build "<your build command>"`; `fast-ios apps why .` says why a project did or did not match.
+
+<details>
+<summary><b>How the table was measured</b></summary>
+
 From `fast-ios bench --scenario build --repeat 5` (output in
 [`docs/bench/2026-11-17-app-cache-expo.json`](bench/2026-11-17-app-cache-expo.json)
 and [`…-xcode.json`](bench/2026-11-17-app-cache-xcode.json)). The compile
@@ -26,6 +31,11 @@ work (load average about 30), so the compiles are slower than on an idle
 Mac: earlier the same clean compiles took 187.8 s (Expo) and 35.2 s
 (SwiftUI), timed with `/usr/bin/time`. Install and launch cost the same
 either way and are not in the table.
+
+</details>
+
+<details>
+<summary><b>1. What counts as the same app</b>: the fingerprint for Expo and for other projects</summary>
 
 ## 1. What identifies "the same native app"
 
@@ -92,6 +102,11 @@ the folder and skips `build`, `DerivedData`, `Pods`, `node_modules`,
   This is the honest ceiling: incremental compilation in the worktree's own
   DerivedData is the better tool for that case.
 
+</details>
+
+<details>
+<summary><b>2. What is never reused</b>, and the test for each case</summary>
+
 ## 2. What is never reused
 
 A wrong reuse is worse than a slow build, so when in doubt fast-ios misses.
@@ -122,6 +137,11 @@ Known gaps, by design or not yet closed:
   version that changes generated code without changing a lockfile, are not
   in the fingerprint.
 
+</details>
+
+<details>
+<summary><b>3. Where the time goes</b>: fingerprint, lookup, install</summary>
+
 ## 3. Where the time goes
 
 Per run, from the bench JSON (seconds, 5 runs after one warm-up):
@@ -150,6 +170,11 @@ noisy on a loaded Mac; both are one fingerprint. Where the time goes:
 The fingerprint is computed only when something is stored for the project
 or `--build` is given, so projects that do not use the cache pay nothing.
 
+</details>
+
+<details>
+<summary><b>4. What was built</b>: the Rust modules</summary>
+
 ## 4. What was built
 
 (Written in Swift and ported to Rust since; the Rust modules are named.)
@@ -175,6 +200,11 @@ or `--build` is given, so projects that do not use the cache pay nothing.
   the MCP tool `apps`; `build`, `builtApp`, `configuration`, `variant` and
   `buildTimeout` arguments on the `run` and `shot` tools.
 - `fast-ios bench --scenario build`.
+
+</details>
+
+<details>
+<summary><b>5. End to end, on this Mac</b></summary>
 
 ## 5. End to end, on this Mac
 
@@ -222,6 +252,11 @@ rules, the never-reuse cases, eviction, single flight with five concurrent
 callers, a builder that crashes, a waiter timeout and a failed builder.
 (The runs above used the Swift release of fast-ios.)
 
+</details>
+
+<details>
+<summary><b>What this does not prove</b></summary>
+
 ## What this does not prove
 
 - The hit rates in section 1 are judgement. No measurement of real agent
@@ -234,3 +269,5 @@ callers, a builder that crashes, a waiter timeout and a failed builder.
 - `simfleet`'s `buildCacheProvider` was not run or compared; Expo's own
   `buildCacheProvider` uses the same `@expo/fingerprint`, which is the basis
   here.
+
+</details>

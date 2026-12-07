@@ -15,6 +15,9 @@ run time. Cargo never builds it. A few maintainer tools run by hand on a
 Mac are Swift scripts too: `scripts/privacy-probe` and the demo's captions
 in `docs/demo`.
 
+<details>
+<summary><b>Crates</b>: what each one holds</summary>
+
 ## Crates
 
 Dependencies point one way, top to bottom:
@@ -39,6 +42,11 @@ Dependencies point one way, top to bottom:
 | `gpui-status-item` | A macOS menu bar status item for GPUI apps. |
 | `xtask` | `cargo xtask bundle | dmg | check | version`. |
 | `tests/conformance` | Black-box tests that run any `fast-ios` binary against golden files. |
+
+</details>
+
+<details>
+<summary><b>The daemon and direct mode</b></summary>
 
 ## The daemon and direct mode
 
@@ -100,6 +108,11 @@ Dependencies point one way, top to bottom:
   first tool call, so the leases a session takes end when the session
   does.
 
+</details>
+
+<details>
+<summary><b>Rules</b> every change follows</summary>
+
 ## Rules
 
 1. **stdout is sacred.** MCP dies if anything else prints. Only the CLI's
@@ -127,6 +140,8 @@ Dependencies point one way, top to bottom:
 7. **Old state files keep working.** Readers accept every format a Swift
    release wrote (ISO 8601 dates with or without milliseconds, and Swift's
    default seconds-since-2001 numbers); writers write ISO 8601.
+
+</details>
 
 ## Checks
 
