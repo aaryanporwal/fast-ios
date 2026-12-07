@@ -135,7 +135,7 @@ fn detail(
                     .text_color(p.orange)
                     .child(format!(
                         "Leased by {} until {}. Changing it now can break their run.",
-                        lease.owner,
+                        lease.holder(),
                         state::format_time(lease.expires_at)
                     )),
             )
