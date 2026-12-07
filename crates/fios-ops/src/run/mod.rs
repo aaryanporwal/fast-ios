@@ -98,6 +98,9 @@ pub struct RunRequest {
     pub memory_wait: f64,
     /// The app cache, for a project folder.
     pub cache: AppCacheRequest,
+    /// Who a leased simulator is shown as held by. None: the caller's
+    /// process, "claude[64076]".
+    pub owner: Option<String>,
 }
 
 impl Default for RunRequest {
@@ -117,6 +120,7 @@ impl Default for RunRequest {
             policy: AdmissionPolicy::default(),
             memory_wait: 0.0,
             cache: AppCacheRequest::default(),
+            owner: None,
         }
     }
 }
@@ -227,6 +231,7 @@ async fn run_once(r: &RunRequest, log: Log<'_>) -> Result<RunOutput, FiosError> 
         req.ttl = r.ttl;
         req.policy = r.policy.clone();
         req.memory_wait = r.memory_wait;
+        req.owner = r.owner.clone();
         let lease = manager::lease(&req, &both).await.map_err(FiosError::from)?;
         (udid, name, simulator_source) = (lease.udid.clone(), lease.name.clone(), "leased");
         waited = lease.waited_seconds;

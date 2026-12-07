@@ -220,6 +220,12 @@ examples. Exit codes, for every command: `0` ok, `1` failed (the error says
 the next step), `2` no simulator started: memory is short or the queue ran out (the error says what to do), `64` bad
 arguments.
 
+A lease is shown, in `leases` and the menu bar, as held by the session that
+took it: "Claude · Fix login crash" for a Claude Code session with that
+title, else the agent and the project folder, "Claude · my-app". `--owner`
+(MCP `owner`) or `FASTIOS_SESSION_LABEL` sets it; with none of these, it
+is the process, "claude[64076]".
+
 ## The daemon
 
 `fast-ios on` installs the background helper as a LaunchAgent
