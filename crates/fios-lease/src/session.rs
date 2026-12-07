@@ -9,10 +9,11 @@
 //! 1. `FASTIOS_SESSION_LABEL`, as given.
 //! 2. The agent (the first ancestor that is not a shell) and its session's
 //!    name. For Claude Code, `~/.claude/sessions/<pid>.json` names the
-//!    session: a name the user gave wins, then the transcript's last
-//!    `custom-title` (a rename) or `ai-title`, then the name Claude Code
-//!    made from the folder ("fast-ios-c4"), which still tells two sessions
-//!    in one repo apart.
+//!    session: a name the user gave wins, then the title the Claude app
+//!    shows in its sidebar (`claude-code-sessions/…/<hostSessionId>.json`),
+//!    then the transcript's last `custom-title` (a rename) or `ai-title`,
+//!    then the name Claude Code made from the folder ("fast-ios-c4"), which
+//!    still tells two sessions in one repo apart.
 //! 3. The agent and the project folder: the git root's name, else the
 //!    working folder's.
 //!
@@ -114,6 +115,7 @@ fn claude_title(agent: &ProcessRef, cwd: Option<&Path>) -> Option<String> {
     let session = Session::of(&dir, agent.pid);
     let user_name = session.as_ref().filter(|s| s.user_named).and_then(|s| s.name.clone());
     user_name
+        .or_else(|| session.as_ref().and_then(|s| s.host_id.as_deref()).and_then(app_title))
         .or_else(|| {
             let id = session.as_ref().and_then(|s| s.id.clone()).or_else(|| env("CLAUDE_CODE_SESSION_ID"))?;
             let transcript = transcript(&dir.join("projects"), Some(&id).filter(|id| safe_id(id))?, cwd)?;
@@ -130,6 +132,8 @@ struct Session {
     name: Option<String>,
     /// `nameSource` is "user", not "derived" from the folder.
     user_named: bool,
+    /// The Claude app's id for the session, when the app started it.
+    host_id: Option<String>,
 }
 
 impl Session {
@@ -144,13 +148,40 @@ impl Session {
             id: text("sessionId").map(str::to_string),
             name: text("name").map(str::to_string),
             user_named: text("nameSource") == Some("user"),
+            host_id: text("hostSessionId").map(str::to_string),
         })
     }
 }
 
+/// The title the Claude app shows for a session it started:
+/// `~/Library/Application Support/Claude/claude-code-sessions/<account>/<org>/<host id>.json`.
+fn app_title(host_id: &str) -> Option<String> {
+    if !safe_id(host_id) {
+        return None;
+    }
+    let root = paths::home().join("Library/Application Support/Claude/claude-code-sessions");
+    let file = format!("{host_id}.json");
+    let found = std::fs::read_dir(root)
+        .ok()?
+        .flatten()
+        .filter_map(|account| std::fs::read_dir(account.path()).ok())
+        .flat_map(|orgs| orgs.flatten())
+        .map(|org| org.path().join(&file))
+        .find(|p| p.is_file())?;
+    app_title_in(&std::fs::read_to_string(found).ok()?)
+}
+
+/// `title` in the app's session file, unless it is still the app's
+/// placeholder ("Local session (from a project)").
+fn app_title_in(json: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(json).ok()?;
+    let title = v.get("title")?.as_str()?.trim();
+    (!title.is_empty() && !title.starts_with("Local session")).then(|| title.to_string())
+}
+
 /// A session id is a file name: letters, digits and dashes only.
 fn safe_id(id: &str) -> bool {
-    !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+    !id.is_empty() && id.len() <= 80 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
 /// Claude Code's folder name for a project: every character that is not a
@@ -231,10 +262,26 @@ mod tests {
     #[test]
     fn the_session_file_gives_the_id_and_the_name() {
         let s = Session::parse(r#"{"pid":1,"sessionId":"9f-1","name":"Colima disk","nameSource":"user"}"#).unwrap();
-        assert_eq!(s, Session { id: Some("9f-1".into()), name: Some("Colima disk".into()), user_named: true });
+        assert_eq!(
+            s,
+            Session { id: Some("9f-1".into()), name: Some("Colima disk".into()), user_named: true, host_id: None }
+        );
         let s = Session::parse(r#"{"sessionId":"9f-2","name":"fast-ios-c4","nameSource":"derived"}"#).unwrap();
         assert!(!s.user_named);
         assert_eq!(Session::parse("nope"), None);
+        let s = Session::parse(r#"{"sessionId":"9f-3","hostSessionId":"local_feac-b1fd"}"#).unwrap();
+        assert_eq!(s.host_id.as_deref(), Some("local_feac-b1fd"));
+        assert!(safe_id("local_feac-b1fd"));
+    }
+
+    #[test]
+    fn the_app_title_is_used_unless_it_is_the_placeholder() {
+        assert_eq!(
+            app_title_in(r#"{"title":"Build missing HQ iOS features"}"#).as_deref(),
+            Some("Build missing HQ iOS features")
+        );
+        assert_eq!(app_title_in(r#"{"title":"Local session (from a project)"}"#), None);
+        assert_eq!(app_title_in(r#"{"other":1}"#), None);
     }
 
     #[test]
