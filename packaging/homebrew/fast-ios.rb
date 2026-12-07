@@ -16,7 +16,7 @@ class FastIos < Formula
   homepage "https://github.com/aaryanporwal/fast-ios"
   url "https://github.com/aaryanporwal/fast-ios/archive/refs/tags/v1.0.1.tar.gz"
   sha256 "0000000000000000000000000000000000000000000000000000000000000000"
-  license "MIT"
+  license "PolyForm-Noncommercial-1.0.0"
   head "https://github.com/aaryanporwal/fast-ios.git", branch: "main"
 
   # The menu-bar app (GPUI) needs Rust 1.100 or newer, and its build compiles
@@ -56,7 +56,7 @@ class FastIos < Formula
         <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
         <key>LSMinimumSystemVersion</key><string>15.0</string>
         <key>LSUIElement</key><true/>
-        <key>NSHumanReadableCopyright</key><string>MIT licence. Tiger from page-mascot by Kamran Ahmed (MIT).</string>
+        <key>NSHumanReadableCopyright</key><string>Copyright Aaryan Porwal. PolyForm Noncommercial 1.0.0. Tiger from page-mascot by Kamran Ahmed (MIT).</string>
       </dict>
       </plist>
     PLIST
