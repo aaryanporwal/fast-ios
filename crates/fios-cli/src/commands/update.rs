@@ -72,13 +72,14 @@ pub async fn run(ctx: &Ctx, check_only: bool) -> Result<i32> {
             let reopen = engine::menu_bar_app_running().await;
             let env: BTreeMap<String, String> = [
                 ("FASTIOS_SCRIPT", engine::INSTALL_SCRIPT_URL.to_string()),
+                ("FASTIOS_SCRIPT_FALLBACK", fios_ops::self_update::INSTALL_SCRIPT_FALLBACK_URL.to_string()),
                 ("FASTIOS_APP_DIR", folder.clone()),
                 ("FASTIOS_OPEN", if reopen { "1" } else { "0" }.to_string()),
             ]
             .into_iter()
             .map(|(k, v)| (k.to_string(), v))
             .collect();
-            let script = vec!["-c".to_string(), "set -o pipefail; curl -fsSL \"$FASTIOS_SCRIPT\" | bash".to_string()];
+            let script = vec!["-c".to_string(), fios_ops::self_update::RUN_INSTALL_SCRIPT.to_string()];
             let status = engine::run_visible("/bin/bash", &script, &env, json).await?;
             if status != 0 {
                 return Err(FiosError::internal(format!(

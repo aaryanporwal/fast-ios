@@ -69,12 +69,14 @@ if [ -n "${FASTIOS_SRC:-}" ] || [ "${FASTIOS_FROM_SOURCE:-0}" = "1" ]; then
 else
   url="${FASTIOS_ZIP_URL:-}"
   if [ -z "$url" ]; then
-    tag=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1)
+    say "asking GitHub for the newest release"
+    tag=$(curl -fsSL --connect-timeout 20 "https://api.github.com/repos/$REPO/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1)
     [ -n "$tag" ] || die "could not find the latest release on GitHub. Try again, or use Homebrew: brew install $REPO/fast-ios"
     url="https://github.com/$REPO/releases/download/$tag/fast-ios-${tag#v}.zip"
   fi
   say "downloading $url"
-  curl -fsSL -o "$work/fast-ios.zip" "$url" || die "download failed: $url"
+  curl -fsSL --connect-timeout 20 -o "$work/fast-ios.zip" "$url" || die "download failed: $url"
+  say "unpacking and checking the code signature"
   ditto -x -k "$work/fast-ios.zip" "$work"
 fi
 [ -d "$work/$APP_NAME" ] || die "no $APP_NAME in the download."

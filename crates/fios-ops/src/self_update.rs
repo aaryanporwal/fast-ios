@@ -17,6 +17,26 @@ pub const INSTALL_SCRIPT_URL: &str =
     "https://raw.githubusercontent.com/aaryanporwal/fast-ios/main/packaging/install.sh";
 pub const INSTALL_COMMAND: &str =
     "curl -fsSL https://raw.githubusercontent.com/aaryanporwal/fast-ios/main/packaging/install.sh | bash";
+/// The same script from the site behind the short install command, tried
+/// when GitHub's raw file host cannot be reached.
+pub const INSTALL_SCRIPT_FALLBACK_URL: &str = "https://fast.odinlabs.me/install.sh";
+/// What `fast-ios update` runs with /bin/bash for an app install. It says
+/// where it gets the install script before each download, gives up on a host
+/// it cannot connect to within 15 s, and runs the script only once it has
+/// all of it. On some networks a connection to raw.githubusercontent.com
+/// stalls for 75 s (the macOS connect timeout) before it starts, and a
+/// silent `curl -fsSL | bash` looked hung for all that time.
+pub const RUN_INSTALL_SCRIPT: &str = r#"set -o pipefail
+for url in "$FASTIOS_SCRIPT" "$FASTIOS_SCRIPT_FALLBACK"; do
+  [ -n "$url" ] || continue
+  printf 'fast-ios: getting the install script from %s\n' "$url"
+  if script=$(curl -fsSL --connect-timeout 15 --max-time 120 "$url"); then
+    printf '%s\n' "$script" | bash
+    exit $?
+  fi
+  printf 'fast-ios: could not get the install script from %s\n' "$url"
+done
+exit 1"#;
 pub const FORMULA: &str = "aaryanporwal/fast-ios/fast-ios";
 /// Replaces the GitHub lookup (tests, the conformance suite).
 pub const LATEST_VERSION_ENV: &str = "FASTIOS_LATEST_VERSION";
@@ -266,16 +286,11 @@ pub async fn update(req: &UpdateRequest<'_>) -> Result<UpdateOutput, FiosError> 
             let reopen = menu_bar_app_running();
             let env = BTreeMap::from([
                 ("FASTIOS_SCRIPT".to_string(), INSTALL_SCRIPT_URL.to_string()),
+                ("FASTIOS_SCRIPT_FALLBACK".to_string(), INSTALL_SCRIPT_FALLBACK_URL.to_string()),
                 ("FASTIOS_APP_DIR".to_string(), folder.clone()),
                 ("FASTIOS_OPEN".to_string(), if reopen { "1" } else { "0" }.to_string()),
             ]);
-            let status = run_visible(
-                "/bin/bash",
-                &["-c", "set -o pipefail; curl -fsSL \"$FASTIOS_SCRIPT\" | bash"],
-                &env,
-                req.installer_output,
-            )
-            .await?;
+            let status = run_visible("/bin/bash", &["-c", RUN_INSTALL_SCRIPT], &env, req.installer_output).await?;
             if status != 0 {
                 return Err(FiosError::internal(format!(
                     "The install script stopped (exit {status}); fast-ios is still {current}. Run it yourself to see why: {INSTALL_COMMAND}"
