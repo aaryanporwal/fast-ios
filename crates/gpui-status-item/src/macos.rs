@@ -12,13 +12,14 @@ use objc2_app_kit::{
     NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSAutoresizingMaskOptions,
     NSBezierPath, NSBitmapImageFileType, NSBitmapImageRep, NSBox, NSBoxType, NSButton, NSCellImagePosition, NSColor,
     NSEvent, NSEventMask, NSFont, NSFontAttributeName, NSFontWeightRegular, NSForegroundColorAttributeName, NSImage,
-    NSImageResizingMode, NSScreen, NSStatusBar, NSStatusBarButton, NSStatusItem, NSStatusItemBehavior,
-    NSVariableStatusItemLength, NSView, NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState,
-    NSVisualEffectView, NSWindow, NSWindowOcclusionState, NSWindowOrderingMode,
+    NSImageResizingMode, NSPopover, NSPopoverBehavior, NSScreen, NSStatusBar, NSStatusBarButton, NSStatusItem,
+    NSStatusItemBehavior, NSTextField, NSVariableStatusItemLength, NSView, NSViewController,
+    NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView, NSWindow,
+    NSWindowOcclusionState, NSWindowOrderingMode,
 };
 use objc2_foundation::{
     NSAttributedString, NSData, NSDictionary, NSEdgeInsets, NSNumber, NSObject, NSObjectProtocol, NSPoint, NSRect,
-    NSSize, NSString,
+    NSRectEdge, NSSize, NSString,
 };
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
@@ -74,6 +75,7 @@ pub(crate) struct StatusItem {
     target: Retained<ButtonTarget>,
     image: RefCell<Option<Retained<NSImage>>>,
     monitor: RefCell<Option<Retained<AnyObject>>>,
+    hint: RefCell<Option<Retained<NSPopover>>>,
 }
 
 impl StatusItem {
@@ -96,7 +98,7 @@ impl StatusItem {
         // popup appears while the button is still pressed.
         button.sendActionOn(NSEventMask::LeftMouseDown);
         button.setImagePosition(NSCellImagePosition::ImageLeading);
-        Ok(Self { mtm, item, target, image: RefCell::new(None), monitor: RefCell::new(None) })
+        Ok(Self { mtm, item, target, image: RefCell::new(None), monitor: RefCell::new(None), hint: RefCell::new(None) })
     }
 
     fn button(&self) -> Option<Retained<NSStatusBarButton>> {
@@ -124,6 +126,56 @@ impl StatusItem {
     pub(crate) fn set_highlighted(&self, highlighted: bool) {
         if let Some(button) = self.button() {
             button.highlight(highlighted);
+        }
+    }
+
+    /// Shows a small bubble under the item, its arrow pointing at it: a bold
+    /// title and a line of text. It stays until `hide_hint` (or a new hint).
+    pub(crate) fn show_hint(&self, title: &str, text: &str) {
+        self.hide_hint();
+        let Some(button) = self.button() else { return };
+        if button.window().is_none() {
+            return;
+        }
+        const WIDTH: f64 = 240.0;
+        const PAD: f64 = 14.0;
+        let mtm = self.mtm;
+        let title_label = NSTextField::labelWithString(&NSString::from_str(title), mtm);
+        title_label.setFont(Some(&NSFont::boldSystemFontOfSize(13.0)));
+        let body = NSTextField::wrappingLabelWithString(&NSString::from_str(text), mtm);
+        body.setFont(Some(&NSFont::systemFontOfSize(12.0)));
+        body.setPreferredMaxLayoutWidth(WIDTH);
+        let measure = |label: &NSTextField| -> f64 {
+            label.cell().map_or(16.0, |cell| {
+                cell.cellSizeForBounds(NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(WIDTH, 1000.0))).height
+            })
+        };
+        let (title_h, body_h) = (measure(&title_label), measure(&body));
+        let height = PAD + title_h + 4.0 + body_h + PAD;
+        let view = NSView::initWithFrame(
+            NSView::alloc(mtm),
+            NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(WIDTH + 2.0 * PAD, height)),
+        );
+        // AppKit views run y up: the title goes at the top.
+        title_label.setFrame(NSRect::new(NSPoint::new(PAD, height - PAD - title_h), NSSize::new(WIDTH, title_h)));
+        body.setFrame(NSRect::new(NSPoint::new(PAD, PAD), NSSize::new(WIDTH, body_h)));
+        view.addSubview(&title_label);
+        view.addSubview(&body);
+        let controller = NSViewController::new(mtm);
+        controller.setView(&view);
+        let popover = NSPopover::new(mtm);
+        popover.setContentViewController(Some(&controller));
+        popover.setContentSize(view.frame().size);
+        // It stays while the person does other things; the app closes it.
+        popover.setBehavior(NSPopoverBehavior::ApplicationDefined);
+        popover.setAnimates(true);
+        popover.showRelativeToRect_ofView_preferredEdge(button.bounds(), &button, NSRectEdge::MinY);
+        *self.hint.borrow_mut() = Some(popover);
+    }
+
+    pub(crate) fn hide_hint(&self) {
+        if let Some(popover) = self.hint.borrow_mut().take() {
+            popover.close();
         }
     }
 
