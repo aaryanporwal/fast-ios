@@ -46,7 +46,7 @@ fn label_for(cx: &App, mode: LabelMode) -> Label {
     let bar = Bar::get(cx);
     let model = bar.model.read(cx);
     let content = label::content(model.running_light().len(), model.savings.as_ref(), model.using_now(), mode);
-    Label { image: Some(tiger::menu_bar_image(content.filled)), text: content.text, tooltip: Some(content.description) }
+    Label { image: Some(tiger::menu_bar_image()), text: content.text, tooltip: Some(content.description) }
 }
 
 fn panel_root(in_window: bool) -> impl Fn(&mut gpui::Window, &mut App) -> Entity<Root> + 'static {

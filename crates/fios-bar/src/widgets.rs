@@ -101,11 +101,10 @@ pub fn notice(
 /// colour on grey when off.
 pub fn tiger_badge(p: &Palette, on: bool, cx: &mut App) -> AnyElement {
     let (bg, fg) = if on { (p.accent, p.on_accent) } else { (p.fill, p.text.opacity(0.7)) };
-    // The same glyph as the menu bar: the tiger in a bundle, else the paw.
-    let tinted = if tiger::shows_tiger() { tiger::image(cx, fg) } else { None };
-    let mark = match tinted {
+    // The same glyph as the menu bar.
+    let mark = match tiger::image(cx, fg) {
         Some(image) => img(image).size(px(18.)).into_any_element(),
-        None => Icon::default().data(tiger::PAW_SVG).size(px(14.)).text_color(fg).into_any_element(),
+        None => div().size(px(18.)).into_any_element(),
     };
     div()
         .size(px(28.))
