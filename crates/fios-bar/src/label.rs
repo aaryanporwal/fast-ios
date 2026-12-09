@@ -50,8 +50,6 @@ impl LabelMode {
 /// The label for one mode.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LabelContent {
-    /// A light simulator runs (the Swift app filled the fallback paw then).
-    pub filled: bool,
     /// Text after the tiger.
     pub text: Option<String>,
     /// The tooltip, and what VoiceOver would read.
@@ -83,7 +81,7 @@ pub fn content(running_light: usize, savings: Option<&Savings>, using: Option<u6
     if let Some(b) = using.filter(|b| *b > 0) {
         description += &format!("; simulators use {} now", bytes::short(b));
     }
-    LabelContent { filled: running_light > 0, text, description }
+    LabelContent { text, description }
 }
 
 #[cfg(test)]
@@ -109,7 +107,6 @@ mod tests {
     fn saved_mode() {
         let c = content(2, Some(&savings(3949)), None, LabelMode::Saved);
         assert_eq!(c.text.as_deref(), Some("3.9 GB"));
-        assert!(c.filled);
         assert_eq!(c.description, "fast-ios, about 3.9 GB saved by 2 light simulators");
         // Nothing saved yet: the tiger alone.
         assert_eq!(content(1, Some(&savings(0)), None, LabelMode::Saved).text, None);
@@ -139,7 +136,6 @@ mod tests {
     fn icon_mode_and_idle() {
         assert_eq!(content(3, Some(&savings(100)), None, LabelMode::Icon).text, None);
         let idle = content(0, None, None, LabelMode::Saved);
-        assert!(!idle.filled);
         assert_eq!(idle.description, "fast-ios, no light simulators running");
     }
 

@@ -109,8 +109,6 @@ mod tests {
         assert_eq!(a, vec![255, 0, 0], "{a:?}");
         let a = alpha_at(symbols::TRIANGLE_LIGHT, &[(12., 11.), (12., 20.98), (12., 15.)]);
         assert!(a[0] > 128 && a[1] > 64 && a[2] == 0, "{a:?}");
-        let a = alpha_at(crate::tiger::PAW_SVG, &[(12., 17.), (9.3, 5.6), (12., 1.)]);
-        assert!(a[0] == 255 && a[1] == 255 && a[2] == 0, "{a:?}");
     }
 
     #[test]

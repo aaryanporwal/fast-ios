@@ -136,9 +136,8 @@ Status item and popup:
 1. The tiger shows in the menu bar as a template image (black on a light menu
    bar, white on dark), crisp on Retina; in "Memory Saved" mode the figure
    follows it in the menu bar font with steady digits. A `cargo run` build
-   (no app bundle) shows the SF Symbol `pawprint` instead, filled while a
-   light simulator runs, and the same paw in the panel's switch row, as the
-   Swift app did when run outside its bundle.
+   (no app bundle) shows the same tiger, in the menu bar and in the panel's
+   switch row.
 2. Clicking the tiger opens the panel directly under it, centred, 6 pt below
    the bottom of the menu bar (not of the shorter button), with rounded
    corners, a hairline border and a shadow that follows the corners. The
