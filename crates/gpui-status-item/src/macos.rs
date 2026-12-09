@@ -169,7 +169,20 @@ impl StatusItem {
         // It stays while the person does other things; the app closes it.
         popover.setBehavior(NSPopoverBehavior::ApplicationDefined);
         popover.setAnimates(true);
-        popover.showRelativeToRect_ofView_preferredEdge(button.bounds(), &button, NSRectEdge::MinY);
+        // Point at the image, not the middle of the whole button: with a text
+        // label beside it, the middle is somewhere in the text.
+        let bounds = button.bounds();
+        let target = match (button.image(), button.cell()) {
+            (Some(_), Some(cell)) => {
+                let image = cell.imageRectForBounds(bounds);
+                NSRect::new(
+                    NSPoint::new(image.origin.x, bounds.origin.y),
+                    NSSize::new(image.size.width, bounds.size.height),
+                )
+            }
+            _ => bounds,
+        };
+        popover.showRelativeToRect_ofView_preferredEdge(target, &button, NSRectEdge::MinY);
         *self.hint.borrow_mut() = Some(popover);
     }
 
