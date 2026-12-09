@@ -399,7 +399,7 @@ pub fn read_memory_notice() -> Option<Banner> {
     let n: fios_core::model::MemoryNotice =
         fios_host::fsx::read_json(&fios_host::paths::state_file("memory-notice.json"))?;
     let fresh = (chrono::Utc::now() - n.updated_at).num_seconds() <= 20;
-    (n.active && fresh).then(|| Banner { title: n.title, detail: n.detail })
+    (n.active && fresh).then_some(Banner { title: n.title, detail: n.detail })
 }
 
 /// Shows the low-memory notice while agents wait for a simulator, so a

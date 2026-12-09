@@ -88,6 +88,7 @@ fn build() -> Vec<ToolSpec> {
         ("maxPressure", Str),
         ("waitForMemory", Str),
         ("timeout", Str),
+        ("environment", Str),
         ds,
     ];
     run_args.extend(CACHE_ARGS);
@@ -128,6 +129,8 @@ fn build() -> Vec<ToolSpec> {
                 ("reserveMb", Integer),
                 ("maxPressure", Str),
                 ("allowExisting", Boolean),
+                ("udid", Str),
+                ("environment", Str),
                 ds,
             ],
             &[],

@@ -865,3 +865,13 @@ async fn a_simulator_signed_in_to_the_environment_is_preferred_and_reused() {
     )
     .await;
 }
+
+#[tokio::test]
+async fn a_running_template_is_shut_down_to_free_memory() {
+    let _g = fresh().await;
+    let sim = fake();
+    let udid = sim.add_device("fast-ios-template-ios-27-0-iphone-18-pro", "Booted");
+    let actions = sim.run(crate::reclaim::stop_idle_templates(&|_| {})).await;
+    assert_eq!(actions.len(), 1, "{actions:?}");
+    assert_eq!(sim.device(&udid).unwrap().state, "Shutdown");
+}

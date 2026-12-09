@@ -143,7 +143,33 @@ pub async fn run(policy: &AdmissionPolicy, memory: &MemoryStatus, log: crate::Lo
         };
         actions.push(format!("shut down idle simulator {name} ({why})"));
     }
+    actions.extend(stop_idle_templates(log).await);
     actions.extend(stop_stale_processes(log));
+    actions
+}
+
+/// Shuts down light templates left running: nobody leases a template, so a
+/// running one only holds memory (new simulators are cloned from it shut
+/// down anyway). One still being built is left alone.
+pub async fn stop_idle_templates(log: crate::Log<'_>) -> Vec<String> {
+    let Ok(devices) = fios_sim::simctl::list_devices().await else { return Vec::new() };
+    let building: Vec<String> = crate::templates::list()
+        .into_iter()
+        .filter(|t| !t.ready && t.builder.as_ref().is_some_and(process::is_alive))
+        .map(|t| t.udid)
+        .collect();
+    let leased = crate::store::read_only();
+    let mut actions = Vec::new();
+    for d in devices.iter().filter(|d| {
+        d.is_booted()
+            && d.name.starts_with(crate::templates::PREFIX)
+            && !building.contains(&d.udid)
+            && !leased.contains_key(&d.udid)
+    }) {
+        log(&format!("Freeing memory: shutting down light template {}, which nobody uses while it runs.", d.name));
+        let _ = fios_sim::simctl::shutdown_and_wait(&d.udid).await;
+        actions.push(format!("shut down the running light template {}", d.name));
+    }
     actions
 }
 
