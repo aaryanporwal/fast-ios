@@ -566,6 +566,28 @@ impl BarModel {
         }
     }
 
+    /// Light simulators run and are measured, but nothing is saved: their
+    /// full size is not known on this Mac (the built-in estimate is smaller
+    /// than what they use now), so the header shows only what they use.
+    /// None while anything else needs saying (a simulator running full, an
+    /// action in progress, memory not read yet).
+    pub fn in_use_only(&self) -> Option<u64> {
+        let light = self.running_light();
+        let quiet = self.busy.is_empty() && self.running_full().is_empty() && self.turning_light().is_empty();
+        if !quiet || light.is_empty() || light.iter().all(|r| r.memory.is_none()) {
+            return None;
+        }
+        self.using_now()
+    }
+
+    /// "1 light simulator running.": the line under the in-use figure.
+    pub fn in_use_detail(&self) -> String {
+        match self.running_light().len() {
+            1 => "1 light simulator running.".into(),
+            n => format!("{n} light simulators running."),
+        }
+    }
+
     fn idle_reason(&self) -> Option<String> {
         if let Some(row) = self.turning_light().first() {
             return Some(format!(
@@ -1202,6 +1224,22 @@ mod tests {
         let udid = m.rows[0].udid.clone();
         m.begin(ActionId(1), &udid, "Stopping.".into(), "f".into());
         assert_eq!(m.idle_detail(), "iPhone 18 Pro: Stopping.");
+    }
+
+    #[test]
+    fn light_without_a_full_size_shows_what_is_in_use() {
+        let mut m = model(Fixture::Sample);
+        m.savings = None;
+        let light: Vec<String> = m.running_light().iter().map(|r| r.udid.clone()).collect();
+        m.rows.retain(|r| !r.is_booted() || light.contains(&r.udid));
+        m.booted_when_started.clear();
+        assert!(!light.is_empty());
+        assert_eq!(m.in_use_only(), m.using_now());
+        assert!(m.in_use_only().is_some());
+        assert!(m.in_use_detail().contains("light simulator"));
+        // Measuring, or a simulator running full, still says so instead.
+        assert_eq!(model(Fixture::Measuring).in_use_only(), None);
+        assert_eq!(model(Fixture::TurningFull).in_use_only(), None);
     }
 
     #[test]

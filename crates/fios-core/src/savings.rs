@@ -157,17 +157,21 @@ impl Saving {
     }
 }
 
-/// The saving of a running light simulator; None for anything else.
+/// The saving of a running light simulator; None for anything else, and
+/// None when its full size is not known on this Mac: the estimate comes
+/// from another Mac and another iOS version, so a light simulator already
+/// using more than it shows the estimate is wrong here, and full minus now
+/// would read as nothing saved.
 pub fn saving_for(o: &Observation, store: &BaselineStore, now: Date) -> Option<Saving> {
     if !o.is_booted || !o.is_running_light(now) {
         return None;
     }
     let m = o.measurement?;
-    Some(Saving {
-        current: m.bytes,
-        baseline: store.baseline(&o.udid, &o.runtime, o.device_type.as_deref()),
-        settling: o.is_settling(),
-    })
+    let baseline = store.baseline(&o.udid, &o.runtime, o.device_type.as_deref());
+    if !baseline.is_measured() && m.bytes >= baseline.bytes {
+        return None;
+    }
+    Some(Saving { current: m.bytes, baseline, settling: o.is_settling() })
 }
 
 /// Savings added up; the total's source is the weakest one in it.
@@ -303,7 +307,7 @@ impl Summary {
         }
         let using = format!("Simulators use {} now", gb(self.using));
         if self.saved() <= 0 {
-            return format!("{using}; fast-ios saves nothing yet (none runs light, no lanes).");
+            return format!("{using}.");
         }
         let mut parts = Vec::new();
         if let Some(t) = self.light.filter(|t| t.saved > 0) {
@@ -589,6 +593,27 @@ mod tests {
     }
 
     #[test]
+    fn an_estimate_below_what_light_uses_is_no_saving() {
+        let mut light = obs(true, Some(400.0));
+        light.live_disabled = Some(["com.apple.assetsd".to_string()].into());
+        light.measurement = Some(SimMeasurement { processes: 76, bytes: 8_638 * 1_048_576 });
+        assert!(saving_for(&light, &BaselineStore::default(), now()).is_none(), "not 0 MB saved: unknown");
+        // A real measurement on this Mac still counts, even when light is no smaller.
+        let mut store = BaselineStore::default();
+        store.entries.insert(
+            "U".into(),
+            BaselineEntry {
+                bytes: 8_000 * 1_048_576,
+                processes: 200,
+                runtime: "rt".into(),
+                device_type: Some("dt".into()),
+                measured_at: now(),
+            },
+        );
+        assert_eq!(saving_for(&light, &store, now()).unwrap().saved(), 0);
+    }
+
+    #[test]
     fn lanes_spare_all_but_one_simulator() {
         let mb = 1_048_576;
         let host = LaneHost { udid: "U".into(), lanes: 4, lane_bytes: 120 * mb, simulator_bytes: Some(3_070 * mb) };
@@ -619,10 +644,7 @@ mod tests {
     fn summary_sentences() {
         assert_eq!(Summary::default().sentence(), "No simulators running, so nothing to save right now.");
         let full = summarize(&[Some(9_919 * 1_048_576)], None, &[]);
-        assert_eq!(
-            full.sentence(),
-            "Simulators use 9.7 GB now; fast-ios saves nothing yet (none runs light, no lanes)."
-        );
+        assert_eq!(full.sentence(), "Simulators use 9.7 GB now.");
         let t = Total {
             saved: 2_000 * 1_048_576,
             current: 845 * 1_048_576,

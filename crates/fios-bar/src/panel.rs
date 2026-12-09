@@ -282,8 +282,8 @@ fn keep_light_row(p: &Palette, keep_light: &KeepLight, model: &BarModel, cx: &mu
 
 impl PanelView {
     fn savings_header(&mut self, p: &Palette, model: &BarModel, cx: &mut Context<'_, Self>) -> AnyElement {
-        let content = match model.savings {
-            Some(s) => {
+        let content = match (model.savings, model.in_use_only()) {
+            (Some(s), _) => {
                 let basis_label = if s.is_estimate() { "Estimate" } else { "Measured" };
                 let toggle = cx.listener(|this, _, _, cx| {
                     this.show_basis = !this.show_basis;
@@ -342,7 +342,19 @@ impl PanelView {
                         )
                     })
             }
-            None => v_flex()
+            // Light, but no full size known on this Mac to compare with:
+            // show what is in use, not "0 MB saved".
+            (None, Some(using)) => v_flex()
+                .gap(px(10.))
+                .child(
+                    h_flex()
+                        .items_end()
+                        .gap(px(6.))
+                        .child(widgets::label(p, text::HERO, FontWeight::SEMIBOLD, bytes::short(using)))
+                        .child(div().pb(px(4.)).child(secondary(p, text::TITLE3, "in use"))),
+                )
+                .child(secondary(p, text::CALLOUT, model.in_use_detail())),
+            (None, None) => v_flex()
                 .gap(px(10.))
                 .child(widgets::label(p, text::TITLE3, FontWeight::SEMIBOLD, model.idle_title()))
                 .child(secondary(p, text::CALLOUT, model.idle_detail())),
