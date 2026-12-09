@@ -676,9 +676,11 @@ async fn lease_once(req: &LeaseRequest, log: Log<'_>) -> Result<LeaseResult, Att
                 }
                 // Say why and for how long at once, then about every 20 s.
                 let limit = duration(wait);
-                if detail != last_wait {
+                // A new reason gets the full sentence; the details (MB free, time
+                // left on a lease) change every second and go in the progress line.
+                if reason != last_wait {
                     say(&wait_sentence(&reason, &detail, &memory, &req.policy, position, waiting, &reclaimed, wait));
-                    last_wait = detail;
+                    last_wait = reason.clone();
                     last_progress = Some(clock::now());
                 } else if last_progress.is_none_or(|t| seconds_since(t) >= PROGRESS_EVERY) {
                     let tail = if reason == "memory" { String::new() } else { format!("; {detail}") };

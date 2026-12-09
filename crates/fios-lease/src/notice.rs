@@ -65,7 +65,7 @@ pub fn compose(state: &LeaseState, memory: &MemoryStatus, actions: &[String], no
     } else if n > 0 {
         format!("{agents} waiting for a simulator")
     } else {
-        "Simulators are available again".to_string()
+        "No agent is waiting for a simulator".to_string()
     };
     let who: Vec<String> = waiting
         .iter()
