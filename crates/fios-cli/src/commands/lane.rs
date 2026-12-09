@@ -109,9 +109,12 @@ fn tool_call(sub: &str, rest: &[String], f: &args::Parsed) -> Result<(&'static s
             "lane_stop"
         }
         other => {
-            return Err(FiosError::usage(format!(
-                "lane has no subcommand {other}: use start, list, shot, tree, tap, type or stop"
-            )));
+            let close = crate::suggest::similar(other, ["start", "list", "shot", "tree", "tap", "type", "stop"]);
+            let hint = match close.as_slice() {
+                [] => ": use start, list, shot, tree, tap, type or stop".to_string(),
+                close => format!(".{}", crate::suggest::did_you_mean(close)),
+            };
+            return Err(FiosError::usage(format!("lane has no subcommand {other}{hint}")));
         }
     };
     Ok((tool, a))

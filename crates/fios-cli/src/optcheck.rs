@@ -109,11 +109,14 @@ pub fn message(bad: &Unknown) -> String {
             None => {}
         }
     }
+    let known = if bad.command.is_empty() { global() } else { accepted(&bad.command).unwrap_or_else(global) };
+    let close = crate::suggest::similar(&bad.option, known.keys().map(String::as_str).filter(|f| f.starts_with("--")));
+    let did_you_mean = crate::suggest::did_you_mean(&close);
     if bad.command.is_empty() {
-        format!("fast-ios has no option {}. Nothing was changed. See `fast-ios help`.", bad.option)
+        format!("fast-ios has no option {}.{did_you_mean} Nothing was changed. See `fast-ios help`.", bad.option)
     } else {
         format!(
-            "fast-ios {} has no option {}. Nothing was changed. See `fast-ios {} --help` for its options.",
+            "fast-ios {} has no option {}.{did_you_mean} Nothing was changed. See `fast-ios {} --help` for its options.",
             bad.command, bad.option, bad.command
         )
     }
@@ -133,6 +136,8 @@ mod tests {
         let bad = check(&["on", "--nope"]).unwrap();
         assert_eq!(bad, Unknown { command: "on".into(), option: "--nope".into() });
         assert!(message(&bad).starts_with("fast-ios on has no option --nope. Nothing was changed."));
+        let typo = check(&["on", "--dryrun"]).unwrap();
+        assert!(message(&typo).starts_with("fast-ios on has no option --dryrun. Did you mean --dry-run? Nothing"));
         let eq = check(&["on", "--dry-run=1"]).unwrap();
         assert_eq!(message(&eq), "`--dry-run` takes no value: write just `--dry-run`. Nothing was changed.");
         let eq = check(&["run", "--app=x"]).unwrap();

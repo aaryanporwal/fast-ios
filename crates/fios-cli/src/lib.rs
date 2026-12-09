@@ -16,6 +16,7 @@ pub mod optcheck;
 pub mod output;
 pub mod spec;
 pub mod style;
+pub mod suggest;
 pub mod tools;
 pub mod usage;
 

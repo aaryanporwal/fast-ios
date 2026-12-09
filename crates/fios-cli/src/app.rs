@@ -59,6 +59,11 @@ async fn run_and_report(mut ctx: Ctx) -> i32 {
 /// Runs the command line; returns the exit status of a command that
 /// finished (it printed its own output), or the error to report.
 pub async fn run(ctx: &mut Ctx) -> Result<i32> {
+    // An alias (`upgrade`) runs its command (`update`) from here on.
+    if let Some(i) = command_index(&ctx.argv) {
+        let real = crate::suggest::resolve_alias(&ctx.argv[i]).to_string();
+        ctx.argv[i] = real;
+    }
     let mut raw = ctx.argv.clone();
     // An unknown option stops everything before anything runs.
     if let Some(bad) = optcheck::first_unknown(&raw) {
@@ -103,7 +108,11 @@ pub async fn run(ctx: &mut Ctx) -> Result<i32> {
     let has_flag = |f: &str| scan.flags.iter().any(|w| w == f);
 
     // `fast-ios <command> --help` and `fast-ios help <command>`.
-    let help_target = if command == "help" { rest.first().cloned().unwrap_or_default() } else { command.clone() };
+    let help_target = if command == "help" {
+        rest.first().map(|w| crate::suggest::resolve_alias(w).to_string()).unwrap_or_default()
+    } else {
+        command.clone()
+    };
     let wants_help = command == "help" || has_flag("--help") || raw.iter().any(|w| w == "-h");
     if wants_help && let Some(spec) = spec::find(&help_target).or_else(|| hidden::find(&help_target)) {
         output::line(help::command_help(spec, style::out()));
@@ -184,14 +193,28 @@ pub async fn run(ctx: &mut Ctx) -> Result<i32> {
             Ok(exit::OK)
         }
         _ => {
-            let prefix: String = command.chars().take(2).collect();
-            let close: Vec<&str> =
-                spec::commands().iter().map(|c| c.name).filter(|n| n.starts_with(prefix.as_str())).collect();
-            let did_you_mean =
-                if close.is_empty() { String::new() } else { format!(". Did you mean {}?", close.join(" or ")) };
-            Err(errors::usage(ctx, &format!("unknown command {command}{did_you_mean}")))
+            let close = crate::suggest::similar(&command, spec::commands().iter().map(|c| c.name));
+            let stop = if close.is_empty() { "" } else { "." };
+            let did_you_mean = crate::suggest::did_you_mean(&close);
+            Err(errors::usage(ctx, &format!("unknown command {command}{stop}{did_you_mean}")))
         }
     }
+}
+
+/// Where the command word is: the first word that is not an option or the
+/// value of `--set`.
+fn command_index(words: &[String]) -> Option<usize> {
+    let mut i = 0;
+    while i < words.len() {
+        if words[i] == "--set" {
+            i += 2;
+        } else if words[i].starts_with('-') {
+            i += 1;
+        } else {
+            return Some(i);
+        }
+    }
+    None
 }
 
 /// `--json` for a command with an MCP tool: the tool's arguments from the

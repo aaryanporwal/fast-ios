@@ -64,6 +64,11 @@ fn unknown_command_suggests_close_ones() {
     let r = run(&["sl"]);
     assert_eq!(r.status, 64);
     assert_eq!(r.err, "fast-ios: unknown command sl. Did you mean slim? See `fast-ios help`.\n");
+    let r = run(&["staus"]);
+    assert_eq!(r.err, "fast-ios: unknown command staus. Did you mean status? See `fast-ios help`.\n");
+    let r = run(&["on", "--dryrun"]);
+    assert_eq!(r.status, 64);
+    assert!(r.err.contains("has no option --dryrun. Did you mean --dry-run? Nothing was changed."), "{}", r.err);
     let r = run(&["zzz", "--json"]);
     assert_eq!(r.status, 64);
     let j: serde_json::Value = serde_json::from_str(&r.out).unwrap();
@@ -248,4 +253,13 @@ fn lease_and_run_stop_within_seconds_when_memory_is_short() {
     assert!(lease.out.contains("\"reason\" : \"memory\""));
     assert!(lease.out.contains("\"message\" : \"No simulator was started: "));
     assert!(lease.out.contains("--wait-for-memory 5m"));
+}
+
+#[test]
+fn aliases_run_their_command() {
+    let r = run(&["upgrade", "--help"]);
+    assert_eq!(r.status, 0, "{}", r.err);
+    assert_eq!(r.out, run(&["update", "--help"]).out);
+    assert_eq!(run(&["help", "upgrade"]).out, r.out);
+    assert_eq!(run(&["screenshot", "--help"]).out, run(&["shot", "--help"]).out);
 }

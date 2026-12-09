@@ -89,8 +89,9 @@ pub fn command(ctx: &Ctx, positional: &[String]) -> Result<i32> {
         Some("on") => fios_analytics::set_enabled(true).map_err(|e| FiosError::internal(e.to_string()))?,
         Some("off") => fios_analytics::set_enabled(false).map_err(|e| FiosError::internal(e.to_string()))?,
         Some(other) => {
+            let did_you_mean = crate::suggest::did_you_mean(&crate::suggest::similar(other, ["on", "off", "status"]));
             return Err(FiosError::usage(format!(
-                "analytics takes on, off or status, not {other}. Nothing was changed."
+                "analytics takes on, off or status, not {other}.{did_you_mean} Nothing was changed."
             )));
         }
     }

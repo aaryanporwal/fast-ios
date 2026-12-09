@@ -29,6 +29,7 @@ fios-analytics.workspace = true
 clap = { workspace = true, features = ["string"] }
 anstream.workspace = true
 anstyle.workspace = true
+strsim.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
