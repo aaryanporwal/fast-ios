@@ -140,7 +140,8 @@ pub fn status_lines(rows: &[StatusRow], verbose: bool, s: Styler) -> Vec<String>
             })
             .unwrap_or_default();
         let udid = if verbose { s.dim(&d.udid) } else { String::new() };
-        let parts = [d.name.clone(), s.dim(&d.runtime_name), running, light, profile, memory, udid];
+        let holder = if d.holder.is_empty() { String::new() } else { s.dim(&d.holder) };
+        let parts = [d.name.clone(), s.dim(&d.runtime_name), running, light, holder, profile, memory, udid];
         let kept: Vec<String> = parts.into_iter().filter(|p| !p.is_empty()).collect();
         out.push(kept.join(&s.dim(" · ")));
     }
@@ -150,6 +151,9 @@ pub fn status_lines(rows: &[StatusRow], verbose: bool, s: Styler) -> Vec<String>
 pub async fn status(ctx: &Ctx, verbose: bool) -> Result<i32> {
     let rows = engine::status_rows(ctx).await?;
     output::lines(status_lines(&rows, verbose, style::out()));
+    let (_, leases) =
+        engine::scoped(ctx, async { Ok::<_, fios_core::FiosError>(fios_lease::status::snapshot()) }).await?;
+    output::lines(fios_lease::status::queue_lines(&leases));
     if rows.iter().any(|r| r.booted)
         && let Some(v) = engine::savings(ctx).await
     {
@@ -352,6 +356,7 @@ mod tests {
             disabled_count: 3,
             profile_name: None,
             memory: Some((800 * 1_048_576, 90)),
+            holder: String::new(),
         };
         assert_eq!(
             status_lines(std::slice::from_ref(&row), false, Styler::PLAIN),

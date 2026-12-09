@@ -256,6 +256,12 @@ fn status_without_savings() -> Value {
                         ("profileName", nullable("string")),
                         ("processes", nullable("integer")),
                         ("memoryBytes", nullable("integer")),
+                        ("lease", nullable_object(status_lease())),
+                        ("environment", nullable_d("string", "App environment it is recorded as signed in to.")),
+                        (
+                            "idleSeconds",
+                            nullable_d("integer", "Pool simulators nobody holds: seconds since the last lease ended."),
+                        ),
                     ],
                     &[
                         "udid",
@@ -272,9 +278,52 @@ fn status_without_savings() -> Value {
                     ],
                 )),
             ),
+            ("memory", nullable_object(memory())),
+            ("queue", array_d(queued_request(), "Requests waiting for a simulator, first in line first.")),
+            (
+                "notice",
+                nullable_object(object(
+                    &[("title", string()), ("detail", string_d("What fast-ios is doing about it."))],
+                    &["title", "detail"],
+                )),
+            ),
         ],
         &["schemaVersion", "deviceSet", "simulators"],
     )
+}
+
+fn status_lease() -> Value {
+    object(
+        &[
+            ("owner", string_d("The session or process that holds it.")),
+            ("ownerPid", nullable("integer")),
+            ("status", string_d("preparing or ready")),
+            ("leasedAt", string()),
+            ("heldSeconds", integer()),
+            ("expiresAt", string()),
+            ("remainingSeconds", integer()),
+        ],
+        &["owner", "ownerPid", "status", "leasedAt", "heldSeconds", "expiresAt", "remainingSeconds"],
+    )
+}
+
+fn queued_request() -> Value {
+    object(
+        &[
+            ("position", integer_d("1 for the first in line.")),
+            ("owner", string()),
+            ("waitingSeconds", integer()),
+            ("waitingFor", nullable_d("string", "memory, queue or held")),
+            ("detail", nullable("string")),
+            ("udid", nullable_d("string", "A specific simulator asked for.")),
+            ("environment", nullable("string")),
+        ],
+        &["position", "owner", "waitingSeconds", "waitingFor", "detail", "udid", "environment"],
+    )
+}
+
+fn reclaimed() -> Value {
+    array_d(string(), "What fast-ios did to free memory while this request waited.")
 }
 
 pub fn profile() -> Value {
@@ -414,9 +463,17 @@ fn lease_without_savings() -> Value {
             ("cloned", boolean_d("Copied from a light template (skips first-start setup).")),
             ("replaced", replaced()),
             ("message", nullable_d("string", "Refused: the outcome and why, in one sentence.")),
-            ("reason", nullable_d("string", "memory or queue")),
+            ("reason", nullable_d("string", "memory, queue, or held (the simulator asked for stayed held)")),
             ("detail", nullable("string")),
             ("queuePosition", nullable("integer")),
+            ("environment", nullable_d("string", "App environment the simulator is recorded as signed in to.")),
+            (
+                "environmentMatched",
+                boolean_d(
+                    "Already signed in to the requested environment; false: sign in, and later requests reuse it.",
+                ),
+            ),
+            ("reclaimed", reclaimed()),
             ("memory", nullable_object(memory())),
             ("policy", nullable_object(policy())),
             (
@@ -652,6 +709,8 @@ fn run_without_savings() -> Value {
             ("cloned", boolean_d("The leased simulator was copied from a light template.")),
             ("replaced", replaced()),
             ("appCache", app_cache()),
+            ("environment", nullable_d("string", "App environment the simulator is recorded as signed in to.")),
+            ("environmentMatched", boolean_d("Already signed in to the requested environment.")),
             (
                 "seconds",
                 object(

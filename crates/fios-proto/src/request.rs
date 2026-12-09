@@ -189,6 +189,12 @@ pub struct LeaseAcquireParams {
     /// Also lease shut-down simulators fast-ios did not create.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub allow_existing: bool,
+    /// Lease this simulator (UDID or name); wait while someone holds it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub udid: Option<String>,
+    /// Prefer one signed in to this app environment ("staging").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_set: Option<String>,
 }
@@ -330,6 +336,9 @@ pub struct RunParams {
     pub max_pressure: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wait_seconds: Option<u64>,
+    /// Prefer a simulator signed in to this app environment ("staging").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_set: Option<String>,
     /// The app cache: what to build on a miss, and the fingerprint.

@@ -64,6 +64,9 @@ pub async fn status() -> Result<StatusOutput, FiosError> {
                     .or_else(|| (off > 0).then(|| "set outside fast-ios".to_string())),
                 processes: m.map(|m| m.processes),
                 memory_bytes: m.map(|m| m.bytes),
+                lease: None,
+                environment: None,
+                idle_seconds: None,
             }
         })
         .collect();

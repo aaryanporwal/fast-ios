@@ -234,6 +234,7 @@ mod tests {
             adopted,
             draining,
             idle_since: if released { Some(t) } else { None },
+            environment: None,
         }
     }
     fn free(udid: &str, minutes: f64) -> PoolDevice {

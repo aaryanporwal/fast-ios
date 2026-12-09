@@ -69,6 +69,56 @@ pub struct SimulatorStatus {
     pub processes: Option<usize>,
     /// Booted simulators only: summed phys_footprint (top's MEM column), bytes.
     pub memory_bytes: Option<i64>,
+    /// Who holds it from the fast-ios pool, or null when nobody does.
+    pub lease: Option<SimulatorLease>,
+    /// The app environment it is recorded as signed in to ("staging").
+    pub environment: Option<String>,
+    /// Pool simulators nobody holds: seconds since the last lease ended.
+    pub idle_seconds: Option<i64>,
+}
+
+/// A lease, as `status` shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SimulatorLease {
+    /// The session or process that holds it ("Claude · Fix login").
+    pub owner: String,
+    pub owner_pid: Option<i64>,
+    /// "preparing" or "ready".
+    pub status: String,
+    /// ISO 8601.
+    pub leased_at: String,
+    /// Seconds since it was leased.
+    pub held_seconds: i64,
+    /// ISO 8601: when it is released unless renewed or released earlier.
+    pub expires_at: String,
+    pub remaining_seconds: i64,
+}
+
+/// A request waiting for a simulator, as `status` shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct QueuedRequest {
+    /// 1 for the first in line.
+    pub position: i64,
+    pub owner: String,
+    pub waiting_seconds: i64,
+    /// "memory", "queue" or "held"; null while it is still deciding.
+    pub waiting_for: Option<String>,
+    /// Why it waits, in words.
+    pub detail: Option<String>,
+    /// A specific simulator asked for.
+    pub udid: Option<String>,
+    /// The signed-in environment asked for.
+    pub environment: Option<String>,
+}
+
+/// What fast-ios is doing about low memory, while requests wait.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct StatusNotice {
+    pub title: String,
+    pub detail: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -78,11 +128,17 @@ pub struct StatusOutput {
     /// The custom device set, or null for the default set.
     pub device_set: Option<String>,
     pub simulators: Vec<SimulatorStatus>,
+    /// The Mac's memory now.
+    pub memory: Option<crate::model::MemoryStatus>,
+    /// Requests waiting for a simulator, first in line first.
+    pub queue: Vec<QueuedRequest>,
+    /// Set while requests wait: why, and what fast-ios is doing about it.
+    pub notice: Option<StatusNotice>,
 }
 
 impl StatusOutput {
     pub fn new(device_set: Option<String>, simulators: Vec<SimulatorStatus>) -> Self {
-        Self { schema_version: SCHEMA_VERSION, device_set, simulators }
+        Self { schema_version: SCHEMA_VERSION, device_set, simulators, memory: None, queue: Vec::new(), notice: None }
     }
 }
 

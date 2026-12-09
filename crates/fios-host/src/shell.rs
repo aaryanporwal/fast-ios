@@ -135,6 +135,12 @@ pub fn current() -> Arc<dyn Spawner> {
     SPAWNER.try_with(Arc::clone).unwrap_or_else(|_| Arc::new(RealSpawner))
 }
 
+/// True inside [`with_spawner`]: a test's fake Mac answers, so code that
+/// acts on the real host outside [`run`] (signals, notifications) holds back.
+pub fn is_faked() -> bool {
+    SPAWNER.try_with(|_| ()).is_ok()
+}
+
 /// Runs `fut` with `spawner` answering every [`run`] inside it.
 pub async fn with_spawner<F: Future>(spawner: Arc<dyn Spawner>, fut: F) -> F::Output {
     SPAWNER.scope(spawner, fut).await

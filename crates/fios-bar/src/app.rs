@@ -390,6 +390,39 @@ fn relaunch(bar: &Bar, app: &std::path::Path, cx: &mut App) {
     }
 }
 
+/// How often the bar looks for a low-memory notice.
+const NOTICE_EVERY: Duration = Duration::from_secs(2);
+
+/// The low-memory notice waiting requests write, while it is live: active
+/// and rewritten in the last 20 seconds.
+pub fn read_memory_notice() -> Option<Banner> {
+    let n: fios_core::model::MemoryNotice =
+        fios_host::fsx::read_json(&fios_host::paths::state_file("memory-notice.json"))?;
+    let fresh = (chrono::Utc::now() - n.updated_at).num_seconds() <= 20;
+    (n.active && fresh).then(|| Banner { title: n.title, detail: n.detail })
+}
+
+/// Shows the low-memory notice while agents wait for a simulator, so a
+/// slow screenshot is never a mystery.
+fn schedule_memory_notice(bar: &Bar, cx: &mut App) {
+    let bar = bar.clone();
+    cx.spawn(async move |cx| {
+        loop {
+            cx.background_executor().timer(NOTICE_EVERY).await;
+            let notice = read_memory_notice();
+            cx.update(|cx| {
+                if bar.model.read(cx).memory_notice != notice {
+                    bar.model.update(cx, |m, cx| {
+                        m.memory_notice = notice;
+                        cx.notify();
+                    });
+                }
+            });
+        }
+    })
+    .detach();
+}
+
 /// How long after launch the first update check runs, and how often after.
 const FIRST_UPDATE_CHECK: Duration = Duration::from_secs(20);
 const UPDATE_CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
@@ -492,6 +525,9 @@ fn start(options: LaunchOptions, cx: &mut App) {
     // Fixtures check only when asked (FASTIOS_LATEST_VERSION shows an update).
     if options.fixture.is_none() || std::env::var_os("FASTIOS_LATEST_VERSION").is_some() {
         schedule_update_checks(&bar, cx);
+    }
+    if options.fixture.is_none() {
+        schedule_memory_notice(&bar, cx);
     }
 
     status::init(cx);

@@ -446,18 +446,25 @@ impl Engine for FiosEngine {
         if own_set && !p.refresh && cx.world_handle().scans() > 0 {
             let world = cx.world();
             let measured = self.state().measured.clone();
-            let out = outputs::status_from_world(
+            let mut out = outputs::status_from_world(
                 self.inner.device_set.clone(),
                 &world.simulators,
                 &state_store::load(),
                 &measured,
             );
+            fios_lease::status::annotate(&mut out);
             return output(&out);
         }
         if p.refresh {
             cx.request_refresh();
         }
-        let out = self.scoped(p.device_set.as_deref(), sim_commands::status()).await?;
+        let out = self
+            .scoped(p.device_set.as_deref(), async {
+                let mut out = sim_commands::status().await?;
+                fios_lease::status::annotate(&mut out);
+                Ok::<_, FiosError>(out)
+            })
+            .await?;
         output(&out)
     }
 
@@ -506,6 +513,8 @@ impl Engine for FiosEngine {
             reserve_mb: p.reserve_mb,
             max_pressure: p.max_pressure.clone(),
             allow_existing: p.allow_existing,
+            udid: p.udid.clone(),
+            environment: p.environment.clone(),
         };
         let work = Work::begin(&self.inner);
         let say = |l: &str| cx.say(l);
@@ -732,6 +741,7 @@ impl Engine for FiosEngine {
             wait_for_memory: p.wait_seconds.map(seconds),
             timeout: None,
             cache: cache_input(&p.cache),
+            environment: p.environment.clone(),
         };
         let request = run_op::run_request(&input)?;
         let work = Work::begin(&self.inner);

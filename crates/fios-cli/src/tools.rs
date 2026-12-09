@@ -239,7 +239,11 @@ pub fn cli_arguments(tool: &ToolSpec, words: &[String]) -> Result<Map<String, Va
         if w == "--json" {
             continue;
         }
-        let key = camel_case(&w[2..]);
+        // `--env staging` is short for `--environment staging`.
+        let key = match camel_case(&w[2..]).as_str() {
+            "env" => "environment".to_string(),
+            k => k.to_string(),
+        };
         let Some(kind) = tool.arg(&key) else {
             return Err(FiosError::usage(format!("{} has no option {w}.", tool.name)));
         };

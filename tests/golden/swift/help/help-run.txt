@@ -12,13 +12,16 @@ the project's fingerprint and reuses the stored app when it matches (Expo:
 native code only, so JavaScript changes still match), so a worktree with
 unchanged native code skips the compile. A new simulator starts only while the
 Mac has memory for it. When memory pressure is above normal, or too little
-memory is free, run stops within seconds with exit code 2: it says why, lists
-the running simulators (name, UDID, memory, who holds it, which apps run) and
-the largest apps, and gives the choices: reuse a running simulator
-(--simulator), start anyway (--max-pressure warning), or shut one down.
---wait-for-memory waits instead. With --json the error code is
-memory_pressure. The lease ends after --ttl, when the calling process exits,
-or with `fast-ios release <udid>`.
+memory is free, run frees what it can (idle pool simulators, Metro and
+xcodebuild left by agents that exited) and waits in a first-come line for
+memory or a released simulator, up to 5 minutes (--wait-for-memory; 0 stops at
+once), saying why about every 20 s. If memory stays short it stops with exit
+code 2: it says why, lists the running simulators (name, UDID, memory, who
+holds it, which apps run) and the largest apps, and gives the choices: reuse a
+running simulator (--simulator), start anyway (--max-pressure warning), or
+shut one down. With --json the error code is memory_pressure. The lease ends
+after --ttl, when the calling process exits, or with `fast-ios release
+<udid>`.
 
 OPTIONS
   --app <app|folder>               Built .app, DerivedData folder, Build/Products or project folder.
@@ -29,10 +32,11 @@ OPTIONS
   --device-type <id|name>          Device type. Default: newest iPhone Pro.
   --ttl <duration>                 Lease length: 90s, 30m, 2h. Default 30m.
   --simulator <udid>               Use this simulator instead of leasing (one you created).
+  --env <name>                     Prefer a simulator already signed in to this app environment, such as staging, and record the one used as signed in to it.
   --no-launch                      Install only.
   --headless                       Do not open the Simulator window. Always headless with --json or when not in a terminal.
   --max-pressure <normal|warning>  Start a new simulator even at this memory pressure. Default normal.
-  --wait-for-memory <duration>     Wait up to this long for memory, printing a line about every 30 s, then stop with exit code 2. Default: stop at once and say what to do.
+  --wait-for-memory <duration>     Wait up to this long for a simulator while memory is short, freeing what it can and printing a line about every 20 s, then stop with exit code 2. Default 5m; 0 stops at once.
   --timeout <duration>             Old name for --wait-for-memory.
   --verbose                        Also show file paths and counts while it works.
   --build <command>                On an app cache miss, run this command in the project folder to build the app, store it, and install it. Agents missing on the same app wait for one build.
@@ -50,5 +54,5 @@ EXAMPLES
   $ fast-ios run --build "xcodebuild -scheme MyApp -destination 'generic/platform=iOS Simulator' -derivedDataPath build build"
   $ fast-ios run --app build/Build/Products/Debug-iphonesimulator/MyApp.app --url myapp://settings
   $ UDID=$(fast-ios run --json | jq -r .udid)
-  $ fast-ios run --wait-for-memory 5m   # wait for memory instead of stopping at once
+  $ fast-ios run --wait-for-memory 0    # stop at once instead of waiting for memory
 

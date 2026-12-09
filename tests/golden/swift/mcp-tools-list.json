@@ -806,7 +806,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "List every available simulator: UDID, name, runtime, state, whether it is light (field slim: true; and how many services are off), its light set (profileName), and process count and memory of booted ones. Read-only. Call this first to pick a simulator.",
+      "description": "List every available simulator: UDID, name, runtime, state, whether it is light (field slim: true; and how many services are off), its light set (profileName), and process count and memory of booted ones; for each pool simulator who holds it (lease: owner, heldSeconds, remainingSeconds), its signed-in environment and idle time; the Mac's memory, the requests waiting for a simulator (queue) and, while they wait, a notice saying what fast-ios is doing about low memory. Read-only. Call this first to pick a simulator, and when a lease or run is slow.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -827,6 +827,95 @@
               "string",
               "null"
             ]
+          },
+          "memory": {
+            "properties": {
+              "availableMB": {
+                "description": "Free + inactive + speculative + purgeable memory.",
+                "type": "integer"
+              },
+              "pressure": {
+                "description": "Kernel memory pressure: normal, warning or critical.",
+                "type": "string"
+              },
+              "totalMB": {
+                "type": "integer"
+              }
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "notice": {
+            "properties": {
+              "detail": {
+                "description": "What fast-ios is doing about it.",
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "queue": {
+            "description": "Requests waiting for a simulator, first in line first.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "environment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "position": {
+                  "description": "1 for the first in line.",
+                  "type": "integer"
+                },
+                "udid": {
+                  "description": "A specific simulator asked for.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "waitingFor": {
+                  "description": "memory, queue or held",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "waitingSeconds": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "position",
+                "owner",
+                "waitingSeconds",
+                "waitingFor",
+                "detail",
+                "udid",
+                "environment"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           },
           "savings": {
             "additionalProperties": false,
@@ -953,6 +1042,54 @@
                 },
                 "disabledCount": {
                   "type": "integer"
+                },
+                "environment": {
+                  "description": "App environment it is recorded as signed in to.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "idleSeconds": {
+                  "description": "Pool simulators nobody holds: seconds since the last lease ended.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "lease": {
+                  "properties": {
+                    "expiresAt": {
+                      "type": "string"
+                    },
+                    "heldSeconds": {
+                      "type": "integer"
+                    },
+                    "leasedAt": {
+                      "type": "string"
+                    },
+                    "owner": {
+                      "description": "The session or process that holds it.",
+                      "type": "string"
+                    },
+                    "ownerPid": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "remainingSeconds": {
+                      "type": "integer"
+                    },
+                    "status": {
+                      "description": "preparing or ready",
+                      "type": "string"
+                    }
+                  },
+                  "type": [
+                    "object",
+                    "null"
+                  ]
                 },
                 "memoryBytes": {
                   "type": [
@@ -1856,7 +1993,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "A whole simulator, for what a lane cannot do: try lane_start first to see, tap and type in an app (about 37 MB per copy instead of 0.7 to 3 GB). Lease when you need system alerts or permission prompts, push, URL opens, extensions or widgets, the software keyboard, Metal or video content, gestures beyond tap, a separate Keychain or data container, an app kind not tested in a lane (Flutter, React Native, Unity), or your own tools (xcodebuild test, simctl). Get a light, running simulator for this agent instead of booting your own. Reuses a free booted pool simulator (seconds), boots a shut-down one, or creates one (about 1 to 2 min). The lease ends at release, after ttl, or when the owner process exits (pid, else the caller). When the Mac itself is short of memory the result comes at once with status \"refused\", reason \"memory\", what uses the memory (simulators, largestApps) and nextStep; pass waitForMemory to wait instead. Behind other agents' simulators that are still starting it waits up to 5m in a first-come queue (reason \"queue\" if that runs out). Only simulators fast-ios created are leased.",
+      "description": "A whole simulator, for what a lane cannot do: try lane_start first to see, tap and type in an app (about 37 MB per copy instead of 0.7 to 3 GB). Lease when you need system alerts or permission prompts, push, URL opens, extensions or widgets, the software keyboard, Metal or video content, gestures beyond tap, a separate Keychain or data container, an app kind not tested in a lane (Flutter, React Native, Unity), or your own tools (xcodebuild test, simctl). Get a light, running simulator for this agent instead of booting your own. Reuses a free booted pool simulator (seconds), boots a shut-down one, or creates one (about 1 to 2 min). The lease ends at release, after ttl, or when the owner process exits (pid, else the caller). When no simulator is free and the Mac is short of memory, it frees what it can (idle pool simulators, Metro and xcodebuild left by agents that exited) and waits in a first-come line for memory or a released simulator, up to waitForMemory (default 5m; progress notifications say why and your place in line). If that runs out the result has status \"refused\", reason \"memory\", what uses the memory (simulators, largestApps), reclaimed and nextStep. udid leases one specific simulator, waiting while another agent holds it (reason \"held\"). environment (such as \"staging\") prefers a simulator already signed in to it; environmentMatched says whether you still need to sign in. Only simulators fast-ios created are leased, unless udid or allowExisting names others.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1874,6 +2011,10 @@
           },
           "deviceType": {
             "description": "Device type identifier or name. Default: newest iPhone Pro.",
+            "type": "string"
+          },
+          "environment": {
+            "description": "App environment the simulator should already be signed in to, such as \"staging\". fast-ios prefers a simulator recorded as signed in to it and records the one it hands out, so the next request for the same environment reuses the sign-in. environmentMatched in the result says whether you still need to sign in.",
             "type": "string"
           },
           "full": {
@@ -1919,8 +2060,12 @@
             "description": "Lease length: 90s, 30m (default), 2h.",
             "type": "string"
           },
+          "udid": {
+            "description": "Lease this simulator (UDID or name) and no other. While another agent holds it, wait in line for it (up to waitForMemory, at least 5 min).",
+            "type": "string"
+          },
           "waitForMemory": {
-            "description": "How long to wait for memory when the Mac is short of it, such as \"5m\". Default 0: answer at once with the reason and the choices.",
+            "description": "How long to wait for a simulator when the Mac is short of memory, such as \"10m\". Meanwhile fast-ios shuts down idle simulators, stops Metro and xcodebuild processes left by agents that exited, and hands over the first simulator released, first come first served. Default 5m; \"0\" answers at once with the reason and the choices.",
             "type": "string"
           }
         },
@@ -1952,6 +2097,17 @@
               "string",
               "null"
             ]
+          },
+          "environment": {
+            "description": "App environment the simulator is recorded as signed in to.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environmentMatched": {
+            "description": "Already signed in to the requested environment; false: sign in, and later requests reuse it.",
+            "type": "boolean"
           },
           "expiresAt": {
             "type": [
@@ -2069,11 +2225,18 @@
             ]
           },
           "reason": {
-            "description": "memory or queue",
+            "description": "memory, queue, or held (the simulator asked for stayed held)",
             "type": [
               "string",
               "null"
             ]
+          },
+          "reclaimed": {
+            "description": "What fast-ios did to free memory while this request waited.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "replaced": {
             "description": "Simulators that failed to boot or answer and were retired before this one.",
@@ -3374,7 +3537,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "To try an app on a whole simulator: lane_start is lighter and faster for seeing, tapping and typing (one copy in a shared simulator); use run when a lane cannot do it (system alerts, push, URL opens, extensions, keyboard, Metal, gestures beyond tap). Leases a simulator from the fast-ios pool (reuses a free booted one, else boots or creates one), make it light for the app, install, launch, and return the UDID. When the Mac is short of memory it answers at once with error code memory_pressure, what uses the memory and the choices (reuse a running simulator with simulator, start anyway with maxPressure warning, or shut one down); pass waitForMemory to wait instead. Without app, finds the newest simulator build for the project in folder (Xcode DerivedData, ios/build, build/). For a project folder, the app cache reuses a stored build when the project's fingerprint matches (Expo: native inputs only, so JavaScript changes still hit); with build, a miss runs that command once, stores the app, and other agents missing on the same fingerprint wait for it (see appCache in the result and the apps tool). The lease ends after ttl or when your process exits; end it early with release.",
+      "description": "To try an app on a whole simulator: lane_start is lighter and faster for seeing, tapping and typing (one copy in a shared simulator); use run when a lane cannot do it (system alerts, push, URL opens, extensions, keyboard, Metal, gestures beyond tap). Leases a simulator from the fast-ios pool (reuses a free booted one, else boots or creates one), make it light for the app, install, launch, and return the UDID. When the Mac is short of memory it frees what it can and waits in a first-come line for memory or a released simulator, up to waitForMemory (default 5m, \"0\" answers at once); if memory stays short it fails with error code memory_pressure, what uses the memory and the choices (reuse a running simulator with simulator, start anyway with maxPressure warning, or shut one down). environment prefers a simulator already signed in to that app environment. Without app, finds the newest simulator build for the project in folder (Xcode DerivedData, ios/build, build/). For a project folder, the app cache reuses a stored build when the project's fingerprint matches (Expo: native inputs only, so JavaScript changes still hit); with build, a miss runs that command once, stores the app, and other agents missing on the same fingerprint wait for it (see appCache in the result and the apps tool). The lease ends after ttl or when your process exits; end it early with release.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -3404,6 +3567,10 @@
           },
           "deviceType": {
             "description": "Device type identifier or name. Default: newest iPhone Pro.",
+            "type": "string"
+          },
+          "environment": {
+            "description": "App environment the simulator should already be signed in to, such as \"staging\". fast-ios prefers a simulator recorded as signed in to it and records the one it hands out, so the next request for the same environment reuses the sign-in. environmentMatched in the result says whether you still need to sign in.",
             "type": "string"
           },
           "folder": {
@@ -3457,7 +3624,7 @@
             "type": "string"
           },
           "waitForMemory": {
-            "description": "How long to wait for memory when the Mac is short of it, such as \"5m\". Default 0: answer at once with the reason and the choices.",
+            "description": "How long to wait for a simulator when the Mac is short of memory, such as \"10m\". Meanwhile fast-ios shuts down idle simulators, stops Metro and xcodebuild processes left by agents that exited, and hands over the first simulator released, first come first served. Default 5m; \"0\" answers at once with the reason and the choices.",
             "type": "string"
           }
         },
@@ -3489,6 +3656,17 @@
           },
           "cloned": {
             "description": "The leased simulator was copied from a light template.",
+            "type": "boolean"
+          },
+          "environment": {
+            "description": "App environment the simulator is recorded as signed in to.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environmentMatched": {
+            "description": "Already signed in to the requested environment.",
             "type": "boolean"
           },
           "granted": {

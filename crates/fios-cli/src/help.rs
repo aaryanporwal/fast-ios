@@ -140,7 +140,8 @@ USAGE
   fast-ios uninstall [--dry-run]
       Remove every trace of fast-ios from this Mac.
   fast-ios status [--verbose]
-      List simulators: running or not, light or full, memory of running ones.
+      List simulators: running or not, light or full, memory, who holds each,
+      and agents waiting for one (and why, when memory is low).
   fast-ios measure <simulator>
       Process count and summed `footprint` memory of a running simulator.
   fast-ios watch [--app <app|folder>] [--full]
@@ -159,17 +160,17 @@ Every command takes --set <path> for a custom CoreSimulator device set,
 Exit codes: 0 ok, 1 failed, 2 no simulator started (memory short or queue), 64 bad arguments."#;
 
 const LEASE_USAGE: &str = r#"  fast-ios lease [--app <app|folder>] [--runtime <id|"iOS 27.0">] [--device-type <id|name>]
-                 [--ttl 30m] [--owner <id>] [--pid <pid>] [--wait-for-memory 5m]
-                 [--need-mb 1500] [--reserve-mb 2048] [--max-pressure normal|warning]
-                 [--allow-existing] [--json]
+                 [--udid <simulator>] [--env <name>] [--ttl 30m] [--owner <id>] [--pid <pid>]
+                 [--wait-for-memory 5m] [--need-mb 1500] [--reserve-mb 2048]
+                 [--max-pressure normal|warning] [--allow-existing] [--json]
       Get a light, running simulator. Reuses a free running one, starts a
       stopped one, or creates one, in that order. The lease ends at release, when the
       TTL passes, or when the owner process exits (--pid, else the caller).
-      When the Mac is short of memory it stops at once with exit code 2: it
-      says why, lists the running simulators and the largest apps, and gives
-      the choices. --wait-for-memory 5m waits instead, with a line about every
-      30 s. Behind other agents' simulators that are still starting, it waits
-      up to 5 min in a first-come queue.
+      When the Mac is short of memory it frees what it can (idle simulators,
+      Metro and xcodebuild left by agents that exited) and waits in a
+      first-come line, up to 5 min (--wait-for-memory; 0 stops at once with
+      exit code 2), saying why about every 20 s. --udid waits for that one
+      simulator; --env staging prefers one already signed in to staging.
   fast-ios release <udid> [--shutdown] [--json]
   fast-ios leases [--json]"#;
 

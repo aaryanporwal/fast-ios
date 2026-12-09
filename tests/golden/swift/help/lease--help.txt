@@ -17,7 +17,9 @@ OPTIONS
   --runtime <id|name>              Runtime.
   --device-type <id|name>          Device type.
   --max-pressure <normal|warning>  Start a new simulator even at this memory pressure. Default normal.
-  --wait-for-memory <duration>     Wait up to this long for memory, printing a line about every 30 s, then stop with exit code 2. Default: stop at once and say what to do.
+  --udid <simulator>               Lease this simulator and no other; wait in line while another agent holds it.
+  --env <name>                     Prefer a simulator already signed in to this app environment, such as staging.
+  --wait-for-memory <duration>     Wait up to this long for a simulator while memory is short, freeing what it can and printing a line about every 20 s, then stop with exit code 2. Default 5m; 0 stops at once.
   --timeout <duration>             Old name for --wait-for-memory.
   --set <path>                     Use a custom CoreSimulator device set.
   --json                           Print JSON on stdout (errors too).
@@ -26,4 +28,6 @@ OPTIONS
 
 EXAMPLES
   $ UDID=$(fast-ios lease --app MyApp.app --json | jq -r .udid)
+  $ fast-ios lease --env staging --json   # reuse a simulator signed in to staging
+  $ fast-ios lease --udid "$UDID"       # wait for this simulator
 

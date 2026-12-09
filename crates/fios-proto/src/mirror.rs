@@ -47,6 +47,9 @@ pub struct PoolDeviceSchema {
     /// ISO 8601; absent until its first lease ends.
     #[serde(default)]
     pub idle_since: Option<String>,
+    /// The app environment a holder signed in to on it ("staging").
+    #[serde(default)]
+    pub environment: Option<String>,
 }
 
 /// "preparing" or "ready".
@@ -91,6 +94,24 @@ pub struct LeaseTicketSchema {
     pub enqueued_at: String,
     #[serde(default)]
     pub device_set: Option<String>,
+    /// Runtime asked for.
+    #[serde(default)]
+    pub runtime: Option<String>,
+    /// Device type asked for.
+    #[serde(default)]
+    pub device_type: Option<String>,
+    /// A specific simulator asked for (`lease --udid`).
+    #[serde(default)]
+    pub udid: Option<String>,
+    /// The signed-in environment asked for (`--env`).
+    #[serde(default)]
+    pub environment: Option<String>,
+    /// While waiting: "memory", "queue" or "held".
+    #[serde(default)]
+    pub waiting_for: Option<String>,
+    /// Why it waits, in words.
+    #[serde(default)]
+    pub detail: Option<String>,
 }
 
 #[cfg(test)]
@@ -140,6 +161,7 @@ mod tests {
             adopted: false,
             draining: true,
             idle_since: Some(now),
+            environment: Some("staging".into()),
         };
         keys_match::<PoolDeviceSchema>(&serde_json::to_value(&pool).unwrap());
         let lease = Lease {
@@ -154,13 +176,13 @@ mod tests {
             status: LeaseStatus::Ready,
         };
         keys_match::<LeaseSchema>(&serde_json::to_value(&lease).unwrap());
-        let ticket = LeaseTicket {
-            id: "ID".into(),
-            process: process(),
-            owner: "o".into(),
-            enqueued_at: now,
-            device_set: Some(String::new()),
-        };
+        let mut ticket = LeaseTicket::new("ID".into(), process(), "o".into(), now, Some(String::new()));
+        ticket.runtime = Some("r".into());
+        ticket.device_type = Some("d".into());
+        ticket.udid = Some("U".into());
+        ticket.environment = Some("staging".into());
+        ticket.waiting_for = Some("memory".into());
+        ticket.detail = Some("short".into());
         keys_match::<LeaseTicketSchema>(&serde_json::to_value(&ticket).unwrap());
     }
 }

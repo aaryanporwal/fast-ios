@@ -156,7 +156,12 @@ impl Reporter {
 /// The phase an engine line starts, from the lines the engine crates say.
 pub fn phase_of(line: &str) -> Option<Phase> {
     let starts = |p: &str| line.starts_with(p);
-    if starts("Waiting") || starts("Still waiting") || line.contains("waiting for it (up to") {
+    if starts("Waiting")
+        || starts("Still waiting")
+        || starts("Mac memory is low")
+        || starts("Freeing memory")
+        || line.contains("waiting for it (up to")
+    {
         Some(Phase::Waiting)
     } else if starts("No stored app for fingerprint") || line.contains("building it here") {
         Some(Phase::Building)
@@ -208,7 +213,12 @@ impl ToolBackend for DirectBackend {
     type Doctor = DoctorOutput;
 
     async fn status(&self, _args: StatusArgs, cx: ToolContext) -> ToolResult<StatusOutput> {
-        let out = scoped(&cx, commands::status()).await?;
+        let out = scoped(&cx, async {
+            let mut out = commands::status().await?;
+            fios_lease::status::annotate(&mut out);
+            Ok::<_, fios_core::FiosError>(out)
+        })
+        .await?;
         if let Ok(v) = fios_core::json::to_value(&out) {
             self.hub.set_simulators(v);
         }
@@ -259,6 +269,8 @@ impl ToolBackend for DirectBackend {
             reserve_mb: args.reserve_mb,
             max_pressure: args.max_pressure,
             allow_existing: args.allow_existing,
+            udid: args.udid,
+            environment: args.environment,
         };
         scoped(&cx, fios_lease::commands::lease(&input, &|l| r.line(l))).await
     }
@@ -347,6 +359,7 @@ impl ToolBackend for DirectBackend {
             wait_for_memory: args.wait_for_memory,
             timeout: args.timeout,
             cache: cache_input(args.cache),
+            environment: args.environment,
         };
         scoped(&cx, async {
             let mut request = fios_ops::run::run_request(&input)?;
