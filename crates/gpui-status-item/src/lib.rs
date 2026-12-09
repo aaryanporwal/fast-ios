@@ -181,6 +181,23 @@ impl StatusItem {
         let _ = highlighted;
     }
 
+    /// Shows a small bubble under the item with its arrow pointing at it:
+    /// a bold `title` and a line of `text`, for showing someone where the
+    /// item is. It stays until [`StatusItem::hide_hint`] or the next hint.
+    /// Does nothing when the item has no window yet.
+    pub fn show_hint(&self, title: &str, text: &str) {
+        #[cfg(target_os = "macos")]
+        self.inner.show_hint(title, text);
+        #[cfg(not(target_os = "macos"))]
+        let _ = (title, text);
+    }
+
+    /// Closes the bubble of [`StatusItem::show_hint`], if it is open.
+    pub fn hide_hint(&self) {
+        #[cfg(target_os = "macos")]
+        self.inner.hide_hint();
+    }
+
     /// Shows or hides the item without removing it.
     pub fn set_visible(&self, visible: bool) {
         #[cfg(target_os = "macos")]

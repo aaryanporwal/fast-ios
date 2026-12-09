@@ -155,6 +155,7 @@ impl StatusController {
 /// The panel is about to show: follow the system appearance and accent and
 /// read Claude Code's state again, as the Swift app did on every open.
 fn panel_opening(cx: &mut App) {
+    hide_hint(cx);
     let bar = Bar::get(cx);
     if bar.options.appearance.is_none() {
         theme::apply(cx, cx.window_appearance(), Some(theme::Accent::read_system()));
@@ -240,6 +241,26 @@ pub fn show_window(cx: &mut App) {
         }
         Err(e) => tracing::error!("could not open the window: {e}"),
     }
+}
+
+/// Shows a bubble under the tiger that points at it, when the tiger can
+/// be seen: the onboarding's last page uses it to show where fast-ios is.
+/// Returns false when the tiger cannot be seen (yet: the menu bar places a
+/// new item a moment after launch).
+pub fn show_hint(cx: &mut App) -> bool {
+    let Some(popup) = controller(cx).and_then(|c| c.read(cx).popup.clone()) else { return false };
+    let item = popup.read(cx).status_item();
+    if !item.is_visible() {
+        return false;
+    }
+    item.show_hint("fast-ios lives here", "Click the tiger any time to see your simulators.");
+    true
+}
+
+/// Closes the bubble of [`show_hint`], if it is open.
+pub fn hide_hint(cx: &mut App) {
+    let Some(popup) = controller(cx).and_then(|c| c.read(cx).popup.clone()) else { return };
+    popup.read(cx).status_item().hide_hint();
 }
 
 /// Closes the popup if it is open.

@@ -272,6 +272,8 @@ fn close(cx: &mut App) {
 /// The onboarding window's view.
 pub struct OnboardingView {
     state: OnboardingState,
+    /// The bubble under the tiger was shown for the last page.
+    hint_shown: bool,
     /// The Get Started page shows before the pages: on a real first launch
     /// (or `--onboarding`), not for a fixture or a later page.
     get_started: bool,
@@ -287,12 +289,15 @@ impl OnboardingView {
             cx.observe(&bar.keep_light, |_, _, cx| cx.notify()),
             cx.observe(&bar.claude, |_, _, cx| cx.notify()),
             cx.observe(&bar.model, |_, _, cx| cx.notify()),
+            // The bubble that points at the tiger goes when the window does.
+            cx.on_release(|_, cx| status::hide_hint(cx)),
         ];
         let already = if fixture.is_some() { None } else { app_setup::installed() };
         let get_started = fixture.is_none() && page == 0;
         Self {
             state: OnboardingState::new(fixture, page, already),
             get_started,
+            hint_shown: false,
             copied: None,
             _subscriptions: subscriptions,
         }
@@ -387,6 +392,23 @@ impl Render for OnboardingView {
         }
         let bar = Bar::get(cx);
         let checks = bar.checks.read(cx).0.clone();
+        // On the last page, a bubble under the tiger points at it, once.
+        let last = !(self.state.page == 0 || (self.state.page == 1 && !self.state.applied));
+        if last && !self.hint_shown {
+            self.hint_shown = true;
+            // The menu bar may not have placed the tiger yet (a fixture opens
+            // on this page at launch): try for a few seconds.
+            cx.spawn(async move |this, cx| {
+                for _ in 0..20 {
+                    if this.upgrade().is_none() || cx.update(status::show_hint) {
+                        break;
+                    }
+                    cx.background_executor().timer(Duration::from_millis(250)).await;
+                }
+                let _ = this.update(cx, |_, cx| cx.notify());
+            })
+            .detach();
+        }
         let page = match self.state.page {
             0 => self.welcome_page(&p, &checks, cx),
             1 if !self.state.applied => self.setup_page(&p, cx),
@@ -828,7 +850,11 @@ impl OnboardingView {
                     .child(secondary(
                         p,
                         text::CALLOUT,
-                        "Find fast-ios in the menu bar, top right. Click the tiger to see your simulators.",
+                        if status::icon_is_visible(cx) {
+                            "fast-ios lives in the menu bar, top right: see the bubble under the tiger."
+                        } else {
+                            "fast-ios lives in the menu bar, top right. Click the tiger to see your simulators."
+                        },
                     ))
                     .child(secondary(p, text::CAPTION, "No tiger there? Open fast-ios from Applications.")),
             )
