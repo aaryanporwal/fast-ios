@@ -17,7 +17,10 @@ adds one, and the behaviour menu bar apps expect around it:
 - the popup's window is dropped when it closes, so between opens the app holds
   nothing but the item;
 - the popup can follow its content's height, keeping its top edge under the
-  menu bar.
+  menu bar;
+- a hint bubble (`StatusItem::show_hint`) hangs under the item with its arrow
+  on it, to show someone where the item is, for example at the end of
+  onboarding. It stays until `hide_hint`.
 
 Off macOS every constructor returns `Error::Unsupported`, so an app can show
 the same view in a normal window with one code path.
@@ -124,3 +127,23 @@ close when the dialog takes focus.
 ## Licence
 
 MIT OR Apache-2.0.
+
+<details>
+<summary><b>Usage</b>: point at the item</summary>
+
+## Pointing at the item
+
+A native bubble (`NSPopover`) under the item, its arrow on the button. Check
+`is_visible()` first: an item under the camera notch or behind a menu bar
+manager cannot be pointed at. The menu bar places a new item a moment after
+launch, so a hint shown at launch may need to wait for `is_visible()`.
+
+```rust
+if item.is_visible() {
+    item.show_hint("My app lives here", "Click the icon any time to open it.");
+}
+// Later, when the person has found it (for example when the popup opens):
+item.hide_hint();
+```
+
+</details>
