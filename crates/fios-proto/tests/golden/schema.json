@@ -274,6 +274,13 @@
               "null"
             ]
           },
+          "environment" : {
+            "description" : "Prefer one signed in to this app environment (\"staging\").",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "full" : {
             "description" : "Turn off every catalog service when no app is given.",
             "type" : "boolean"
@@ -326,6 +333,13 @@
             "minimum" : 0,
             "type" : [
               "integer",
+              "null"
+            ]
+          },
+          "udid" : {
+            "description" : "Lease this simulator (UDID or name); wait while someone holds it.",
+            "type" : [
+              "string",
               "null"
             ]
           },
@@ -976,6 +990,13 @@
             ]
           },
           "deviceType" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "environment" : {
+            "description" : "Prefer a simulator signed in to this app environment (\"staging\").",
             "type" : [
               "string",
               "null"
@@ -3163,8 +3184,24 @@
       "LeaseTicket" : {
         "description" : "`fios_core::model::LeaseTicket`: one waiting lease call.",
         "properties" : {
+          "detail" : {
+            "default" : null,
+            "description" : "Why it waits, in words.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "deviceSet" : {
             "default" : null,
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "deviceType" : {
+            "default" : null,
+            "description" : "Device type asked for.",
             "type" : [
               "string",
               "null"
@@ -3174,6 +3211,14 @@
             "description" : "ISO 8601.",
             "type" : "string"
           },
+          "environment" : {
+            "default" : null,
+            "description" : "The signed-in environment asked for (`--env`).",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
           "id" : {
             "type" : "string"
           },
@@ -3182,6 +3227,30 @@
           },
           "process" : {
             "$ref" : "#/$defs/ProcessRef"
+          },
+          "runtime" : {
+            "default" : null,
+            "description" : "Runtime asked for.",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "udid" : {
+            "default" : null,
+            "description" : "A specific simulator asked for (`lease --udid`).",
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "waitingFor" : {
+            "default" : null,
+            "description" : "While waiting: \"memory\", \"queue\" or \"held\".",
+            "type" : [
+              "string",
+              "null"
+            ]
           }
         },
         "required" : [
@@ -3336,6 +3405,14 @@
           "draining" : {
             "default" : false,
             "type" : "boolean"
+          },
+          "environment" : {
+            "default" : null,
+            "description" : "The app environment a holder signed in to on it (\"staging\").",
+            "type" : [
+              "string",
+              "null"
+            ]
           },
           "idleSince" : {
             "default" : null,

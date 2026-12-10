@@ -121,6 +121,8 @@ pub(crate) fn lease(a: LeaseArgs, device_set: Option<String>) -> Result<Request>
         reserve_mb: a.reserve_mb,
         max_pressure: a.max_pressure.clone(),
         allow_existing: a.allow_existing,
+        udid: a.udid.clone(),
+        environment: a.environment.clone(),
     };
     let checked = lease_request(&input)?;
     let wait = memory_wait(a.wait_for_memory.as_deref(), a.timeout.as_deref())?;
@@ -142,6 +144,8 @@ pub(crate) fn lease(a: LeaseArgs, device_set: Option<String>) -> Result<Request>
         reserve_mb: a.reserve_mb,
         max_pressure: a.max_pressure,
         allow_existing: a.allow_existing,
+        udid: a.udid,
+        environment: a.environment,
         device_set,
     }))
 }
@@ -240,6 +244,7 @@ pub(crate) fn run(a: RunArgs, device_set: Option<String>) -> Result<Request> {
         wait_for_memory: a.wait_for_memory.clone(),
         timeout: a.timeout.clone(),
         cache: cache_input(&a.cache),
+        environment: a.environment.clone(),
     };
     fios_ops::run::run_request(&input)?;
     let wait = memory_wait(a.wait_for_memory.as_deref(), a.timeout.as_deref())?;
@@ -258,6 +263,7 @@ pub(crate) fn run(a: RunArgs, device_set: Option<String>) -> Result<Request> {
         keep: a.keep,
         max_pressure: a.max_pressure,
         wait_seconds: wait.map(whole_seconds),
+        environment: a.environment,
         device_set,
         cache: cache_params(&a.cache),
     }))

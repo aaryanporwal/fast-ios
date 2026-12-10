@@ -59,6 +59,10 @@ pub struct RunOutput {
     pub granted: Vec<String>,
     pub seconds: RunTimings,
     pub log: Vec<String>,
+    /// The app environment the simulator is recorded as signed in to.
+    pub environment: Option<String>,
+    /// True when it was already signed in to the requested environment.
+    pub environment_matched: bool,
 }
 
 /// Seconds, to one decimal.
@@ -96,6 +100,8 @@ pub struct RunRequest {
     pub policy: AdmissionPolicy,
     /// Seconds to wait while the Mac is short of memory. 0: refuse at once.
     pub memory_wait: f64,
+    /// Prefer a simulator signed in to this app environment.
+    pub environment: Option<String>,
     /// The app cache, for a project folder.
     pub cache: AppCacheRequest,
     /// Who a leased simulator is shown as held by. None: the caller's
@@ -118,7 +124,8 @@ impl Default for RunRequest {
             launch: true,
             retry_on_bad_simulator: true,
             policy: AdmissionPolicy::default(),
-            memory_wait: 0.0,
+            memory_wait: manager::default_memory_wait(),
+            environment: None,
             cache: AppCacheRequest::default(),
             owner: None,
         }
@@ -144,6 +151,7 @@ pub struct RunInput {
     /// Old name of `wait_for_memory`.
     pub timeout: Option<String>,
     pub cache: CacheInput,
+    pub environment: Option<String>,
 }
 
 /// Builds the request, with Swift's messages for bad arguments.
@@ -166,6 +174,7 @@ pub fn run_request(a: &RunInput) -> Result<RunRequest, FiosError> {
     if let Some(v) = memory_wait(a.wait_for_memory.as_deref(), a.timeout.as_deref())? {
         r.memory_wait = v;
     }
+    r.environment = fios_lease::commands::environment_name(a.environment.as_deref());
     r.grant = privacy::validate(&a.grant)?;
     r.cache = cache_request(&a.cache)?;
     Ok(r)
@@ -219,8 +228,17 @@ async fn run_once(r: &RunRequest, log: Log<'_>) -> Result<RunOutput, FiosError> 
     let mut waited = 0.0;
     let mut cloned = false;
     let mut replaced: Vec<Replacement> = Vec::new();
+    let mut environment = None;
+    let mut environment_matched = false;
     if let Some(selector) = &r.simulator {
         let device = simctl::resolve(selector).await?;
+        // Sharing a simulator another agent holds is how runs collide.
+        if let Some(l) = fios_lease::store::read_only().get(&device.udid) {
+            both(&format!(
+                "Warning: {} is leased by {}; installing on it can collide with that agent's work. `fast-ios lease --udid {}` waits for it instead.",
+                device.name, l.owner, device.udid
+            ));
+        }
         both(&format!("Making {} light for {}…", device.name, facts.app_name()));
         slimmer::slim(&device, &slim_profile, true, &both).await?;
         (udid, name, simulator_source) = (device.udid.clone(), device.name.clone(), "given");
@@ -232,7 +250,10 @@ async fn run_once(r: &RunRequest, log: Log<'_>) -> Result<RunOutput, FiosError> 
         req.policy = r.policy.clone();
         req.memory_wait = r.memory_wait;
         req.owner = r.owner.clone();
+        req.environment = r.environment.clone();
         let lease = manager::lease(&req, &both).await.map_err(FiosError::from)?;
+        environment = lease.environment.clone();
+        environment_matched = lease.environment_matched;
         (udid, name, simulator_source) = (lease.udid.clone(), lease.name.clone(), "leased");
         waited = lease.waited_seconds;
         cloned = lease.cloned;
@@ -315,5 +336,7 @@ async fn run_once(r: &RunRequest, log: Log<'_>) -> Result<RunOutput, FiosError> 
             total: seconds(start, end),
         },
         log: log_lines,
+        environment,
+        environment_matched,
     })
 }

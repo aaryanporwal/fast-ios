@@ -76,9 +76,12 @@
 
 pub mod commands;
 pub mod manager;
+pub mod notice;
 pub mod output;
 pub mod pool;
+pub mod reclaim;
 pub mod session;
+pub mod status;
 pub mod store;
 pub mod templates;
 pub mod trim;

@@ -201,7 +201,7 @@ fn last_helper_action_is_the_newest_line_about_these_simulators() {
 fn run_request_fills_the_engine_defaults() {
     let r = RunRequest { launch: true, ..Default::default() }.engine().unwrap();
     assert_eq!(r.ttl, 30.0 * 60.0);
-    assert_eq!(r.memory_wait, 0.0);
+    assert_eq!(r.memory_wait, fios_lease::manager::DEFAULT_MEMORY_WAIT);
     assert_eq!(r.policy, fios_core::model::AdmissionPolicy::default());
     assert!(r.launch && r.retry_on_bad_simulator);
     let r = RunRequest {

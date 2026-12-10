@@ -3,9 +3,9 @@
 Back to the [README](../README.md).
 
 Five agents starting five full simulators is how a Mac runs out of memory.
-fast-ios gives each agent a light simulator from one shared pool, says at
-once when memory is short, and takes the simulator back when the agent is
-done. Every command prints JSON with `--json`, so an agent needs only its
+fast-ios gives each agent a light simulator from one shared pool, lines
+agents up when memory is short (and tells you why), and takes the simulator
+back when the agent is done. Every command prints JSON with `--json`, so an agent needs only its
 shell.
 
 - **`lane start`** first: a copy of your app inside one shared simulator, to
@@ -271,19 +271,33 @@ fast-ios leases --json        # who holds what, the pool, the queue, memory
 - **Memory:** a new simulator starts only while the kernel's memory pressure
   (`kern.memorystatus_vm_pressure_level`) is normal and available memory
   (free + inactive + speculative + purgeable pages) minus the starts in
-  progress leaves `--need-mb` (1500) plus `--reserve-mb` (2048). Otherwise
-  an idle pool simulator of another kind is shut down to make room, and if
-  there is none, `lease` and `run` stop within seconds with exit code 2.
-  The JSON says why (`reason` `memory`, `message`, `memory`), lists
-  `simulators` (`udid`, `name`, `memoryMB`, `leasedBy`, `fromPool`,
-  `appsRunning`) and `largestApps`, and gives `nextStep`: reuse a running
-  simulator (`run --simulator <udid>`), start anyway (`--max-pressure
-  warning`), or shut one down. fast-ios sees which apps run on a
-  simulator, not which one is in front. `--wait-for-memory 5m` waits
-  instead and prints a line to stderr about every 30 s (`--timeout` is
-  its old name). When memory is enough but other agents' simulators are
-  still starting, the request waits up to 5 minutes in a first-come queue
-  (`reason` `queue` if that runs out).
+  progress leaves `--need-mb` (1500) plus `--reserve-mb` (2048).
+- **When memory is short, requests wait in line.** fast-ios first frees
+  memory: it shuts down free pool simulators, ends leases whose TTL passed
+  or whose owner exited, and stops Metro bundlers and `xcodebuild` runs
+  whose parent is gone (re-parented to launchd for 10 min,
+  `FASTIOS_STALE_AFTER`; `FASTIOS_RECLAIM_PROCESSES=0` turns that off).
+  Then the request waits, first come first served, for memory or for a
+  released simulator, which goes to the first waiter it suits. It waits up
+  to `--wait-for-memory` (default 5m; `0` answers at once, the old
+  behaviour) and prints why, its place in line and what was freed to
+  stderr about every 20 s (MCP: progress notifications). If memory stays
+  short it stops with exit code 2: `reason` `memory`, `message`,
+  `reclaimed`, `simulators` (`udid`, `name`, `memoryMB`, `leasedBy`,
+  `fromPool`, `appsRunning`), `largestApps` and `nextStep` (reuse a
+  running simulator, `--max-pressure warning`, or shut one down).
+- **You see it too.** While agents wait, the menu bar shows "Mac memory is
+  low: 2 agents are waiting for a simulator" with what fast-ios freed, and
+  macOS shows a notification when the wait starts, when a simulator comes
+  after a long wait, and when one gives up (at most one a minute,
+  `FASTIOS_NOTIFY=0` turns them off). `fast-ios status` lists the queue.
+- **A specific simulator:** `lease --udid <udid>` leases that one and waits
+  in line while another agent holds it (`reason` `held` if the wait runs
+  out). `run --simulator` on a held simulator warns that it can collide.
+- **Signed-in environments:** `lease --env staging` (MCP `environment`)
+  prefers a free simulator already signed in to staging and records the one
+  it hands out, so the next request for staging skips the sign-in.
+  `environmentMatched` says whether the agent still needs to sign in.
 - **Warm pool:** a released simulator keeps running for the next lease; idle
   pool simulators beyond `FASTIOS_MAX_IDLE` (1) are shut down.
 - **Safe for parallel callers:** state is in

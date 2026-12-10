@@ -18,7 +18,7 @@ _fast_ios() {
     'update:Update fast-ios to the newest release, the same way it was installed.'
     'uninstall:Remove every trace of fast-ios\: turn it off, delete its files, and say what is left for you.'
     'profile:Show which services the app needs, and why. Changes nothing.'
-    'status:List simulators\: running or not, light or full, and memory of running ones.'
+    'status:List simulators\: running or not, light or full, memory, who holds each, and agents waiting for one.'
     'measure:How many processes a running simulator has and how much memory they use.'
     'watch:Make each new simulator light before its first start, in this terminal until Ctrl-C (`on` does this in the background).'
     'catalog:Every service fast-ios may turn off, by category, with what breaks.'
@@ -67,10 +67,11 @@ _fast_ios() {
         '*--device-type[Device type. Default: newest iPhone Pro.]:id|name: ' \
         '*--ttl[Lease length: 90s, 30m, 2h. Default 30m.]:duration: ' \
         '*--simulator[Use this simulator instead of leasing (one you created).]:udid: ' \
+        '*--env[Prefer a simulator already signed in to this app environment, such as staging, and record the one used as signed in to it.]:name: ' \
         '--no-launch[Install only.]' \
         '--headless[Do not open the Simulator window. Always headless with --json or when not in a terminal.]' \
         '*--max-pressure[Start a new simulator even at this memory pressure. Default normal.]:normal|warning: ' \
-        '*--wait-for-memory[Wait up to this long for memory, printing a line about every 30 s, then stop with exit code 2. Default: stop at once and say what to do.]:duration: ' \
+        '*--wait-for-memory[Wait up to this long for a simulator while memory is short, freeing what it can and printing a line about every 20 s, then stop with exit code 2. Default 5m; 0 stops at once.]:duration: ' \
         '*--timeout[Old name for --wait-for-memory.]:duration: ' \
         '--verbose[Also show file paths and counts while it works.]' \
         '*--build[On an app cache miss, run this command in the project folder to build the app, store it, and install it. Agents missing on the same app wait for one build.]:command: ' \
@@ -249,7 +250,9 @@ _fast_ios() {
         '*--runtime[Runtime.]:id|name: ' \
         '*--device-type[Device type.]:id|name: ' \
         '*--max-pressure[Start a new simulator even at this memory pressure. Default normal.]:normal|warning: ' \
-        '*--wait-for-memory[Wait up to this long for memory, printing a line about every 30 s, then stop with exit code 2. Default: stop at once and say what to do.]:duration: ' \
+        '*--udid[Lease this simulator and no other; wait in line while another agent holds it.]:simulator: ' \
+        '*--env[Prefer a simulator already signed in to this app environment, such as staging.]:name: ' \
+        '*--wait-for-memory[Wait up to this long for a simulator while memory is short, freeing what it can and printing a line about every 20 s, then stop with exit code 2. Default 5m; 0 stops at once.]:duration: ' \
         '*--timeout[Old name for --wait-for-memory.]:duration: ' \
         '*--set[Use a custom CoreSimulator device set.]:path:_files' \
         '--json[Print JSON on stdout (errors too).]' \

@@ -88,6 +88,7 @@ fn build() -> Vec<ToolSpec> {
         ("maxPressure", Str),
         ("waitForMemory", Str),
         ("timeout", Str),
+        ("environment", Str),
         ds,
     ];
     run_args.extend(CACHE_ARGS);
@@ -128,6 +129,8 @@ fn build() -> Vec<ToolSpec> {
                 ("reserveMb", Integer),
                 ("maxPressure", Str),
                 ("allowExisting", Boolean),
+                ("udid", Str),
+                ("environment", Str),
                 ds,
             ],
             &[],
@@ -239,7 +242,11 @@ pub fn cli_arguments(tool: &ToolSpec, words: &[String]) -> Result<Map<String, Va
         if w == "--json" {
             continue;
         }
-        let key = camel_case(&w[2..]);
+        // `--env staging` is short for `--environment staging`.
+        let key = match camel_case(&w[2..]).as_str() {
+            "env" => "environment".to_string(),
+            k => k.to_string(),
+        };
         let Some(kind) = tool.arg(&key) else {
             return Err(FiosError::usage(format!("{} has no option {w}.", tool.name)));
         };

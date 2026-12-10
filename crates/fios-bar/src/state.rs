@@ -61,6 +61,9 @@ pub struct BarModel {
     pub busy: BTreeMap<String, String>,
     /// The last failed action.
     pub banner: Option<Banner>,
+    /// While agents wait for a simulator: why (memory is low) and what
+    /// fast-ios is doing about it. Read from `memory-notice.json`.
+    pub memory_notice: Option<Banner>,
     /// The row whose details are open.
     pub expanded: Option<String>,
     /// The row the arrow keys have reached.

@@ -56,6 +56,7 @@ fn pool_device() -> PoolDevice {
         adopted: false,
         draining: false,
         idle_since: None,
+        environment: None,
     }
 }
 
@@ -158,13 +159,13 @@ fn responses() -> Vec<Response> {
             device_set: None,
             leases: vec![LeaseView { lease: lease(), bound_to: bound(), remaining_seconds: 1700, name: None }],
             pool: vec![pool_device()],
-            queue: vec![LeaseTicket {
-                id: "8E0A".into(),
-                process: process(),
-                owner: "agent-2".into(),
-                enqueued_at: date("2026-12-03T05:01:00Z"),
-                device_set: Some(String::new()),
-            }],
+            queue: vec![LeaseTicket::new(
+                "8E0A".into(),
+                process(),
+                "agent-2".into(),
+                date("2026-12-03T05:01:00Z"),
+                Some(String::new()),
+            )],
             memory: Some(memory()),
             output: None,
         }),

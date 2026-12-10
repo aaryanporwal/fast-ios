@@ -4,10 +4,10 @@
 
 use std::collections::BTreeMap;
 
+use fios_core::json::date;
 use fios_core::model::{FastIosState, SimMeasurement, runtime_name};
 use fios_core::output::{SimulatorRef, SimulatorStatus, StatusOutput};
 use fios_core::savings::{BaselineSource, Saving, Total};
-use fios_core::{SCHEMA_VERSION, json::date};
 use fios_ops::heal_store::HealEvent;
 use fios_proto::view::SimulatorView;
 use serde::Serialize;
@@ -177,8 +177,11 @@ pub fn status_from_world(
                     .or_else(|| (off > 0).then(|| "set outside fast-ios".to_string())),
                 processes: m.map(|m| m.processes),
                 memory_bytes: m.map(|m| m.bytes),
+                lease: None,
+                environment: None,
+                idle_seconds: None,
             }
         })
         .collect();
-    StatusOutput { schema_version: SCHEMA_VERSION, device_set, simulators: rows }
+    StatusOutput::new(device_set, rows)
 }

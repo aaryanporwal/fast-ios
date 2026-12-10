@@ -27,6 +27,12 @@ pub fn override_state_dir(dir: Option<PathBuf>) {
     *STATE_DIR_OVERRIDE.write().unwrap_or_else(|e| e.into_inner()) = dir;
 }
 
+/// True when a test pointed the state folder elsewhere with
+/// [`override_state_dir`].
+pub fn state_dir_overridden() -> bool {
+    STATE_DIR_OVERRIDE.read().unwrap_or_else(|e| e.into_inner()).is_some()
+}
+
 /// `~/Library/Application Support/fast-ios`, or `FASTIOS_STATE_DIR` when
 /// set (the tests and the integration script use it so they never touch
 /// real state), or the folder given to [`override_state_dir`]. Holds

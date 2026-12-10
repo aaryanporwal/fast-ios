@@ -4,7 +4,7 @@ Everyday
   lane        Try this first: run copies of your app in one shared simulator, each with its own screen, state and input.
   on          Keep every simulator light from now on.
   off         Undo fast-ios on: every simulator back to full, no background helper.
-  status      List simulators: running or not, light or full, and memory of running ones.
+  status      List simulators: running or not, light or full, memory, who holds each, and agents waiting for one.
   run         Open your app on a light simulator (finds the app, starts the simulator, installs, launches).
   shot        Install (if changed) and open the app, then save a screenshot and what is on screen (the accessibility tree).
   doctor      Check Xcode, runtimes, a conflicting simslim agent, memory and disk; print a fix for each problem.

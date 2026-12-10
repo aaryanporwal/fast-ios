@@ -52,6 +52,13 @@ pub struct LeaseToolOutput {
     pub simulators: Option<Vec<RunningSimulator>>,
     /// Memory refusals: the largest apps.
     pub largest_apps: Option<Vec<AppMemory>>,
+    /// The app environment the simulator is recorded as signed in to.
+    pub environment: Option<String>,
+    /// True when it was already signed in to the requested environment;
+    /// false: sign in, and later requests for it will reuse this one.
+    pub environment_matched: bool,
+    /// What fast-ios did to free memory while this request waited.
+    pub reclaimed: Vec<String>,
 }
 
 impl LeaseToolOutput {
@@ -83,6 +90,9 @@ impl LeaseToolOutput {
             next_step: None,
             simulators: None,
             largest_apps: None,
+            environment: None,
+            environment_matched: false,
+            reclaimed: Vec::new(),
         }
     }
 
@@ -102,6 +112,9 @@ impl LeaseToolOutput {
             prepare_seconds: Some(r.prepare_seconds),
             cloned: r.cloned,
             replaced: r.replaced.clone(),
+            environment: r.environment.clone(),
+            environment_matched: r.environment_matched,
+            reclaimed: r.reclaimed.clone(),
             ..Self::empty(&r.status, r.waited_seconds)
         }
     }
@@ -121,6 +134,7 @@ impl LeaseToolOutput {
             message: Some(r.headline()),
             simulators: memory.then(|| r.simulators.clone()),
             largest_apps: memory.then(|| r.largest_apps.clone()),
+            reclaimed: r.reclaimed.clone(),
             ..Self::empty(&r.status, r.waited_seconds)
         }
     }

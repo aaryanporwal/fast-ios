@@ -5,7 +5,7 @@ _fast_ios() {
   local opts=""
   case $cmd in
     lane) opts="--sim --count --lane --out --id --label --all --set --json --help --no-color" ;;
-    run) opts="--app --url --keep --grant --runtime --device-type --ttl --simulator --no-launch --headless --max-pressure --wait-for-memory --timeout --verbose --build --built-app --configuration --variant --build-timeout --set --json --help --no-color" ;;
+    run) opts="--app --url --keep --grant --runtime --device-type --ttl --simulator --env --no-launch --headless --max-pressure --wait-for-memory --timeout --verbose --build --built-app --configuration --variant --build-timeout --set --json --help --no-color" ;;
     slim) opts="--app --keep --full --strict --boot --set --json --help --no-color"; [[ $cur != -* ]] && opts="$opts $(xcrun simctl list devices available 2>/dev/null | /usr/bin/grep -oE '[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}') booted" ;;
     on) opts="--dry-run --verbose --set --json --help --no-color" ;;
     off) opts="--boot --dry-run --verbose --set --json --help --no-color"; [[ $cur != -* ]] && opts="$opts $(xcrun simctl list devices available 2>/dev/null | /usr/bin/grep -oE '[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}') booted" ;;
@@ -20,7 +20,7 @@ _fast_ios() {
     template) opts="--build --remove --runtime --device-type --set --json --help --no-color" ;;
     pool) opts="--size --app --full --runtime --device-type --max-pressure --timeout --idle --set --json --help --no-color" ;;
     doctor) opts="--set --json --help --no-color" ;;
-    lease) opts="--app --keep --ttl --runtime --device-type --max-pressure --wait-for-memory --timeout --set --json --help --no-color" ;;
+    lease) opts="--app --keep --ttl --runtime --device-type --max-pressure --udid --env --wait-for-memory --timeout --set --json --help --no-color" ;;
     release) opts="--shutdown --set --json --help --no-color"; [[ $cur != -* ]] && opts="$opts $(xcrun simctl list devices available 2>/dev/null | /usr/bin/grep -oE '[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}') booted" ;;
     leases) opts="--set --json --help --no-color" ;;
     shot) opts="--app --udid --url --wait --timeout --out --max-width --scale --grant --no-tree --no-session --build --built-app --configuration --variant --build-timeout --set --json --help --no-color" ;;

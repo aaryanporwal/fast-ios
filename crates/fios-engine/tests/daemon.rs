@@ -268,7 +268,8 @@ async fn a_lease_refused_for_memory_is_an_answer() {
     let sim = fake();
     let d = TestDaemon::start(&sim, FiosEngine::new(None).with_memory(critical()), |_| {});
     let c = d.client().await;
-    let grant = c.lease_acquire(lease_params(LeaseBind::Ttl)).await.unwrap();
+    let grant =
+        c.lease_acquire(LeaseAcquireParams { wait_seconds: Some(0), ..lease_params(LeaseBind::Ttl) }).await.unwrap();
     assert_eq!(grant.status, GrantStatus::Refused);
     assert!(grant.lease.is_none());
     assert_eq!(grant.output.get("status").unwrap(), "refused");
@@ -413,6 +414,7 @@ fn pool_device(udid: &str, idle_hours: i64) -> PoolDevice {
         adopted: false,
         draining: false,
         idle_since: Some(now - ChronoDuration::hours(idle_hours)),
+        environment: None,
     }
 }
 
