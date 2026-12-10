@@ -6,15 +6,15 @@
 # self_update.rs look for the app there).
 #
 # Before publishing:
-#   1. Tag v1.0.2 (the version in Cargo.toml [workspace.package]) and push the tag.
+#   1. Tag v1.1.0 (the version in Cargo.toml [workspace.package]) and push the tag.
 #   2. Replace OWNER below if the repository is not github.com/aaryanporwal/fast-ios.
 #   3. Set sha256 to the output of:
-#        curl -sL https://github.com/aaryanporwal/fast-ios/archive/refs/tags/v1.0.2.tar.gz | shasum -a 256
+#        curl -sL https://github.com/aaryanporwal/fast-ios/archive/refs/tags/v1.1.0.tar.gz | shasum -a 256
 #   4. Put this file in a tap repository named homebrew-fast-ios (Formula/fast-ios.rb).
 class FastIos < Formula
   desc "Light iOS simulators: one switch, and a simulator pool for agents"
   homepage "https://github.com/aaryanporwal/fast-ios"
-  url "https://github.com/aaryanporwal/fast-ios/archive/refs/tags/v1.0.2.tar.gz"
+  url "https://github.com/aaryanporwal/fast-ios/archive/refs/tags/v1.1.0.tar.gz"
   sha256 "0000000000000000000000000000000000000000000000000000000000000000"
   license "PolyForm-Noncommercial-1.0.0"
   head "https://github.com/aaryanporwal/fast-ios.git", branch: "main"
