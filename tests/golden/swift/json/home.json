@@ -1,5 +1,12 @@
 {
   "deviceSet" : null,
+  "memory" : {
+    "availableMB" : 9000,
+    "pressure" : "normal",
+    "totalMB" : 24576
+  },
+  "notice" : null,
+  "queue" : [],
   "savings" : {
     "basis" : "measured on the same model",
     "estimate" : null,
@@ -28,6 +35,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
       "disabledCount" : 59,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : 19577280072,
       "name" : "fast-ios-lease-980f9a89",
       "processes" : 169,
@@ -41,6 +51,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro",
       "disabledCount" : 151,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : 3898925496,
       "name" : "iPhone 18 Pro",
       "processes" : 86,
@@ -54,6 +67,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPad-A16",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPad (A16)",
       "processes" : null,
@@ -67,6 +83,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPad-Air-11-inch-M4",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPad Air 11-inch (M4)",
       "processes" : null,
@@ -80,6 +99,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPad-Air-13-inch-M4",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPad Air 13-inch (M4)",
       "processes" : null,
@@ -93,6 +115,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M5-12GB",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPad Pro 11-inch (M5)",
       "processes" : null,
@@ -106,6 +131,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPad Pro 13-inch (M5)",
       "processes" : null,
@@ -119,6 +147,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPad-mini-A17-Pro",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPad mini (A17 Pro)",
       "processes" : null,
@@ -132,6 +163,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
       "disabledCount" : 0,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPhone 17 Pro",
       "processes" : null,
@@ -145,6 +179,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPhone 17 Pro Max",
       "processes" : null,
@@ -158,6 +195,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-Air",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPhone Air",
       "processes" : null,
@@ -171,6 +211,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPad-A16",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPad (A16)",
       "processes" : null,
@@ -184,6 +227,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPad-Air-11-inch-M4",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPad Air 11-inch (M4)",
       "processes" : null,
@@ -197,6 +243,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPad-Air-13-inch-M4",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPad Air 13-inch (M4)",
       "processes" : null,
@@ -210,6 +259,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M5-12GB",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPad Pro 11-inch (M5)",
       "processes" : null,
@@ -223,6 +275,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPad Pro 13-inch (M5)",
       "processes" : null,
@@ -236,6 +291,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPad-mini-A17-Pro",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPad mini (A17 Pro)",
       "processes" : null,
@@ -249,6 +307,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPhone 17",
       "processes" : null,
@@ -262,6 +323,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPhone 17 Pro",
       "processes" : null,
@@ -275,6 +339,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPhone 17 Pro Max",
       "processes" : null,
@@ -288,6 +355,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-17e",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPhone 17e",
       "processes" : null,
@@ -301,6 +371,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-Air",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPhone Air",
       "processes" : null,
@@ -314,6 +387,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-14-Pro-Max",
       "disabledCount" : 153,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "fast-ios-lease-685eadd0",
       "processes" : null,
@@ -327,6 +403,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation",
       "disabledCount" : 153,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "fast-ios-lease-ebce41af",
       "processes" : null,
@@ -340,6 +419,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-14-Pro-Max",
       "disabledCount" : 173,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "fast-ios-template-ios-27-0-iphone-14-pro-max",
       "processes" : null,
@@ -353,6 +435,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "fast-ios-template-ios-27-0-iphone-18-pro",
       "processes" : null,
@@ -366,6 +451,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "fast-ios-template-ios-27-0-iphone-se-3rd-generation",
       "processes" : null,
@@ -379,6 +467,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPad-A16",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPad (A16)",
       "processes" : null,
@@ -392,6 +483,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPad-Air-11-inch-M4",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPad Air 11-inch (M4)",
       "processes" : null,
@@ -405,6 +499,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPad-Air-13-inch-M4",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPad Air 13-inch (M4)",
       "processes" : null,
@@ -418,6 +515,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPad-mini-A17-Pro",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPad mini (A17 Pro)",
       "processes" : null,
@@ -431,6 +531,9 @@
     {
       "deviceType" : "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo",
       "disabledCount" : 163,
+      "environment" : null,
+      "idleSeconds" : null,
+      "lease" : null,
       "memoryBytes" : null,
       "name" : "iPhone Duo",
       "processes" : null,

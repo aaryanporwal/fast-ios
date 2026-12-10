@@ -72,13 +72,13 @@ fn lease_of(
 }
 
 fn ticket(owner: &str, process: ProcessRef, set: Option<&str>) -> LeaseTicket {
-    LeaseTicket {
-        id: uuid::Uuid::new_v4().to_string().to_uppercase(),
+    LeaseTicket::new(
+        uuid::Uuid::new_v4().to_string().to_uppercase(),
         process,
-        owner: owner.into(),
-        enqueued_at: clock::now(),
-        device_set: set.map(str::to_string),
-    }
+        owner.into(),
+        clock::now(),
+        set.map(str::to_string),
+    )
 }
 
 /// A process that runs now and can be killed on demand.
@@ -221,6 +221,7 @@ async fn lease_state_survives_a_save_and_load() {
         adopted: false,
         draining: false,
         idle_since: None,
+        environment: None,
     };
     store::with_lock(|s| {
         s.pool.insert("P1".into(), device.clone());
@@ -361,7 +362,9 @@ async fn a_cold_lease_creates_then_a_warm_one_reuses_the_booted_simulator() {
 async fn a_memory_refusal_answers_at_once_with_the_reason_and_the_choices() {
     let _g = fresh().await;
     let sim = fake();
-    let err = with_memory(critical(), sim.run(manager::lease(&full_request(), &|_| {}))).await.unwrap_err();
+    let mut req = full_request();
+    req.memory_wait = 0.0;
+    let err = with_memory(critical(), sim.run(manager::lease(&req, &|_| {}))).await.unwrap_err();
     let LeaseError::Refused(r) = err else { panic!("expected a refusal: {err}") };
     assert_eq!(r.reason, "memory");
     assert_eq!(r.waited_seconds, 0.0);
@@ -370,7 +373,7 @@ async fn a_memory_refusal_answers_at_once_with_the_reason_and_the_choices() {
     );
     assert!(
         r.next_step
-            .ends_with("Or wait for memory with `--wait-for-memory 5m` (a line about every 30 s while it waits).")
+            .ends_with("Or wait for memory with `--wait-for-memory 5m` (a line about every 20 s while it waits).")
     );
     assert!(!sim.subcommands().iter().any(|c| c == "create" || c == "bootstatus"), "nothing was started");
     assert!(store::load().queue.is_empty());
@@ -403,6 +406,7 @@ async fn behind_others_in_the_queue_the_wait_is_a_queue_timeout() {
     let sim = fake();
     let mut req = full_request();
     req.queue_wait = 0.0;
+    req.memory_wait = 0.0;
     let err = with_memory(roomy(), sim.run(manager::lease(&req, &|_| {}))).await.unwrap_err();
     let LeaseError::Refused(r) = err else { panic!("expected a refusal") };
     assert_eq!(r.reason, "queue");
@@ -492,6 +496,7 @@ async fn the_trim_stops_a_free_simulator_idle_past_the_limit() {
                 adopted: false,
                 draining: false,
                 idle_since: Some(old),
+                environment: None,
             },
         );
     })
@@ -528,6 +533,7 @@ async fn listing_frees_dead_leases_and_forgets_deleted_pool_simulators() {
                     adopted: false,
                     draining: false,
                     idle_since: None,
+                    environment: None,
                 },
             );
         }
@@ -696,4 +702,176 @@ async fn delete_device_stops_a_running_simulator_and_accepts_one_already_gone() 
     assert!(sim.device(&stopped).is_none());
     // Gone already (deleted elsewhere meanwhile): nothing to do.
     sim.run(fios_sim::simctl::delete_device(&running)).await.unwrap();
+}
+
+// MARK: - Queue, explicit leases, environments
+
+fn named(owner: &str) -> LeaseRequest {
+    let mut req = full_request();
+    req.owner = Some(owner.into());
+    req
+}
+
+#[tokio::test]
+async fn three_agents_at_once_wait_in_order_and_each_gets_the_released_simulator() {
+    let _g = fresh().await;
+    let sim = fake();
+    let (lines, log) = collect();
+    let log = Arc::new(log);
+    sim.run(async {
+        // Agent A holds the only simulator; then memory runs out.
+        let a = with_memory(roomy(), manager::lease(&named("agent-a"), &*log)).await.unwrap();
+        with_memory(critical(), async {
+            let b = async {
+                let mut req = named("agent-b");
+                req.memory_wait = 60.0;
+                manager::lease(&req, &*log).await
+            };
+            let c = async {
+                tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+                let mut req = named("agent-c");
+                req.memory_wait = 60.0;
+                manager::lease(&req, &*log).await
+            };
+            let d = async {
+                tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+                let mut req = named("agent-d");
+                req.memory_wait = 60.0;
+                manager::lease(&req, &*log).await
+            };
+            let holder = async {
+                tokio::time::sleep(std::time::Duration::from_millis(2500)).await;
+                // Everyone waits, in order, and the notice says so.
+                let q: Vec<String> = store::load().queue.iter().map(|t| t.owner.clone()).collect();
+                assert_eq!(q, vec!["agent-b", "agent-c", "agent-d"]);
+                assert!(store::load().queue.iter().all(|t| t.waiting_for.as_deref() == Some("memory")));
+                let n = crate::notice::current().expect("a live notice while agents wait");
+                assert!(
+                    n.title.starts_with("Mac memory is low (critical, 900 MB free): 3 agents are waiting"),
+                    "{}",
+                    n.title
+                );
+                let mut st = fios_core::output::StatusOutput::new(None, Vec::new());
+                crate::status::annotate(&mut st);
+                assert_eq!(st.queue.len(), 3);
+                assert!(st.notice.is_some());
+                manager::release(&a.udid, false, &*log).await.unwrap();
+            };
+            let (b, c, d, ()) = tokio::join!(
+                async {
+                    let r = b.await.unwrap();
+                    tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+                    manager::release(&r.udid, false, &*log).await.unwrap();
+                    r
+                },
+                async {
+                    let r = c.await.unwrap();
+                    tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+                    manager::release(&r.udid, false, &*log).await.unwrap();
+                    r
+                },
+                d,
+                holder
+            );
+            let d = d.unwrap();
+            for r in [&b, &c, &d] {
+                assert_eq!(r.udid, a.udid, "the one simulator is handed on");
+                assert_eq!(r.source, Source::ReusedBooted);
+            }
+            assert!(
+                b.waited_seconds < c.waited_seconds && c.waited_seconds < d.waited_seconds,
+                "first come, first served"
+            );
+        })
+        .await;
+    })
+    .await;
+    assert!(store::load().queue.is_empty());
+    assert!(crate::notice::current().is_none(), "the notice ends with the wait");
+    assert!(!sim.subcommands().iter().any(|c| c == "shutdown"), "the freed simulator is kept for the waiters");
+    let lines = lines.lock().unwrap().clone();
+    assert!(
+        lines.iter().any(|l| l.starts_with("Mac memory is low, so fast-ios cannot start a new simulator yet.")),
+        "{lines:?}"
+    );
+    assert!(lines.iter().any(|l| l.contains("Place in line: 3 of 3.")), "{lines:?}");
+}
+
+#[tokio::test]
+async fn by_default_a_request_waits_for_memory_instead_of_failing() {
+    let _g = fresh().await;
+    let req = full_request();
+    assert_eq!(req.memory_wait, manager::DEFAULT_MEMORY_WAIT);
+    assert_eq!(manager::wait_limit("memory", &req), 300.0);
+}
+
+#[tokio::test]
+async fn a_request_for_a_specific_simulator_waits_while_another_agent_holds_it() {
+    let _g = fresh().await;
+    let sim = fake();
+    let log = |_: &str| {};
+    with_memory(
+        roomy(),
+        sim.run(async {
+            let a = manager::lease(&named("agent-a"), &log).await.unwrap();
+            let mut want = named("agent-b");
+            want.udid = Some(a.udid.clone());
+            want.queue_wait = 0.0;
+            want.memory_wait = 0.0;
+            let err = manager::lease(&want, &log).await.unwrap_err();
+            let LeaseError::Refused(r) = err else { panic!("expected a refusal") };
+            assert_eq!(r.reason, "held");
+            assert!(r.detail.contains("is held by agent-a"), "{}", r.detail);
+            assert_eq!(fios_core::FiosError::from(*r).code(), "queue_timeout");
+
+            want.queue_wait = 30.0;
+            let (got, ()) = tokio::join!(manager::lease(&want, &log), async {
+                tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+                manager::release(&a.udid, false, &log).await.unwrap();
+            });
+            let got = got.unwrap();
+            assert_eq!((got.udid.as_str(), got.owner.as_str()), (a.udid.as_str(), "agent-b"));
+        }),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn a_simulator_signed_in_to_the_environment_is_preferred_and_reused() {
+    let _g = fresh().await;
+    let sim = fake();
+    let log = |_: &str| {};
+    with_memory(
+        roomy(),
+        sim.run(async {
+            // Two warm simulators; the second is signed in to staging.
+            let one = manager::lease(&named("a"), &log).await.unwrap();
+            let mut staging = named("b");
+            staging.environment = Some("staging".into());
+            let two = manager::lease(&staging, &log).await.unwrap();
+            assert_ne!(one.udid, two.udid);
+            assert_eq!(two.environment.as_deref(), Some("staging"));
+            assert!(!two.environment_matched, "a new one still needs signing in");
+            manager::release(&one.udid, false, &log).await.unwrap();
+            manager::release(&two.udid, false, &log).await.unwrap();
+
+            let again = manager::lease(&staging, &log).await.unwrap();
+            assert_eq!(again.udid, two.udid, "the staging one, though the other is older");
+            assert!(again.environment_matched);
+            let plain = manager::lease(&named("c"), &log).await.unwrap();
+            assert_eq!(plain.udid, one.udid);
+            assert_eq!(plain.environment, None);
+        }),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn a_running_template_is_shut_down_to_free_memory() {
+    let _g = fresh().await;
+    let sim = fake();
+    let udid = sim.add_device("fast-ios-template-ios-27-0-iphone-18-pro", "Booted");
+    let actions = sim.run(crate::reclaim::stop_idle_templates(&|_| {})).await;
+    assert_eq!(actions.len(), 1, "{actions:?}");
+    assert_eq!(sim.device(&udid).unwrap().state, "Shutdown");
 }

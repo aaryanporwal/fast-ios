@@ -148,6 +148,11 @@ pub struct PoolDevice {
     /// When its last lease ended; None until then.
     #[serde(default, skip_serializing_if = "Option::is_none", with = "date::iso_opt")]
     pub idle_since: Option<Date>,
+    /// The app environment a holder signed in to on it ("staging"), kept
+    /// across leases so a later request for the same environment reuses
+    /// the sign-in. None: no environment recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -191,6 +196,66 @@ pub struct LeaseTicket {
     /// The queue is per device set; None in state written before this field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device_set: Option<String>,
+    /// What the request asks for, so a released simulator goes to the
+    /// first waiter it suits. None in state written before these fields.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device_type: Option<String>,
+    /// A specific simulator (`lease --udid`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub udid: Option<String>,
+    /// The signed-in environment asked for (`--env`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<String>,
+    /// While waiting: "memory", "queue" or "held", and why, in words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waiting_for: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+impl LeaseTicket {
+    /// A ticket with only the fields every release wrote.
+    pub fn new(id: String, process: ProcessRef, owner: String, enqueued_at: Date, device_set: Option<String>) -> Self {
+        Self {
+            id,
+            process,
+            owner,
+            enqueued_at,
+            device_set,
+            runtime: None,
+            device_type: None,
+            udid: None,
+            environment: None,
+            waiting_for: None,
+            detail: None,
+        }
+    }
+}
+
+/// What fast-ios is doing about low memory, for the menu bar and `status`
+/// (`memory-notice.json` in the state folder). Written by whichever
+/// waiting request last looked; stale once `updated_at` is old.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryNotice {
+    /// True while at least one request waits for a simulator.
+    pub active: bool,
+    /// One line: "Mac memory is low: 2 agents are waiting for a simulator".
+    pub title: String,
+    /// What fast-ios is doing about it, in words.
+    pub detail: String,
+    /// Requests waiting.
+    pub waiting: i64,
+    /// Recent things fast-ios did to free memory, newest last.
+    #[serde(default)]
+    pub actions: Vec<String>,
+    #[serde(with = "date::iso")]
+    pub updated_at: Date,
+    /// The last macOS notification, so they are not repeated too often.
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "date::iso_opt")]
+    pub notified_at: Option<Date>,
 }
 
 /// `leases.json`.

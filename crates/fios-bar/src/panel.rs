@@ -146,6 +146,10 @@ impl Render for PanelView {
 
         let switch_row = keep_light_row(&p, &keep_light, &model, cx);
         let mut body = v_flex().w(px(WIDTH)).child(switch_row).child(divider(&p));
+        if let Some(n) = &model.memory_notice {
+            body =
+                body.child(div().px(px(12.)).py(px(8.)).child(notice_view(&p, &n.title, &n.detail))).child(divider(&p));
+        }
         match &model.load {
             LoadState::Loading => {
                 body = body.child(loading_header()).child(divider(&p)).child(loading_list(&p));
@@ -626,6 +630,26 @@ fn unavailable_state(p: &Palette, reason: &str) -> AnyElement {
         format!("{reason} Run `fast-ios on` in Terminal; this window updates by itself once it starts."),
     )
     .into_any_element()
+}
+
+/// Why agents are waiting for a simulator, and what fast-ios is doing.
+fn notice_view(p: &Palette, title: &str, detail: &str) -> AnyElement {
+    h_flex()
+        .items_start()
+        .gap(px(8.))
+        .p(px(10.))
+        .rounded(px(8.))
+        .bg(p.orange.opacity(0.10))
+        .child(div().pt(px(1.)).child(symbols::alert_circle_fill().size(px(14.)).text_color(p.orange)))
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .gap(px(2.))
+                .child(widgets::label(p, text::CALLOUT, FontWeight::MEDIUM, title.to_string()))
+                .child(secondary(p, text::CAPTION, detail.to_string()).line_clamp(4)),
+        )
+        .into_any_element()
 }
 
 fn banner_view(p: &Palette, title: &str, detail: &str) -> AnyElement {

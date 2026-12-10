@@ -24,7 +24,9 @@ pub const KEEP_ARG: &str = "Services to keep on: a category id such as \"widgets
 /// permissions (`simctl privacy` services on Xcode 27.2).
 pub const GRANT_ARG: &str = "Permissions to grant before launch with simctl privacy, so no prompt appears. Grantable: calendar, contacts, contacts-limited, location, location-always, media-library, microphone, motion, photos, photos-add, reminders, siri, or all. Not grantable (the app still asks): notifications, camera, speech, tracking. Bluetooth needs no grant on the simulator.";
 
-const WAIT_FOR_MEMORY_ARG: &str = "How long to wait for memory when the Mac is short of it, such as \"5m\". Default 0: answer at once with the reason and the choices.";
+const WAIT_FOR_MEMORY_ARG: &str = "How long to wait for a simulator when the Mac is short of memory, such as \"10m\". Meanwhile fast-ios shuts down idle simulators, stops Metro and xcodebuild processes left by agents that exited, and hands over the first simulator released, first come first served. Default 5m; \"0\" answers at once with the reason and the choices.";
+
+const ENVIRONMENT_ARG: &str = "App environment the simulator should already be signed in to, such as \"staging\". fast-ios prefers a simulator recorded as signed in to it and records the one it hands out, so the next request for the same environment reuses the sign-in. environmentMatched in the result says whether you still need to sign in.";
 
 /// The app-cache arguments `run` and `shot` share.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -141,6 +143,10 @@ pub struct LeaseArgs {
     /// Also lease shut-down simulators fast-ios did not create.
     #[serde(default)]
     pub allow_existing: bool,
+    /// Lease this simulator (UDID or name) and no other. While another agent holds it, wait in line for it (up to waitForMemory, at least 5 min).
+    pub udid: Option<String>,
+    #[schemars(description = ENVIRONMENT_ARG)]
+    pub environment: Option<String>,
     #[schemars(description = DEVICE_SET_ARG)]
     pub device_set: Option<String>,
 }
@@ -258,6 +264,8 @@ pub struct RunArgs {
     pub wait_for_memory: Option<String>,
     /// Old name for waitForMemory.
     pub timeout: Option<String>,
+    #[schemars(description = ENVIRONMENT_ARG)]
+    pub environment: Option<String>,
     #[schemars(description = DEVICE_SET_ARG)]
     pub device_set: Option<String>,
     #[serde(flatten)]

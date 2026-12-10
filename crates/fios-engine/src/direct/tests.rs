@@ -328,7 +328,7 @@ async fn a_memory_refusal_is_an_answer_not_an_error() {
     let set = set_folder("refusal");
     let out = fios_lease::with_memory(
         critical(),
-        sim.run(call("lease", json!({"full": true, "deviceSet": set}), ToolContext::new())),
+        sim.run(call("lease", json!({"full": true, "waitForMemory": "0", "deviceSet": set}), ToolContext::new())),
     )
     .await
     .unwrap();
@@ -449,13 +449,18 @@ async fn cancelling_a_waiting_lease_ends_it() {
     assert!(matches!(out, Err(FiosError::Cancelled)), "{out:?}");
     let said = messages(&seen);
     assert_eq!(said.first().map(String::as_str), Some(Phase::Waiting.message()), "{said:?}");
-    assert!(said.iter().any(|m| m.starts_with("Waiting for memory to start a new simulator.")), "{said:?}");
+    assert!(
+        said.iter().any(|m| m.starts_with("Mac memory is low, so fast-ios cannot start a new simulator yet.")),
+        "{said:?}"
+    );
 }
 
 #[test]
 fn engine_lines_map_to_phases() {
     let cases = [
         ("Waiting for memory to start a new simulator. x", Some(Phase::Waiting)),
+        ("Mac memory is low, so fast-ios cannot start a new simulator yet. x", Some(Phase::Waiting)),
+        ("Freeing memory: shutting down idle simulator A…", Some(Phase::Waiting)),
         ("Still waiting: 30 s of 5m.", Some(Phase::Waiting)),
         ("Another agent builds it; waiting for it (up to 20m) instead of building it twice.", Some(Phase::Waiting)),
         ("No stored app for fingerprint abc; building it with `make`…", Some(Phase::Building)),

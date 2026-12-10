@@ -88,6 +88,7 @@ fn build() -> Vec<ToolSpec> {
         ("maxPressure", Str),
         ("waitForMemory", Str),
         ("timeout", Str),
+        ("environment", Str),
         ds,
     ];
     run_args.extend(CACHE_ARGS);
@@ -128,6 +129,8 @@ fn build() -> Vec<ToolSpec> {
                 ("reserveMb", Integer),
                 ("maxPressure", Str),
                 ("allowExisting", Boolean),
+                ("udid", Str),
+                ("environment", Str),
                 ds,
             ],
             &[],
@@ -264,7 +267,9 @@ pub fn arguments(tool: &ToolSpec, p: &crate::args::Parsed) -> Result<Map<String,
                 }
             }
             Str => {
-                if let Some(v) = p.value(&flag) {
+                // `--env staging` is short for `--environment staging`.
+                let v = p.value(&flag).or_else(|| (*name == "environment").then(|| p.value("--env")).flatten());
+                if let Some(v) = v {
                     out.insert(key, Value::String(v));
                 }
             }
@@ -341,10 +346,10 @@ mod tests {
             serde_json::json!({"simulator": "booted", "keep": ["a", "b"], "boot": true})
         );
         let lease = named("lease").unwrap();
-        let p = parsed("lease", &["--need-mb", "100", "--owner", "me", "--allow-existing"]);
+        let p = parsed("lease", &["--need-mb", "100", "--owner", "me", "--allow-existing", "--env", "staging"]);
         assert_eq!(
             Value::Object(arguments(lease, &p).unwrap()),
-            serde_json::json!({"needMb": 100, "owner": "me", "allowExisting": true})
+            serde_json::json!({"needMb": 100, "owner": "me", "allowExisting": true, "environment": "staging"})
         );
     }
 

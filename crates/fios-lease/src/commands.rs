@@ -32,6 +32,15 @@ pub struct LeaseInput {
     pub reserve_mb: Option<i64>,
     pub max_pressure: Option<String>,
     pub allow_existing: bool,
+    /// Lease this simulator (UDID or name); wait while someone holds it.
+    pub udid: Option<String>,
+    /// Prefer one signed in to this app environment ("staging").
+    pub environment: Option<String>,
+}
+
+/// An environment name as given, or None for empty.
+pub fn environment_name(s: Option<&str>) -> Option<String> {
+    s.map(str::trim).filter(|s| !s.is_empty()).map(str::to_string)
 }
 
 /// `waitForMemory`, or its old name `timeout`, in seconds: None when
@@ -60,6 +69,8 @@ pub fn lease_request(a: &LeaseInput) -> Result<LeaseRequest, FiosError> {
     req.owner_pid = a.pid.map(|p| p as i32);
     req.policy = AdmissionPolicy::new(a.need_mb, a.reserve_mb, a.max_pressure.clone());
     req.allow_existing = a.allow_existing;
+    req.udid = a.udid.clone().filter(|u| !u.is_empty());
+    req.environment = environment_name(a.environment.as_deref());
     Ok(req)
 }
 

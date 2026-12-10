@@ -2,7 +2,7 @@
 source: crates/fios-cli/tests/cli_help.rs
 expression: "version(run(&[command, \"--help\"]).out)"
 ---
-List simulators: running or not, light or full, and memory of running ones.
+List simulators: running or not, light or full, memory, who holds each, and agents waiting for one.
 
 Usage: fast-ios status
 
@@ -24,8 +24,11 @@ Global options:
           Plain text, no colour (also NO_COLOR=1).
 
 Details:
-With --verbose, also the light set each one has ("general": the set for simulators whose app
-fast-ios does not know yet; "auto: MyApp.app": made for that app), its process count and its UDID.
+Each pool simulator shows who holds it and for how long (or how long it has been free) and the app
+environment it is signed in to. Below the list: requests waiting for a simulator, in order, and
+while memory is low what fast-ios is doing about it. With --verbose, also the light set each one has
+("general": the set for simulators whose app fast-ios does not know yet; "auto: MyApp.app": made for
+that app), its process count and its UDID.
 
 Examples:
   $ fast-ios status

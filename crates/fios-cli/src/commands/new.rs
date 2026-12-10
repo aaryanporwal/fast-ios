@@ -408,6 +408,7 @@ pub async fn run(ctx: &Ctx, f: &args::Parsed) -> Result<i32> {
     r.runtime = f.value("--runtime");
     r.device_type = f.value("--device-type");
     r.simulator = f.value("--simulator");
+    r.environment = f.value("--env");
     r.launch = !f.has("--no-launch");
     r.cache = super::shot::cache_request(|k| f.value(k))?;
     if let Some(ttl) = f.value("--ttl") {

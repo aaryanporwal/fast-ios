@@ -42,7 +42,7 @@ pub type Log<'a> = fios_sim::Log<'a>;
 pub type Emit<'a> = &'a (dyn Fn(&Value) + Send + Sync);
 
 /// Runs `fut` on the command's device set (`--set`).
-async fn scoped<F: Future>(ctx: &Ctx, fut: F) -> F::Output {
+pub(crate) async fn scoped<F: Future>(ctx: &Ctx, fut: F) -> F::Output {
     simctl::with_device_set_override(ctx.device_set_str(), fut).await
 }
 
@@ -266,6 +266,8 @@ pub struct StatusRow {
     pub profile_name: Option<String>,
     /// Memory and processes of a running one.
     pub memory: Option<(i64, i64)>,
+    /// Who holds it and for how long, or how long it has been free.
+    pub holder: String,
 }
 
 pub async fn status_rows(ctx: &Ctx) -> Result<Vec<StatusRow>> {
@@ -274,6 +276,7 @@ pub async fn status_rows(ctx: &Ctx) -> Result<Vec<StatusRow>> {
         let state = state_store::load();
         let booted: Vec<String> = devices.iter().filter(|d| d.is_booted()).map(|d| d.udid.clone()).collect();
         let mem = measure::many(&booted).await;
+        let (holders, _) = fios_lease::status::snapshot();
         let mut rows = Vec::with_capacity(devices.len());
         for d in &devices {
             let off = disabled_store::disabled_labels(&d.udid).iter().filter(|l| catalog::is_slimmable(l)).count();
@@ -286,6 +289,7 @@ pub async fn status_rows(ctx: &Ctx) -> Result<Vec<StatusRow>> {
                 disabled_count: off,
                 profile_name: state.devices.get(&d.udid).map(|r| r.profile_name.clone()),
                 memory: mem.get(&d.udid).map(|m| (m.bytes, m.processes as i64)),
+                holder: holders.get(&d.udid).cloned().unwrap_or_default(),
             });
         }
         Ok(rows)
@@ -1075,6 +1079,8 @@ pub struct RunRequest {
     pub max_pressure: Option<String>,
     pub memory_wait_seconds: Option<f64>,
     pub cache: CacheRequest,
+    /// `--env`: prefer a simulator signed in to this app environment.
+    pub environment: Option<String>,
 }
 
 impl RunRequest {
@@ -1101,6 +1107,7 @@ impl RunRequest {
         if let Some(w) = self.memory_wait_seconds {
             r.memory_wait = w;
         }
+        r.environment = fios_lease::commands::environment_name(self.environment.as_deref());
         Ok(r)
     }
 }

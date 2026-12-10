@@ -31,8 +31,26 @@ pub const POOL_PREFIX: &str = "fast-ios-lease-";
 /// Waiting for the Mac itself to free memory is [`LeaseRequest::memory_wait`].
 pub const DEFAULT_QUEUE_WAIT: f64 = 300.0;
 
+/// How long a request waits for memory unless told otherwise.
+pub const DEFAULT_MEMORY_WAIT: f64 = 300.0;
+
 /// How often a waiting request says it is still waiting, in seconds.
-const PROGRESS_EVERY: f64 = 30.0;
+const PROGRESS_EVERY: f64 = 20.0;
+
+/// Least time between two passes that free memory, in seconds.
+const RECLAIM_EVERY: f64 = 15.0;
+
+/// A wait at least this long gets a notification when it ends.
+const NOTIFY_AFTER: f64 = 15.0;
+
+/// `FASTIOS_WAIT_FOR_MEMORY` ("5m", "0"), else [`DEFAULT_MEMORY_WAIT`].
+pub fn default_memory_wait() -> f64 {
+    std::env::var("FASTIOS_WAIT_FOR_MEMORY")
+        .ok()
+        .and_then(|v| fios_core::units::parse_duration(&v))
+        .filter(|t| *t >= 0.0)
+        .unwrap_or(DEFAULT_MEMORY_WAIT)
+}
 
 /// What a lease asks for.
 #[derive(Debug, Clone)]
@@ -48,8 +66,9 @@ pub struct LeaseRequest {
     /// Pid whose exit ends the lease. None: the caller (first non-shell
     /// ancestor).
     pub owner_pid: Option<i32>,
-    /// Seconds to wait while the Mac itself is short of memory. 0, the
-    /// default: refuse at once and say what to do (`--wait-for-memory`).
+    /// Seconds to wait while the Mac itself is short of memory, freeing
+    /// what it can meanwhile. Default [`default_memory_wait`]; 0 refuses
+    /// at once (after one pass that frees memory).
     pub memory_wait: f64,
     /// Seconds to wait behind other requests and simulators already
     /// starting, when memory alone would allow the boot. At least
@@ -58,6 +77,12 @@ pub struct LeaseRequest {
     pub policy: AdmissionPolicy,
     /// Also lease shut-down simulators fast-ios did not create.
     pub allow_existing: bool,
+    /// Lease this simulator (UDID or name) and no other; wait while
+    /// someone else holds it.
+    pub udid: Option<String>,
+    /// Prefer a simulator already signed in to this app environment
+    /// ("staging"); the one leased is recorded as signed in to it.
+    pub environment: Option<String>,
 }
 
 impl LeaseRequest {
@@ -69,10 +94,12 @@ impl LeaseRequest {
             ttl: 30.0 * 60.0,
             owner: None,
             owner_pid: None,
-            memory_wait: 0.0,
+            memory_wait: default_memory_wait(),
             queue_wait: DEFAULT_QUEUE_WAIT,
             policy: AdmissionPolicy::default(),
             allow_existing: false,
+            udid: None,
+            environment: None,
         }
     }
 }
@@ -120,6 +147,13 @@ pub struct LeaseResult {
     pub cloned: bool,
     /// Simulators that failed to boot or answer and were retired first.
     pub replaced: Vec<Replacement>,
+    /// The app environment the simulator is recorded as signed in to.
+    pub environment: Option<String>,
+    /// True when it was already signed in to the requested environment;
+    /// false means the holder still has to sign in.
+    pub environment_matched: bool,
+    /// What fast-ios did to free memory while this request waited.
+    pub reclaimed: Vec<String>,
 }
 
 /// No simulator was started: the Mac is short of memory, or others were
@@ -142,6 +176,8 @@ pub struct LeaseRefusal {
     /// Memory refusals: the running simulators and the largest apps.
     pub simulators: Vec<RunningSimulator>,
     pub largest_apps: Vec<AppMemory>,
+    /// What fast-ios did to free memory before refusing.
+    pub reclaimed: Vec<String>,
 }
 
 fn capitalized(s: &str) -> String {
@@ -178,9 +214,12 @@ impl LeaseRefusal {
         format!("No simulator was started: after waiting {} s, {}", self.waited_seconds as i64, lowercased_first(&s))
     }
 
-    /// The full message: headline, usage lines, then "Next: …".
+    /// The full message: headline, what was freed, usage lines, then "Next: …".
     pub fn message(&self) -> String {
         let mut lines = vec![self.headline()];
+        if !self.reclaimed.is_empty() {
+            lines.push(format!("fast-ios already freed what it could: {}.", self.reclaimed.join("; ")));
+        }
         lines.extend(self.usage.iter().cloned());
         if !self.next_step.is_empty() {
             lines.push(format!("Next: {}", self.next_step));
@@ -188,7 +227,8 @@ impl LeaseRefusal {
         lines.join("\n")
     }
 
-    /// The error code: `memory_pressure` or `queue_timeout`.
+    /// The error code: `memory_pressure` or `queue_timeout` (also for a
+    /// simulator someone else held for the whole wait).
     pub fn code(&self) -> &'static str {
         if self.reason == "memory" { "memory_pressure" } else { "queue_timeout" }
     }
@@ -361,10 +401,16 @@ pub async fn retire(failed: &BootFailureContext, log: Log<'_>) -> Replacement {
 }
 
 enum Step {
-    Use(String, Source),
+    /// Lease this one; true when it is already signed in to the requested
+    /// environment.
+    Use(String, Source, bool),
     Create(String),
     Reclaim(String),
-    Wait { reason: String, detail: String, position: i64 },
+    Wait {
+        reason: String,
+        detail: String,
+        position: i64,
+    },
 }
 
 /// Whether a new boot may start now.
@@ -429,6 +475,40 @@ pub fn wait_limit(reason: &str, req: &LeaseRequest) -> f64 {
     if reason == "memory" { req.memory_wait } else { req.memory_wait.max(req.queue_wait) }
 }
 
+/// What a waiting request is told, the first time and when the reason
+/// changes: why, its place, what was freed, and how long it will wait.
+#[allow(clippy::too_many_arguments)]
+pub fn wait_sentence(
+    reason: &str,
+    detail: &str,
+    memory: &MemoryStatus,
+    policy: &AdmissionPolicy,
+    position: i64,
+    waiting: usize,
+    freed: &[String],
+    limit: f64,
+) -> String {
+    let mut s = match reason {
+        "memory" => format!(
+            "Mac memory is low, so fast-ios cannot start a new simulator yet. {}",
+            fios_core::memory_advice::sentence(memory, policy, 0)
+        ),
+        "held" => format!("Waiting for the simulator you asked for: {detail}."),
+        _ => format!("Waiting to start a new simulator: {detail}."),
+    };
+    if !freed.is_empty() {
+        s.push_str(&format!(" Freed so far: {}.", freed.join("; ")));
+    } else if reason == "memory" {
+        s.push_str(" Nothing idle is left to shut down; waiting for memory or a released simulator.");
+    }
+    if waiting > 1 {
+        s.push_str(&format!(" Place in line: {} of {waiting}.", position + 1));
+    }
+    let flag = if reason == "memory" { " (--wait-for-memory changes that; 0 answers at once)" } else { "" };
+    s.push_str(&format!(" Gives up after {}{flag}.", duration(limit)));
+    s
+}
+
 /// The refusal, with what uses the memory and the choices, read now.
 pub async fn refusal(
     reason: &str,
@@ -450,6 +530,7 @@ pub async fn refusal(
         next_step: String::new(),
         simulators: Vec::new(),
         largest_apps: Vec::new(),
+        reclaimed: Vec::new(),
     };
     if reason != "memory" {
         r.next_step =
@@ -468,9 +549,21 @@ pub async fn refusal(
     );
     if req.memory_wait < 1.0 {
         r.next_step
-            .push_str(" Or wait for memory with `--wait-for-memory 5m` (a line about every 30 s while it waits).");
+            .push_str(" Or wait for memory with `--wait-for-memory 5m` (a line about every 20 s while it waits).");
     }
     r
+}
+
+/// Names of simulators by UDID, for messages.
+pub async fn names_of<'a>(udids: impl Iterator<Item = &'a str>) -> BTreeMap<String, String> {
+    let wanted: BTreeSet<&str> = udids.collect();
+    if wanted.is_empty() {
+        return BTreeMap::new();
+    }
+    simctl::list_devices()
+        .await
+        .map(|d| d.into_iter().filter(|d| wanted.contains(d.udid.as_str())).map(|d| (d.udid, d.name)).collect())
+        .unwrap_or_default()
 }
 
 fn seconds_since(earlier: Date) -> f64 {
@@ -483,7 +576,15 @@ fn new_uuid() -> String {
 
 async fn lease_once(req: &LeaseRequest, log: Log<'_>) -> Result<LeaseResult, AttemptError> {
     let started = clock::now();
-    let (runtime, device_type) = resolve_target(req.runtime.as_deref(), req.device_type.as_deref()).await?;
+    // A specific simulator brings its own runtime and device type.
+    let wanted = match &req.udid {
+        Some(sel) => Some(simctl::device(sel).await?),
+        None => None,
+    };
+    let (runtime, device_type) = match &wanted {
+        Some(d) => (d.runtime_identifier.clone(), d.device_type_identifier.clone().unwrap_or_default()),
+        None => resolve_target(req.runtime.as_deref(), req.device_type.as_deref()).await?,
+    };
     let me = process::current();
     let owner_process = req.owner_pid.and_then(process::of).or_else(process::owner_ancestor);
     let owner = req
@@ -492,22 +593,24 @@ async fn lease_once(req: &LeaseRequest, log: Log<'_>) -> Result<LeaseResult, Att
         .or_else(|| owner_process.as_ref().map(|p| format!("{}[{}]", p.name, p.pid)))
         .unwrap_or_else(|| format!("pid {}", me.pid));
     let set = current_set();
-    let ticket = LeaseTicket {
-        id: new_uuid(),
-        process: me.clone(),
-        owner: owner.clone(),
-        enqueued_at: started,
-        device_set: Some(set.clone()),
-    };
+    let mut ticket = LeaseTicket::new(new_uuid(), me.clone(), owner.clone(), started, Some(set.clone()));
+    ticket.runtime = Some(runtime.clone());
+    ticket.device_type = Some(device_type.clone());
+    ticket.udid = wanted.as_ref().map(|d| d.udid.clone());
+    ticket.environment = req.environment.clone();
     store::with_lock(|state| {
         store::reap(state);
         state.queue.push(ticket.clone());
     })?;
     // Leaves the queue however this call ends, a dropped future included.
     let _dequeue = Dequeue(ticket.id.clone());
+    let want_udid = wanted.as_ref().map(|d| d.udid.clone());
 
     let mut last_wait = String::new();
     let mut last_progress: Option<Date> = None;
+    let mut last_reclaim: Option<Date> = None;
+    let mut reclaimed: Vec<String> = Vec::new();
+    let mut waited_for_memory = false;
     let echo = wait_log();
     let say = |line: &str| {
         log(line);
@@ -518,38 +621,73 @@ async fn lease_once(req: &LeaseRequest, log: Log<'_>) -> Result<LeaseResult, Att
     loop {
         let devices = simctl::list_devices().await?;
         let memory = memory();
-        let step = store::with_lock(|state| {
-            decide(state, &devices, &memory, req, &ticket.id, &set, &runtime, &device_type, &owner, &owner_process, &me)
-        })?;
+        let target = Target {
+            ticket: &ticket.id,
+            set: &set,
+            runtime: &runtime,
+            device_type: &device_type,
+            udid: want_udid.as_deref(),
+            owner: &owner,
+            owner_process: &owner_process,
+            me: &me,
+        };
+        let step = store::with_lock(|state| decide(state, &devices, &memory, req, &target))?;
         match step {
             Step::Wait { reason, detail, position } => {
                 let waited = seconds_since(started);
-                // Waiting only helps when asked for (memory) or when others'
-                // simulators are about to finish starting (queue).
                 let wait = wait_limit(&reason, req);
+                // Free memory before waiting on it, and again now and then.
+                let mut freed_now = Vec::new();
+                if reason == "memory" && last_reclaim.is_none_or(|t| seconds_since(t) >= RECLAIM_EVERY) {
+                    last_reclaim = Some(clock::now());
+                    freed_now = crate::reclaim::run(&req.policy, &memory, log).await;
+                    reclaimed.extend(freed_now.iter().cloned());
+                }
+                let waiting = store::with_lock(|state| {
+                    if let Some(t) = state.queue.iter_mut().find(|t| t.id == ticket.id) {
+                        t.waiting_for = Some(reason.clone());
+                        t.detail = Some(detail.clone());
+                    }
+                    state.queue.iter().filter(|t| t.device_set.as_deref().unwrap_or("") == set).count()
+                })?;
+                let notice = crate::notice::refresh(&memory, &freed_now);
+                if !freed_now.is_empty() {
+                    // Look again at once: what was freed may be enough.
+                    continue;
+                }
                 if waited >= wait {
-                    let r = refusal(&reason, &detail, waited, position, &memory, req).await;
+                    let mut r = refusal(&reason, &detail, waited, position, &memory, req).await;
+                    r.reclaimed = reclaimed;
+                    if reason == "memory" {
+                        crate::notice::notify(
+                            "No simulator: Mac memory stayed low",
+                            &format!("{owner} gave up after {}. {}", duration(waited), r.sentence()),
+                            true,
+                        )
+                        .await;
+                    }
                     return Err(AttemptError::Lease(LeaseError::Refused(Box::new(r))));
                 }
-                // Say why and for how long at once, then about every 30 s.
+                if reason == "memory" && !waited_for_memory {
+                    waited_for_memory = true;
+                    if let Some(n) = &notice {
+                        crate::notice::notify(&n.title, &n.detail, false).await;
+                    }
+                }
+                // Say why and for how long at once, then about every 20 s.
                 let limit = duration(wait);
-                if detail != last_wait {
-                    let why = if reason == "memory" {
-                        format!(
-                            "Waiting for memory to start a new simulator. {}",
-                            fios_core::memory_advice::sentence(&memory, &req.policy, 0)
-                        )
-                    } else {
-                        format!("Waiting to start a new simulator: {detail}.")
-                    };
-                    let flag = if reason == "memory" { "; change that with --wait-for-memory" } else { "" };
-                    say(&format!("{why} Gives up after {limit}{flag}."));
-                    last_wait = detail;
+                // A new reason gets the full sentence; the details (MB free, time
+                // left on a lease) change every second and go in the progress line.
+                if reason != last_wait {
+                    say(&wait_sentence(&reason, &detail, &memory, &req.policy, position, waiting, &reclaimed, wait));
+                    last_wait = reason.clone();
                     last_progress = Some(clock::now());
                 } else if last_progress.is_none_or(|t| seconds_since(t) >= PROGRESS_EVERY) {
                     let tail = if reason == "memory" { String::new() } else { format!("; {detail}") };
+                    let place =
+                        if waiting > 1 { format!(", place {} of {waiting}", position + 1) } else { String::new() };
                     say(&format!(
-                        "Still waiting: {} s of {limit}. Memory pressure {}, {} MB free{tail}.",
+                        "Still waiting: {} s of {limit}{place}. Memory pressure {}, {} MB free{tail}.",
                         waited as i64, memory.pressure, memory.available_mb
                     ));
                     last_progress = Some(clock::now());
@@ -557,21 +695,29 @@ async fn lease_once(req: &LeaseRequest, log: Log<'_>) -> Result<LeaseResult, Att
                 tokio::time::sleep(Duration::from_secs(1)).await;
             }
             Step::Reclaim(udid) => {
-                log(&format!("Shutting down idle simulator {udid} to free memory…"));
+                let name = names_of(std::iter::once(udid.as_str())).await.remove(&udid).unwrap_or(udid.clone());
+                say(&format!("Freeing memory: shutting down idle simulator {name}…"));
                 let _ = simctl::shutdown_and_wait(&udid).await;
                 store::with_lock(|state| {
                     if let Some(d) = state.pool.get_mut(&udid) {
                         d.draining = false;
                     }
                 })?;
+                let line = format!("shut down idle simulator {name}");
+                crate::notice::refresh(&memory, std::slice::from_ref(&line));
+                reclaimed.push(line);
             }
-            Step::Use(udid, source) => {
+            Step::Use(udid, source, matched) => {
                 let owner_pid = owner_process.as_ref().map(|p| p.pid);
-                return prepare(&udid, source, req, &owner, owner_pid, started, &set, &runtime, &device_type, log)
-                    .await;
+                let mut result =
+                    prepare(&udid, source, req, &owner, owner_pid, started, &set, &runtime, &device_type, log).await?;
+                result.environment_matched = matched;
+                result.reclaimed = reclaimed;
+                finished_waiting(&result, waited_for_memory).await;
+                return Ok(result);
             }
             Step::Create(placeholder) => {
-                let created = create(&placeholder, &set, &runtime, &device_type, log).await;
+                let created = create(&placeholder, &set, &runtime, &device_type, req.environment.as_deref(), log).await;
                 let (udid, cloned) = match created {
                     Ok(v) => v,
                     Err(e) => {
@@ -586,22 +732,49 @@ async fn lease_once(req: &LeaseRequest, log: Log<'_>) -> Result<LeaseResult, Att
                     prepare(&udid, Source::Created, req, &owner, owner_pid, started, &set, &runtime, &device_type, log)
                         .await?;
                 result.cloned = cloned;
+                result.reclaimed = reclaimed;
                 if !cloned {
                     templates::schedule_build(&runtime, &device_type, &req.policy, log);
                 }
+                finished_waiting(&result, waited_for_memory).await;
                 return Ok(result);
             }
         }
     }
 }
 
-/// Removes this call's queue ticket when dropped.
+/// After a long wait for memory, says the simulator is ready.
+async fn finished_waiting(r: &LeaseResult, waited_for_memory: bool) {
+    if waited_for_memory && r.waited_seconds >= NOTIFY_AFTER {
+        crate::notice::notify(
+            "Simulator ready",
+            &format!("{} got {} after waiting {} for memory.", r.owner, r.name, duration(r.waited_seconds)),
+            false,
+        )
+        .await;
+    }
+}
+
+/// What one request asks for, for [`decide`].
+struct Target<'a> {
+    ticket: &'a str,
+    set: &'a str,
+    runtime: &'a str,
+    device_type: &'a str,
+    udid: Option<&'a str>,
+    owner: &'a str,
+    owner_process: &'a Option<ProcessRef>,
+    me: &'a ProcessRef,
+}
+
+/// Removes this call's queue ticket when dropped, and updates the notice.
 struct Dequeue(String);
 
 impl Drop for Dequeue {
     fn drop(&mut self) {
         let id = self.0.clone();
         let _ = store::with_lock(|state| state.queue.retain(|t| t.id != id));
+        crate::notice::refresh(&memory(), &[]);
     }
 }
 
@@ -612,6 +785,7 @@ async fn create(
     set: &str,
     runtime: &str,
     device_type: &str,
+    environment: Option<&str>,
     log: Log<'_>,
 ) -> Result<(String, bool), FiosError> {
     let short: String = new_uuid().chars().take(8).collect::<String>().to_lowercase();
@@ -630,6 +804,7 @@ async fn create(
                 adopted: false,
                 draining: false,
                 idle_since: None,
+                environment: environment.map(str::to_string),
             },
         );
         if let Some(mut lease) = state.leases.remove(placeholder) {
@@ -641,20 +816,14 @@ async fn create(
 }
 
 /// The decision of one pass, under the lock.
-#[allow(clippy::too_many_arguments)]
 fn decide(
     state: &mut LeaseState,
     devices: &[SimDevice],
     memory: &MemoryStatus,
     req: &LeaseRequest,
-    ticket: &str,
-    set: &str,
-    runtime: &str,
-    device_type: &str,
-    owner: &str,
-    owner_process: &Option<ProcessRef>,
-    me: &ProcessRef,
+    t: &Target<'_>,
 ) -> Step {
+    let (set, runtime, device_type) = (t.set, t.runtime, t.device_type);
     store::reap(state);
     let mut by_udid: BTreeMap<&str, &SimDevice> = BTreeMap::new();
     for d in devices {
@@ -672,21 +841,22 @@ fn decide(
     for udid in gone {
         state.pool.remove(&udid);
     }
-    let position = state
-        .queue
-        .iter()
-        .filter(|t| t.device_set.as_deref().unwrap_or("") == set)
-        .position(|t| t.id == ticket)
-        .unwrap_or(0) as i64;
+    let same_set: Vec<&LeaseTicket> =
+        state.queue.iter().filter(|q| q.device_set.as_deref().unwrap_or("") == set).collect();
+    let position = same_set.iter().position(|q| q.id == t.ticket).unwrap_or(0) as i64;
+    // Earlier waiters of this set; a freed simulator goes to the first one
+    // it suits.
+    let ahead: Vec<LeaseTicket> = same_set.iter().take(position as usize).map(|q| (*q).clone()).collect();
+    let environment = req.environment.clone();
     let claim = |state: &mut LeaseState, udid: &str| {
         let now = clock::now();
         state.leases.insert(
             udid.to_string(),
             Lease {
                 udid: udid.to_string(),
-                owner: owner.to_string(),
-                owner_process: owner_process.clone(),
-                preparer: me.clone(),
+                owner: t.owner.to_string(),
+                owner_process: t.owner_process.clone(),
+                preparer: t.me.clone(),
                 device_set: set.to_string(),
                 leased_at: now,
                 expires_at: now + chrono::Duration::milliseconds((req.ttl * 1000.0) as i64),
@@ -694,8 +864,104 @@ fn decide(
                 status: LeaseStatus::Preparing,
             },
         );
-        state.queue.retain(|t| t.id != ticket);
+        if let Some(env) = &environment
+            && let Some(d) = state.pool.get_mut(udid)
+        {
+            d.environment = Some(env.clone());
+        }
+        state.queue.retain(|q| q.id != t.ticket);
     };
+    let matched = |d: &PoolDevice| environment.is_some() && d.environment == environment;
+    let pending = state.leases.values().filter(|l| l.status == LeaseStatus::Preparing).count() as i64;
+    // Free memory held by an idle simulator of another kind.
+    let idle_other = |state: &LeaseState, not: Option<&str>| {
+        state
+            .pool
+            .values()
+            .filter(|d| {
+                d.device_set == set
+                    && Some(d.udid.as_str()) != not
+                    && !d.draining
+                    && !state.leases.contains_key(&d.udid)
+                    && by_udid.get(d.udid.as_str()).is_some_and(|s| s.is_booted())
+            })
+            .min_by_key(|d| trim::free_since(d))
+            .map(|d| d.udid.clone())
+    };
+
+    // MARK: a specific simulator
+    if let Some(want) = t.udid {
+        let Some(dev) = by_udid.get(want).copied() else {
+            return Step::Wait {
+                reason: "held".into(),
+                detail: format!("{want} is not in this device set right now"),
+                position,
+            };
+        };
+        if let Some(l) = state.leases.get(want) {
+            let left = ((l.expires_at - clock::now()).num_seconds()).max(0);
+            return Step::Wait {
+                reason: "held".into(),
+                detail: format!(
+                    "{} is held by {}, whose lease ends in {} at the latest",
+                    dev.name,
+                    l.owner,
+                    duration(left as f64)
+                ),
+                position,
+            };
+        }
+        if ahead.iter().any(|q| q.udid.as_deref() == Some(want)) {
+            return Step::Wait {
+                reason: "held".into(),
+                detail: format!("another request asked for {} first", dev.name),
+                position,
+            };
+        }
+        if state.pool.get(want).is_some_and(|d| d.draining) {
+            return Step::Wait { reason: "held".into(), detail: format!("{} is shutting down", dev.name), position };
+        }
+        if !state.pool.contains_key(want) {
+            // Leasing one fast-ios did not create: adopted, never deleted.
+            state.pool.insert(
+                want.to_string(),
+                PoolDevice {
+                    udid: want.to_string(),
+                    name: dev.name.clone(),
+                    device_set: set.to_string(),
+                    runtime: runtime.to_string(),
+                    device_type: device_type.to_string(),
+                    created_at: clock::now(),
+                    adopted: true,
+                    draining: false,
+                    idle_since: None,
+                    environment: None,
+                },
+            );
+        }
+        let was = state.pool.get(want).is_some_and(&matched);
+        if dev.is_booted() {
+            claim(state, want);
+            return Step::Use(want.to_string(), Source::ReusedBooted, was);
+        }
+        // Stopped: starting it needs memory like any boot.
+        let idle = idle_other(state, Some(want));
+        match admission(0, pending, memory, &req.policy, idle.as_deref()) {
+            Admission::Go => {
+                claim(state, want);
+                return Step::Use(want.to_string(), Source::BootedShutdown, was);
+            }
+            Admission::Reclaim(udid) => {
+                if let Some(d) = state.pool.get_mut(&udid) {
+                    d.draining = true;
+                }
+                return Step::Reclaim(udid);
+            }
+            Admission::Wait { reason, detail } => return Step::Wait { reason, detail, position },
+        }
+    }
+
+    // MARK: any simulator of the kind
     let mut free: Vec<PoolDevice> = state
         .pool
         .values()
@@ -709,26 +975,42 @@ fn decide(
         })
         .cloned()
         .collect();
-    free.sort_by_key(|d| d.created_at);
+    // Signed in to the requested environment first, then none recorded,
+    // then another environment; oldest first within each.
+    let rank = |d: &PoolDevice| -> u8 {
+        match (&environment, &d.environment) {
+            (Some(want), Some(has)) if want == has => 0,
+            (_, None) => 1,
+            _ => 2,
+        }
+    };
+    free.sort_by_key(|d| (rank(d), d.created_at));
+    // A released simulator goes to the first earlier waiter it suits.
+    let suits = |q: &LeaseTicket, d: &PoolDevice| {
+        q.udid.is_none()
+            && q.runtime.as_deref() == Some(runtime)
+            && q.device_type.as_deref() == Some(device_type)
+            && (q.environment.is_none() || q.environment == d.environment || environment.is_none())
+    };
+    let mine = |d: &PoolDevice| !ahead.iter().any(|q| suits(q, d));
 
     // A free booted simulator costs no new memory: take it even when others
-    // are queued for a boot.
-    if let Some(d) = free.iter().find(|d| by_udid.get(d.udid.as_str()).is_some_and(|s| s.is_booted())) {
+    // are queued for a boot, unless an earlier waiter wants this kind.
+    let booted_free: Vec<&PoolDevice> =
+        free.iter().filter(|d| by_udid.get(d.udid.as_str()).is_some_and(|s| s.is_booted())).collect();
+    if let Some(d) = booted_free.iter().find(|d| mine(d)) {
+        let was = matched(d);
         claim(state, &d.udid);
-        return Step::Use(d.udid.clone(), Source::ReusedBooted);
+        return Step::Use(d.udid.clone(), Source::ReusedBooted, was);
     }
-    // Free memory held by an idle simulator of another kind.
-    let idle = state
-        .pool
-        .values()
-        .find(|d| {
-            d.device_set == set
-                && !d.draining
-                && !state.leases.contains_key(&d.udid)
-                && by_udid.get(d.udid.as_str()).is_some_and(|s| s.is_booted())
-        })
-        .map(|d| d.udid.clone());
-    let pending = state.leases.values().filter(|l| l.status == LeaseStatus::Preparing).count() as i64;
+    if !booted_free.is_empty() {
+        return Step::Wait {
+            reason: "queue".into(),
+            detail: "an earlier request is taking the simulator that was just released".into(),
+            position,
+        };
+    }
+    let idle = idle_other(state, None);
     match admission(position, pending, memory, &req.policy, idle.as_deref()) {
         Admission::Go => {}
         Admission::Reclaim(udid) => {
@@ -740,8 +1022,9 @@ fn decide(
         Admission::Wait { reason, detail } => return Step::Wait { reason, detail, position },
     }
     if let Some(d) = free.iter().find(|d| by_udid.get(d.udid.as_str()).is_some_and(|s| s.state == "Shutdown")) {
+        let was = matched(d);
         claim(state, &d.udid);
-        return Step::Use(d.udid.clone(), Source::BootedShutdown);
+        return Step::Use(d.udid.clone(), Source::BootedShutdown, was);
     }
     if req.allow_existing
         && let Some(d) = devices.iter().find(|d| {
@@ -765,10 +1048,11 @@ fn decide(
                 adopted: true,
                 draining: false,
                 idle_since: None,
+                environment: None,
             },
         );
         claim(state, &d.udid);
-        return Step::Use(d.udid.clone(), Source::BootedShutdown);
+        return Step::Use(d.udid.clone(), Source::BootedShutdown, false);
     }
     let placeholder = format!("pending-{}", new_uuid());
     claim(state, &placeholder);
@@ -866,6 +1150,9 @@ async fn prepare_inner(
         prepare_seconds: tenths(seconds_since(prep_start)),
         cloned: false,
         replaced: Vec::new(),
+        environment: store::with_lock(|state| state.pool.get(udid).and_then(|d| d.environment.clone())).ok().flatten(),
+        environment_matched: false,
+        reclaimed: Vec::new(),
     })
 }
 
@@ -940,7 +1227,19 @@ pub async fn trim_idle_with(policy: &AdmissionPolicy, memory: Option<MemoryStatu
         store::reap(state);
         let pool: Vec<PoolDevice> = state.pool.values().cloned().collect();
         let leased: BTreeSet<String> = state.leases.keys().cloned().collect();
-        let d = trim::decide(&pool, &leased, &booted, &set, &mem, policy, size, limit, clock::now());
+        let mut d = trim::decide(&pool, &leased, &booted, &set, &mem, policy, size, limit, clock::now());
+        // Keep a free simulator that a waiting request can take: shutting
+        // it down would make that request boot one again.
+        d.retain(|x| {
+            let Some(p) = state.pool.get(&x.udid) else { return true };
+            !state.queue.iter().any(|q| {
+                q.device_set.as_deref().unwrap_or("") == p.device_set
+                    && (q.udid.as_deref() == Some(p.udid.as_str())
+                        || (q.udid.is_none()
+                            && q.runtime.as_deref() == Some(p.runtime.as_str())
+                            && q.device_type.as_deref() == Some(p.device_type.as_str())))
+            })
+        });
         for x in &d {
             if let Some(p) = state.pool.get_mut(&x.udid) {
                 p.draining = true;

@@ -111,15 +111,19 @@ simulator stays yours until `fast-ios release <udid>`, until `--ttl` passes
 next `run` only installs and launches.
 
 When macOS memory pressure is above normal, or too little memory is free,
-`run` starts nothing and stops within seconds with exit code 2. It says
-why, lists the running simulators (name, UDID, memory, who holds it, which
-apps run on it) and the largest apps, and gives the choices:
+`run` frees what it can (free pool simulators, Metro and `xcodebuild` left
+behind by agents that exited) and waits in a first-come line for memory or
+a released simulator, saying why about every 20 s. `fast-ios status` and
+the menu bar show who is waiting, and macOS shows a notification. If
+memory stays short for 5 minutes (`--wait-for-memory`; `0` stops at once)
+it stops with exit code 2. It says why, lists the running simulators
+(name, UDID, memory, who holds it, which apps run on it) and the largest
+apps, and gives the choices:
 
 - reuse a running simulator: `fast-ios run --simulator <udid>`
 - start a new one anyway: `--max-pressure warning` (the Mac may slow down)
 - shut down a simulator you do not need: `xcrun simctl shutdown <udid>`
-- wait for memory: `--wait-for-memory 5m` prints a line about every 30 s
-  and stops with exit code 2 if memory is still short after 5 minutes
+- wait longer: `--wait-for-memory 15m`
 
 `--timeout` is the old name of `--wait-for-memory` and still works. With
 `--json`, the error code is `memory_pressure`. A request behind another
