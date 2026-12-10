@@ -30,8 +30,7 @@ pub fn list_lines(all: &[Value]) -> Vec<String> {
     out
 }
 
-pub async fn run(ctx: &Ctx, words: &[String]) -> Result<i32> {
-    let f = args::checked("template", words)?;
+pub async fn run(ctx: &Ctx, f: &args::Parsed) -> Result<i32> {
     if f.has("--build") || f.has("--remove") {
         let (runtime, device_type) =
             engine::resolve_target(ctx, f.value("--runtime").as_deref(), f.value("--device-type").as_deref()).await?;

@@ -49,14 +49,14 @@ fn an_error_keeps_its_words_in_colour_and_plain_and_exits_the_same() {
     assert_eq!((plain.status, forced.status), (64, 64));
     assert!(!plain.err_bytes.contains(&ESC) && forced.err_bytes.contains(&ESC));
     assert_eq!(strip(&forced.err_bytes), words(&plain.err_bytes));
-    assert!(plain.err.starts_with("fast-ios: "));
+    assert!(plain.err.starts_with("error: "), "{}", plain.err);
 }
 
 #[test]
 fn forced_256_colours_use_the_swift_codes() {
     let r = run_env(&["on", "--help"], &[("FORCE_COLOR", "1")]);
-    // Synopsis in the accent colour and bold, at 256 colours (TERM=xterm-256color).
-    assert!(r.out.starts_with("\u{1b}[38;5;166;1mfast-ios on [--dry-run]\u{1b}[0m\n"), "{:?}", &r.out[..40]);
+    // Options in the accent colour and bold, at 256 colours (TERM=xterm-256color).
+    assert!(r.out.contains("\u{1b}[1m\u{1b}[38;5;166m--dry-run\u{1b}[0m"), "{:?}", r.out);
     let basic = run_env(&["on", "--help"], &[("FORCE_COLOR", "1"), ("TERM", "xterm")]);
-    assert!(basic.out.starts_with("\u{1b}[33;1mfast-ios on"), "{:?}", &basic.out[..20]);
+    assert!(basic.out.contains("\u{1b}[1m\u{1b}[33m--dry-run"), "{:?}", basic.out);
 }

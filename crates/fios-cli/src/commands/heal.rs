@@ -39,32 +39,14 @@ fn int(text: &str) -> Option<i64> {
     crate::tools::parse_int(text)
 }
 
-pub async fn run(ctx: &Ctx, words: &[String]) -> Result<i32> {
-    let mut simulator: Option<String> = None;
-    let mut app: Option<String> = None;
-    let mut options = HealOptions::default();
-    let mut i = 0;
-    while i < words.len() {
-        let w = words[i].as_str();
-        let mut value = || {
-            i += 1;
-            words.get(i).cloned().unwrap_or_default()
-        };
-        match w {
-            "--app" => app = Some(value()),
-            "--seconds" => options.seconds = int(&value()),
-            "--cooldown" => options.cooldown = int(&value()),
-            "--max-repairs" => options.max_repairs = int(&value()),
-            "--json" => {}
-            other => {
-                if !other.starts_with("--") {
-                    simulator = Some(other.to_string());
-                }
-            }
-        }
-        i += 1;
-    }
-    let Some(simulator) = simulator else {
+pub async fn run(ctx: &Ctx, p: &crate::args::Parsed) -> Result<i32> {
+    let options = HealOptions {
+        seconds: p.value("--seconds").and_then(|v| int(&v)),
+        cooldown: p.value("--cooldown").and_then(|v| int(&v)),
+        max_repairs: p.value("--max-repairs").and_then(|v| int(&v)),
+    };
+    let app = p.value("--app");
+    let Some(simulator) = p.first_positional() else {
         return Err(errors::usage(ctx, "heal needs a simulator: a UDID, a unique name, or \"booted\""));
     };
     let app = match app {

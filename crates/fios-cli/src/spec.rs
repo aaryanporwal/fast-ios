@@ -255,7 +255,7 @@ fn build() -> Vec<CommandSpec> {
                     options: vec![], examples: vec!["fast-ios doctor"], positional: None },
         CommandSpec { name: "lease", synopsis: "fast-ios lease [--app <app|folder>] [--ttl 30m] [--json]",
                     summary: "Borrow a light, running simulator from the shared pool (for scripts and agents).",
-                    details: "To see, tap and type in an app, try `fast-ios lane start <app>` first: a copy of the app in one shared simulator, no simulator of your own. Lease a whole simulator for system alerts and permission prompts, push, URL opens, extensions and widgets, the software keyboard, Metal or video content, gestures beyond tap, a separate Keychain or data container, apps not tested in a lane (Flutter, React Native, Unity), or your own tools (xcodebuild test, simctl). See `fast-ios help` for every lease option.".into(),
+                    details: "To see, tap and type in an app, try `fast-ios lane start <app>` first: a copy of the app in one shared simulator, no simulator of your own. Lease a whole simulator for system alerts and permission prompts, push, URL opens, extensions and widgets, the software keyboard, Metal or video content, gestures beyond tap, a separate Keychain or data container, apps not tested in a lane (Flutter, React Native, Unity), or your own tools (xcodebuild test, simctl).".into(),
                     options: vec![app(), keep(), opt("--ttl", "duration", "Lease length. Default 30m."),
                               opt("--runtime", "id|name", "Runtime."),
                               opt("--device-type", "id|name", "Device type."),

@@ -23,12 +23,6 @@ fn every_manifest_entry_has_a_golden_file() {
     );
 }
 
-/// Every help page, word for word once version strings are normalised.
-#[test]
-fn help_pages_match() {
-    text_cases("help_pages_match", "help");
-}
-
 /// Text output (no --json): word for word once machine details are
 /// normalised, for the commands whose output does not depend on the Mac.
 #[test]

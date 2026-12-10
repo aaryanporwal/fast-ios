@@ -1,5 +1,6 @@
-//! Every command the CLI dispatches has per-command help, and the help text
-//! is the Swift 0.4.2 binary's, byte for byte (tests/golden/swift/help).
+//! Every command the CLI dispatches has per-command help (clap's, from the
+//! command table), and the front end's other output still matches the
+//! Swift goldens where it was kept (tests/golden/swift).
 
 mod common;
 
@@ -55,12 +56,14 @@ fn every_dispatched_command_is_in_the_help_table_and_help_prints_it() {
         assert_eq!(r.status, 0, "`fast-ios {command} --help` exited {}: {}", r.status, r.err);
         assert!(!r.out.contains("unknown option") && !r.out.contains("has no option"), "{command}: {}", r.out);
         assert!(
-            r.out.starts_with(&format!("fast-ios {command}")),
-            "`fast-ios {command} --help` does not start with its synopsis"
+            r.out.contains(&format!("Usage: fast-ios {command}")),
+            "`fast-ios {command} --help` does not show its synopsis"
         );
-        // `help <command>` and `-h` print the same.
+        // `help <command>` prints the same; `-h` is the short form.
         assert_eq!(run(&["help", command]).out, r.out, "help {command}");
-        assert_eq!(run(&[command, "-h"]).out, r.out, "{command} -h");
+        let short = run(&[command, "-h"]);
+        assert_eq!(short.status, 0);
+        assert!(short.out.len() <= r.out.len(), "{command} -h is longer than --help");
     }
 }
 
@@ -70,7 +73,7 @@ fn hidden_commands_have_help_but_stay_out_of_the_listing() {
     for hidden in ["_agent", "daemon", "events", "analytics"] {
         let r = run(&[hidden, "--help"]);
         assert_eq!(r.status, 0, "{hidden}: {}", r.err);
-        assert!(r.out.starts_with(&format!("fast-ios {hidden}")), "{hidden}: {}", r.out);
+        assert!(r.out.contains(&format!("Usage: fast-ios {hidden}")), "{hidden}: {}", r.out);
         assert!(!listing.contains(&format!("  {hidden} ")), "{hidden} is listed in `fast-ios help`");
     }
 }
@@ -82,21 +85,6 @@ fn golden_dir() -> PathBuf {
 /// The Swift binary was 0.4.2; this one is the Cargo version.
 fn normalise(text: &str) -> String {
     text.replace("0.4.2", fios_cli::VERSION)
-}
-
-/// The command line a golden help file was captured with:
-/// `<cmd>--help.txt` is `fast-ios <cmd> --help`, `help-<word>.txt` is
-/// `fast-ios help <word>`, `help.txt` is `fast-ios help`.
-fn golden_args(path: &std::path::Path) -> Option<Vec<String>> {
-    let stem = path.file_stem()?.to_str()?;
-    if stem == "help" {
-        return Some(vec!["help".into()]);
-    }
-    if let Some(command) = stem.strip_suffix("--help") {
-        return Some(vec![command.into(), "--help".into()]);
-    }
-    let word = stem.strip_prefix("help-")?;
-    Some(vec!["help".into(), word.into()])
 }
 
 /// The exit code beside a golden file (`<file>.exit`), 0 when absent.
@@ -129,26 +117,20 @@ fn check_goldens(files: &[(PathBuf, Vec<String>)]) -> usize {
     files.len()
 }
 
+/// The help texts, as reviewable snapshots (crates/fios-cli/tests/snapshots).
+/// After a change to the command table: `INSTA_UPDATE=always cargo test -p fios-cli --test cli_help`.
 #[test]
-fn help_matches_the_swift_golden_files() {
-    let dir = golden_dir().join("help");
-    let Ok(entries) = std::fs::read_dir(&dir) else {
-        eprintln!("no golden help files at {} yet; skipped", dir.display());
-        return;
-    };
-    let mut files: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|e| e.path())).collect();
-    files.retain(|p| p.extension().and_then(|e| e.to_str()) == Some("txt"));
-    files.sort();
-    let mut cases = Vec::new();
-    for path in files {
-        let args = golden_args(&path).unwrap_or_else(|| panic!("no known command line for {}", path.display()));
-        cases.push((path, args));
+fn help_texts() {
+    let version = |text: String| text.replace(fios_cli::VERSION, "X.Y.Z");
+    insta::assert_snapshot!("help", version(run(&["help"]).out));
+    let listing = run(&["help", "--json"]);
+    let json: serde_json::Value = serde_json::from_str(&listing.out).unwrap();
+    for command in json["helpCommands"].as_array().unwrap().iter().filter_map(|v| v.as_str()) {
+        insta::assert_snapshot!(format!("help-{command}"), version(run(&[command, "--help"]).out));
     }
-    assert!(check_goldens(&cases) >= 50, "expected every help golden");
 }
 
-/// Golden output of commands that need no engine: version, completions,
-/// help --json, and errors the front end raises.
+/// Golden output of commands that need no engine: version and help --json.
 #[test]
 fn front_end_output_matches_the_swift_golden_files() {
     let dir = golden_dir();
@@ -159,13 +141,8 @@ fn front_end_output_matches_the_swift_golden_files() {
     let w = |args: &[&str]| args.iter().map(|s| s.to_string()).collect::<Vec<_>>();
     let cases: Vec<(PathBuf, Vec<String>)> = vec![
         (dir.join("text/version.txt"), w(&["--version"])),
-        (dir.join("text/completions-zsh.txt"), w(&["completions", "zsh"])),
-        (dir.join("text/completions-fish.txt"), w(&["completions", "fish"])),
-        (dir.join("text/completions-bash.txt"), w(&["completions", "bash"])),
         (dir.join("json/version.json"), w(&["--version", "--json"])),
         (dir.join("json/help.json"), w(&["help", "--json"])),
-        (dir.join("json/error-bad-option.json"), w(&["status", "--bogus", "--json"])),
-        (dir.join("json/error-unknown-command.json"), w(&["nosuchcommand", "--json"])),
     ];
     let present: Vec<(PathBuf, Vec<String>)> = cases.into_iter().filter(|(p, _)| p.exists()).collect();
     check_goldens(&present);

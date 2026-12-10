@@ -10,8 +10,7 @@ use crate::errors::exit;
 use crate::{args, engine, output};
 
 /// `fast-ios daemon [--socket <path>]`: fiosd in the foreground until Ctrl-C.
-pub async fn daemon(ctx: &Ctx, words: &[String]) -> Result<i32> {
-    let p = args::checked("daemon", words)?;
+pub async fn daemon(ctx: &Ctx, p: &args::Parsed) -> Result<i32> {
     let socket = p.value("--socket");
     engine::daemon(ctx, socket.as_deref()).await?;
     Ok(exit::OK)

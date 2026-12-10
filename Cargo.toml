@@ -111,8 +111,7 @@ fast_image_resize = "6.2"
 clap = { version = "4.6", features = ["derive", "wrap_help"] }
 anstream = "1"
 anstyle = "1"
-# "Did you mean" suggestions; the version clap already pulls in.
-strsim = "0.11"
+clap_complete = "4.6"
 
 # MCP and HTTP
 rmcp = { version = "3.12", features = ["server", "transport-io", "macros"] }

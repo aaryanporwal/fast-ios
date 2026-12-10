@@ -46,8 +46,7 @@ fn step_log(line: &str) {
     output::line(format!("  {}", style::out().dim(line)));
 }
 
-pub async fn profile(ctx: &Ctx, words: &[String]) -> Result<i32> {
-    let p = args::simple("profile", words)?;
+pub async fn profile(ctx: &Ctx, p: &args::Parsed) -> Result<i32> {
     let Some(path) = p.first_positional() else {
         return Err(errors::usage(ctx, "profile needs an app or folder"));
     };
@@ -72,8 +71,7 @@ pub fn slim_report(result: &SlimResult, device: &SimRef) -> Vec<String> {
     out
 }
 
-pub async fn slim(ctx: &Ctx, words: &[String]) -> Result<i32> {
-    let p = args::simple("slim", words)?;
+pub async fn slim(ctx: &Ctx, p: &args::Parsed) -> Result<i32> {
     let Some(selector) = p.first_positional() else {
         return Err(errors::usage(ctx, "slim needs a simulator"));
     };
@@ -97,8 +95,7 @@ pub async fn slim(ctx: &Ctx, words: &[String]) -> Result<i32> {
     Ok(exit::OK)
 }
 
-pub async fn off(ctx: &Ctx, words: &[String], verbose: bool) -> Result<i32> {
-    let p = args::simple("off", words)?;
+pub async fn off(ctx: &Ctx, p: &args::Parsed, verbose: bool) -> Result<i32> {
     let Some(selector) = p.first_positional() else {
         return super::simple::off_all(ctx, verbose).await;
     };
@@ -158,8 +155,7 @@ pub async fn status(ctx: &Ctx, verbose: bool) -> Result<i32> {
     Ok(exit::OK)
 }
 
-pub async fn measure(ctx: &Ctx, words: &[String]) -> Result<i32> {
-    let p = args::simple("measure", words)?;
+pub async fn measure(ctx: &Ctx, p: &args::Parsed) -> Result<i32> {
     let Some(selector) = p.first_positional() else {
         return Err(errors::usage(ctx, "measure needs a simulator"));
     };
@@ -192,8 +188,7 @@ pub fn watch_event_line(e: &WatchEvent) -> Option<String> {
     }
 }
 
-pub async fn watch(ctx: &Ctx, words: &[String]) -> Result<i32> {
-    let p = args::simple("watch", words)?;
+pub async fn watch(ctx: &Ctx, p: &args::Parsed) -> Result<i32> {
     let view = engine::resolve_profile(
         ctx,
         p.value("--app").as_deref(),
@@ -288,19 +283,19 @@ pub fn repairs_lines(r: &Value) -> Vec<String> {
     out
 }
 
-pub async fn repairs(ctx: &Ctx, words: &[String]) -> Result<i32> {
-    let r = call_tool(ctx, "repairs", words).await?;
+pub async fn repairs(ctx: &Ctx, p: &args::Parsed) -> Result<i32> {
+    let r = call_tool(ctx, "repairs", p).await?;
     output::lines(repairs_lines(&r));
     Ok(exit::OK)
 }
 
-/// A tool run from CLI words (`callFromCLI`): the arguments, the required
-/// check in CLI words, the tool.
-pub async fn call_tool(ctx: &Ctx, name: &str, words: &[String]) -> Result<Value> {
+/// A tool run from the command line (`callFromCLI`): the arguments, the
+/// required check in CLI words, the tool.
+pub async fn call_tool(ctx: &Ctx, name: &str, p: &args::Parsed) -> Result<Value> {
     let Some(tool) = tools::named(name) else {
         return Err(fios_core::FiosError::internal(format!("no tool {name}")));
     };
-    let arguments = tools::cli_arguments(tool, words)?;
+    let arguments = tools::arguments(tool, p)?;
     tools::check_required(tool, &arguments)?;
     engine::tool(ctx, name, arguments, None).await
 }

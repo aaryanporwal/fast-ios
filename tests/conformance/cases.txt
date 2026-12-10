@@ -1,6 +1,6 @@
 # The command line behind each golden file in tests/golden/swift/ and how
 # the conformance suite compares it (modes and placeholders: src/cases.rs).
-# Help pages follow their file names and are compared exactly.
+# Help pages and completions are clap's now: snapshots in crates/fios-cli/tests/snapshots.
 #
 # As in tests/golden/swift/CAPTURE-NOTES.txt, every command runs with
 # FASTIOS_STATE_DIR set to a fresh copy of state/app-support, NO_COLOR=1 and
@@ -13,9 +13,7 @@
 json/apps.json                  | shape      | apps --json
 json/catalog.json               | json-exact | catalog --json
 json/doctor.json                | shape      | doctor --json
-json/error-bad-option.json      | json-exact | status --bogus --json
 json/error-measure-missing.json | json-exact | measure 00000000-0000-0000-0000-000000000000 --json
-json/error-unknown-command.json | json-exact | nosuchcommand --json
 json/help.json                  | json-exact | help --json
 json/home.json                  | shape      | --json
 json/leases.json                | shape      | leases --json --set {set}
@@ -34,9 +32,6 @@ json/mcp-transcript.jsonl       | skip       | mcp
 
 text/apps.txt                   | exit       | apps
 text/catalog.txt                | exact      | catalog
-text/completions-bash.txt       | exact      | completions bash
-text/completions-fish.txt       | exact      | completions fish
-text/completions-zsh.txt        | exact      | completions zsh
 text/doctor.txt                 | exit       | doctor
 text/leases.txt                 | exit       | leases --set {set}
 text/measure.txt                | exit       | measure {udid}

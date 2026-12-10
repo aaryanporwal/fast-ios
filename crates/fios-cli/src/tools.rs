@@ -222,72 +222,56 @@ pub fn camel_case(kebab: &str) -> String {
     out
 }
 
+/// The tool's arguments from a parsed command line:
 /// `--app X --keep a --keep b --boot sim` ->
 /// `{"app": "X", "keep": ["a","b"], "boot": true, "simulator": "sim"}`.
-/// `--some-flag` maps to `someFlag`; `--json` is ignored.
-pub fn cli_arguments(tool: &ToolSpec, words: &[String]) -> Result<Map<String, Value>, FiosError> {
+/// `--some-flag` maps to `someFlag`; positionals map in order.
+pub fn arguments(tool: &ToolSpec, p: &crate::args::Parsed) -> Result<Map<String, Value>, FiosError> {
     let mut out = Map::new();
-    let mut positionals: Vec<&str> = Vec::new();
-    let mut i = 0;
-    while i < words.len() {
-        let w = &words[i];
-        i += 1;
-        if !w.starts_with("--") {
-            positionals.push(w);
+    for (name, kind) in &tool.args {
+        if tool.positional.contains(name) {
             continue;
         }
-        if w == "--json" {
-            continue;
-        }
-        let key = camel_case(&w[2..]);
-        let Some(kind) = tool.arg(&key) else {
-            return Err(FiosError::usage(format!("{} has no option {w}.", tool.name)));
-        };
+        let flag = format!("--{}", kebab(name));
+        let key = name.to_string();
         match kind {
             Boolean => {
-                out.insert(key, Value::Bool(true));
+                if p.has(&flag) {
+                    out.insert(key, Value::Bool(true));
+                }
             }
             Array => {
-                let Some(v) = words.get(i) else { return Err(FiosError::usage(format!("{w} needs a value."))) };
-                let entry = out.entry(key).or_insert_with(|| Value::Array(vec![]));
-                if let Value::Array(a) = entry {
-                    a.push(Value::String(v.clone()));
+                let values = p.values(&flag);
+                if !values.is_empty() {
+                    out.insert(key, Value::Array(values.into_iter().map(Value::String).collect()));
                 }
-                i += 1;
             }
             Integer => {
-                let Some(n) = words.get(i).and_then(|v| parse_int(v)) else {
-                    return Err(FiosError::usage(format!("{w} needs a whole number.")));
-                };
-                out.insert(key, Value::from(n));
-                i += 1;
+                if let Some(v) = p.value(&flag) {
+                    let Some(n) = parse_int(&v) else {
+                        return Err(FiosError::usage(format!("{flag} needs a whole number.")));
+                    };
+                    out.insert(key, Value::from(n));
+                }
             }
             Number => {
-                let Some(n) = words.get(i).and_then(|v| parse_double(v)) else {
-                    return Err(FiosError::usage(format!("{w} needs a number.")));
-                };
-                // Swift kept a parsed number as a double: 7 became 7.0, written `7`.
-                out.insert(key, serde_json::Number::from_f64(n).map(Value::Number).unwrap_or(Value::Null));
-                i += 1;
+                if let Some(v) = p.value(&flag) {
+                    let Some(n) = parse_double(&v) else {
+                        return Err(FiosError::usage(format!("{flag} needs a number.")));
+                    };
+                    // Swift kept a parsed number as a double: 7 became 7.0, written `7`.
+                    out.insert(key, serde_json::Number::from_f64(n).map(Value::Number).unwrap_or(Value::Null));
+                }
             }
             Str => {
-                let Some(v) = words.get(i) else { return Err(FiosError::usage(format!("{w} needs a value."))) };
-                out.insert(key, Value::String(v.clone()));
-                i += 1;
+                if let Some(v) = p.value(&flag) {
+                    out.insert(key, Value::String(v));
+                }
             }
         }
     }
-    if positionals.len() > tool.positional.len() {
-        let allowed =
-            if tool.positional.is_empty() { "no".to_string() } else { format!("at most {}", tool.positional.len()) };
-        return Err(FiosError::usage(format!(
-            "{} takes {allowed} positional argument(s); got {}.",
-            tool.name,
-            positionals.join(" ")
-        )));
-    }
-    for (key, value) in tool.positional.iter().zip(positionals) {
-        out.insert((*key).to_string(), Value::String(value.to_string()));
+    for (key, value) in tool.positional.iter().zip(p.positional()) {
+        out.insert((*key).to_string(), Value::String(value));
     }
     Ok(out)
 }
@@ -332,21 +316,36 @@ mod tests {
         w.iter().map(|s| s.to_string()).collect()
     }
 
+    fn parsed(command: &str, w: &[&str]) -> crate::args::Parsed {
+        crate::args::Parsed::of(command, &words(w)).unwrap()
+    }
+
     #[test]
     fn cli_words_map_onto_tool_arguments() {
         let shot = named("shot").unwrap();
-        let args = cli_arguments(shot, &words(&["--app", "A.app", "--no-tree", "--timeout", "7", "--json"])).unwrap();
-        assert_eq!(Value::Object(args), serde_json::json!({"app": "A.app", "noTree": true, "timeout": 7}));
-        assert!(matches!(cli_arguments(shot, &words(&["--nope"])), Err(FiosError::Usage(_))));
+        let p = parsed("shot", &["--app", "A.app", "--no-tree", "--timeout", "7", "--json"]);
+        assert_eq!(
+            Value::Object(arguments(shot, &p).unwrap()),
+            serde_json::json!({"app": "A.app", "noTree": true, "timeout": 7})
+        );
+        let p = parsed("shot", &["--timeout", "x"]);
+        assert!(matches!(arguments(shot, &p), Err(FiosError::Usage(_))));
     }
 
     #[test]
     fn positionals_and_repeats() {
         let slim = named("slim").unwrap();
-        let args = cli_arguments(slim, &words(&["booted", "--keep", "a", "--keep", "b", "--boot"])).unwrap();
-        assert_eq!(Value::Object(args), serde_json::json!({"simulator": "booted", "keep": ["a", "b"], "boot": true}));
-        let err = cli_arguments(slim, &words(&["a", "b"])).unwrap_err();
-        assert_eq!(err.to_string(), "slim takes at most 1 positional argument(s); got a b.");
+        let p = parsed("slim", &["booted", "--keep", "a", "--keep", "b", "--boot"]);
+        assert_eq!(
+            Value::Object(arguments(slim, &p).unwrap()),
+            serde_json::json!({"simulator": "booted", "keep": ["a", "b"], "boot": true})
+        );
+        let lease = named("lease").unwrap();
+        let p = parsed("lease", &["--need-mb", "100", "--owner", "me", "--allow-existing"]);
+        assert_eq!(
+            Value::Object(arguments(lease, &p).unwrap()),
+            serde_json::json!({"needMb": 100, "owner": "me", "allowExisting": true})
+        );
     }
 
     #[test]

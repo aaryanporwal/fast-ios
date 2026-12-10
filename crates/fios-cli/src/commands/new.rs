@@ -14,8 +14,7 @@ use crate::{args, output, tools};
 
 // MARK: - bench
 
-pub async fn bench(ctx: &Ctx, words: &[String]) -> Result<i32> {
-    let f = args::checked("bench", words)?;
+pub async fn bench(ctx: &Ctx, f: &args::Parsed) -> Result<i32> {
     let me = std::env::current_exe().map_err(|_| FiosError::usage("Cannot find the fast-ios binary path."))?;
     let mut o = BenchOptions { fast_ios_path: me.display().to_string(), ..Default::default() };
     // `--only startup` measures CLI start-up alone, with no simulator.
@@ -56,7 +55,7 @@ pub async fn bench(ctx: &Ctx, words: &[String]) -> Result<i32> {
         o.scenario = Some(v);
     }
     if o.scenario.as_deref() == Some("build") {
-        return build_bench(ctx, &f).await;
+        return build_bench(ctx, f).await;
     }
     if let Some(v) = f.value("--agents") {
         match tools::parse_int(&v) {
@@ -383,8 +382,7 @@ pub fn plain_progress(line: &str) -> Option<&str> {
     if DETAIL.iter().any(|d| line.starts_with(d)) { None } else { Some(line) }
 }
 
-pub async fn run(ctx: &Ctx, words: &[String]) -> Result<i32> {
-    let f = args::checked("run", words)?;
+pub async fn run(ctx: &Ctx, f: &args::Parsed) -> Result<i32> {
     let mut r = RunRequest { launch: true, ..Default::default() };
     if let Some(p) = f.value("--max-pressure") {
         if p != "normal" && p != "warning" {
@@ -403,10 +401,10 @@ pub async fn run(ctx: &Ctx, words: &[String]) -> Result<i32> {
             }
         }
     }
-    r.keep = engine::validate_keep(&args::all_values(words, "--keep"))?;
+    r.keep = engine::validate_keep(&f.values("--keep"))?;
     r.app = f.value("--app");
     r.url = f.value("--url");
-    r.grant = engine::validate_grant(&args::all_values(words, "--grant"))?;
+    r.grant = engine::validate_grant(&f.values("--grant"))?;
     r.runtime = f.value("--runtime");
     r.device_type = f.value("--device-type");
     r.simulator = f.value("--simulator");
@@ -464,8 +462,7 @@ pub async fn run(ctx: &Ctx, words: &[String]) -> Result<i32> {
 
 // MARK: - pool
 
-pub async fn pool(ctx: &Ctx, words: &[String]) -> Result<i32> {
-    let f = args::checked("pool", words)?;
+pub async fn pool(ctx: &Ctx, f: &args::Parsed) -> Result<i32> {
     let Some(size) = f.value("--size") else {
         if let Some(idle) = f.value("--idle") {
             match args::parse_duration(&idle) {
@@ -485,7 +482,7 @@ pub async fn pool(ctx: &Ctx, words: &[String]) -> Result<i32> {
     if tools::parse_int(&size).is_none() {
         return Err(FiosError::usage("--size needs a whole number, e.g. --size 1."));
     }
-    let out = super::core::call_tool(ctx, "pool", words).await?;
+    let out = super::core::call_tool(ctx, "pool", f).await?;
     let free = strs(&out, "free");
     output::line(format!(
         "Warm size {size}: {} free booted simulator(s){}.",

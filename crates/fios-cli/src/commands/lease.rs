@@ -69,19 +69,19 @@ pub fn leases_lines(r: &Value) -> Vec<String> {
     out
 }
 
-pub async fn run(ctx: &Ctx, command: &str, words: &[String]) -> Result<i32> {
+pub async fn run(ctx: &Ctx, command: &str, p: &args::Parsed) -> Result<i32> {
     let Some(tool) = tools::named(command) else {
         return Err(crate::errors::usage(ctx, &format!("unknown lease command {command}")));
     };
-    if command == "release" && !words.iter().any(|w| !w.starts_with("--")) {
+    if command == "release" && p.positional().is_empty() {
         return Err(FiosError::usage(
             "release needs the UDID of a leased simulator: `fast-ios release <udid>`. `fast-ios leases` lists them.",
         ));
     }
     if command == "lease" {
-        engine::validate_keep(&args::all_values(words, "--keep"))?;
+        engine::validate_keep(&p.values("--keep"))?;
     }
-    let arguments = tools::cli_arguments(tool, words)?;
+    let arguments = tools::arguments(tool, p)?;
     // Progress goes to stderr, live, so a person sees why it waits.
     let r = if command == "lease" {
         engine::tool(ctx, "lease", arguments, Some(&output::progress)).await?

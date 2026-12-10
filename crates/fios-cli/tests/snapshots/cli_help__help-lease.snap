@@ -1,0 +1,78 @@
+---
+source: crates/fios-cli/tests/cli_help.rs
+expression: "version(run(&[command, \"--help\"]).out)"
+---
+Borrow a light, running simulator from the shared pool (for scripts and agents).
+
+Usage: fast-ios lease [--app <app|folder>] [--ttl 30m] [--json]
+
+Options:
+      --app <app|folder>
+          Built .app, DerivedData folder, Build/Products or project folder.
+
+      --keep <category|label>
+          Keep a service on (repeatable): a category ID such as widgets, a category name, or a
+          service label. All of them: `fast-ios catalog`.
+
+      --ttl <duration>
+          Lease length. Default 30m.
+
+      --runtime <id|name>
+          Runtime.
+
+      --device-type <id|name>
+          Device type.
+
+      --max-pressure <normal|warning>
+          Start a new simulator even at this memory pressure. Default normal.
+
+      --wait-for-memory <duration>
+          Wait up to this long for memory, printing a line about every 30 s, then stop with exit
+          code 2. Default: stop at once and say what to do.
+
+      --timeout <duration>
+          Old name for --wait-for-memory.
+
+      --full
+          Turn off every catalog service when no app is given.
+
+      --owner <id>
+          Free-text owner id, shown by `fast-ios leases`.
+
+      --pid <pid>
+          The lease ends when this process exits. Default: the caller.
+
+      --need-mb <MB>
+          Memory one more simulator needs, in MB. Default 1500.
+
+      --reserve-mb <MB>
+          Memory that must stay free, in MB. Default 2048.
+
+      --allow-existing
+          Also lease shut-down simulators fast-ios did not create.
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Global options:
+      --set <path>
+          Use a custom CoreSimulator device set.
+
+      --json
+          Print JSON on stdout (errors too).
+
+      --verbose
+          Say more: file paths, counts, the light set, the helper's log.
+
+      --no-color
+          Plain text, no colour (also NO_COLOR=1).
+
+Details:
+To see, tap and type in an app, try `fast-ios lane start <app>` first: a copy of the app in one
+shared simulator, no simulator of your own. Lease a whole simulator for system alerts and permission
+prompts, push, URL opens, extensions and widgets, the software keyboard, Metal or video content,
+gestures beyond tap, a separate Keychain or data container, apps not tested in a lane (Flutter,
+React Native, Unity), or your own tools (xcodebuild test, simctl).
+
+Examples:
+  $ UDID=$(fast-ios lease --app MyApp.app --json | jq -r .udid)

@@ -1,0 +1,32 @@
+---
+source: crates/fios-cli/tests/cli_help.rs
+expression: "version(run(&[command, \"--help\"]).out)"
+---
+List simulators: running or not, light or full, and memory of running ones.
+
+Usage: fast-ios status
+
+Options:
+  -h, --help
+          Print help (see a summary with '-h')
+
+Global options:
+      --set <path>
+          Use a custom CoreSimulator device set.
+
+      --json
+          Print JSON on stdout (errors too).
+
+      --verbose
+          Say more: file paths, counts, the light set, the helper's log.
+
+      --no-color
+          Plain text, no colour (also NO_COLOR=1).
+
+Details:
+With --verbose, also the light set each one has ("general": the set for simulators whose app
+fast-ios does not know yet; "auto: MyApp.app": made for that app), its process count and its UDID.
+
+Examples:
+  $ fast-ios status
+  $ fast-ios status --json | jq '.simulators[] | select(.state == "Booted")'

@@ -109,24 +109,22 @@ fn tool_call(sub: &str, rest: &[String], f: &args::Parsed) -> Result<(&'static s
             "lane_stop"
         }
         other => {
-            let close = crate::suggest::similar(other, ["start", "list", "shot", "tree", "tap", "type", "stop"]);
-            let hint = match close.as_slice() {
-                [] => ": use start, list, shot, tree, tap, type or stop".to_string(),
-                close => format!(".{}", crate::suggest::did_you_mean(close)),
-            };
-            return Err(FiosError::usage(format!("lane has no subcommand {other}{hint}")));
+            return Err(FiosError::usage(format!(
+                "lane has no subcommand {other}: use start, list, shot, tree, tap, type or stop"
+            )));
         }
     };
     Ok((tool, a))
 }
 
-pub async fn run(ctx: &Ctx, words: &[String]) -> Result<i32> {
-    let f = args::checked("lane", words)?;
+pub async fn run(ctx: &Ctx, f: &args::Parsed) -> Result<i32> {
     let pos = f.positional();
     let Some(sub) = pos.first().cloned() else {
-        return Err(FiosError::usage("lane needs a subcommand: start, list, shot, tree, tap, type or stop"));
+        return Err(FiosError::usage(
+            "lane needs a subcommand: start, list, shot, tree, tap, type or stop. See `fast-ios lane --help`.",
+        ));
     };
-    let (tool, arguments) = tool_call(&sub, &pos[1..], &f)?;
+    let (tool, arguments) = tool_call(&sub, &pos[1..], f)?;
     let progress: Option<engine::Log<'_>> = if tool == "lane_start" { Some(&output::progress) } else { None };
     let r = match engine::tool(ctx, tool, arguments, progress).await {
         Ok(r) => r,

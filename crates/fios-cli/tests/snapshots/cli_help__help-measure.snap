@@ -1,0 +1,34 @@
+---
+source: crates/fios-cli/tests/cli_help.rs
+expression: "version(run(&[command, \"--help\"]).out)"
+---
+How many processes a running simulator has and how much memory they use.
+
+Usage: fast-ios measure <simulator>
+
+Arguments:
+  [simulator]
+          <simulator> is a UDID, a unique simulator name, or "booted".
+
+Options:
+  -h, --help
+          Print help (see a summary with '-h')
+
+Global options:
+      --set <path>
+          Use a custom CoreSimulator device set.
+
+      --json
+          Print JSON on stdout (errors too).
+
+      --verbose
+          Say more: file paths, counts, the light set, the helper's log.
+
+      --no-color
+          Plain text, no colour (also NO_COLOR=1).
+
+Details:
+<simulator> is a UDID, a unique simulator name, or "booted".
+
+Examples:
+  $ fast-ios measure booted

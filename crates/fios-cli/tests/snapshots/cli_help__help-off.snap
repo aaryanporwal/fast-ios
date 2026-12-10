@@ -1,0 +1,44 @@
+---
+source: crates/fios-cli/tests/cli_help.rs
+expression: "version(run(&[command, \"--help\"]).out)"
+---
+Undo fast-ios on: every simulator back to full, no background helper.
+
+Usage: fast-ios off [<simulator>] [--boot] [--dry-run]
+
+Arguments:
+  [simulator]
+          <simulator> is a UDID, a unique simulator name, or "booted".
+
+Options:
+      --boot
+          With a simulator: start it afterwards if it is stopped.
+
+      --dry-run
+          With no simulator: say what would change, and change nothing.
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Global options:
+      --set <path>
+          Use a custom CoreSimulator device set.
+
+      --json
+          Print JSON on stdout (errors too).
+
+      --verbose
+          Say more: file paths, counts, the light set, the helper's log.
+
+      --no-color
+          Plain text, no colour (also NO_COLOR=1).
+
+Details:
+With no simulator: stops and removes the helper and makes every simulator full again. Stopped ones
+are full at once; running ones are not restarted and are fully back to normal after their next
+start. With a simulator: makes only that one full; a running one is restarted if anything changes.
+Nothing is deleted. <simulator> is a UDID, a unique simulator name, or "booted".
+
+Examples:
+  $ fast-ios off
+  $ fast-ios off booted
