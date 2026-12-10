@@ -1,0 +1,63 @@
+---
+source: crates/fios-cli/tests/cli_help.rs
+expression: "version(run(&[command, \"--help\"]).out)"
+---
+The app cache: built apps that `run` and `shot` reuse when the project's native code is unchanged.
+
+Usage: fast-ios apps [why <project> | add <app> --project <folder> | clear [<fingerprint>]]
+
+Arguments:
+  [action]
+          list (default), why <project>, add <app>, or clear [<fingerprint>].
+          
+          [possible values: list, why, add, clear]
+
+  [target]
+          why: the project folder. add: the built .app. clear: one fingerprint (default all).
+
+Options:
+      --project <folder>
+          add: the project folder the app was built from. Default: the current folder.
+
+      --configuration <name>
+          add and why: build configuration. add reads it from the app's folder
+          (Debug-iphonesimulator) when it can.
+
+      --variant <text>
+          add and why: the same --variant as run.
+
+      --build-seconds <seconds>
+          add: how long the build took, so a later reuse can say what it saved.
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Global options:
+      --set <path>
+          Use a custom CoreSimulator device set.
+
+      --json
+          Print JSON on stdout (errors too).
+
+      --verbose
+          Say more: file paths, counts, the light set, the helper's log.
+
+      --no-color
+          Plain text, no colour (also NO_COLOR=1).
+
+Details:
+Each stored app is keyed by a fingerprint of what it is built from. An Expo project with
+@expo/fingerprint installed and a Debug build: native inputs only (ios/, native modules, config
+plugins, app config), so a JavaScript change keeps the fingerprint. Any other project: every file in
+the git repository, so only identical sources match (another worktree at the same commit). Both add
+the Xcode version, configuration, Mac architecture, --variant and .env files. With no word: list
+stored apps. why: say whether the project matches a stored app, and which inputs differ. add: store
+a built simulator .app. clear: remove one stored app, or all. Stored in
+~/Library/Caches/fast-ios/apps (FASTIOS_CACHE_DIR moves it), at most 10 GB (FASTIOS_APP_CACHE_GB);
+the least recently used go first.
+
+Examples:
+  $ fast-ios apps
+  $ fast-ios apps add ios/build/Build/Products/Debug-iphonesimulator/MyApp.app --project .
+  $ fast-ios apps why .
+  $ fast-ios apps clear

@@ -1,0 +1,34 @@
+---
+source: crates/fios-cli/tests/cli_help.rs
+expression: "version(run(&[command, \"--help\"]).out)"
+---
+End a lease.
+
+Usage: fast-ios release <udid> [--shutdown]
+
+Arguments:
+  [udid]
+          The leased simulator's UDID (`fast-ios leases` lists them).
+
+Options:
+      --shutdown
+          Shut the simulator down too.
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Global options:
+      --set <path>
+          Use a custom CoreSimulator device set.
+
+      --json
+          Print JSON on stdout (errors too).
+
+      --verbose
+          Say more: file paths, counts, the light set, the helper's log.
+
+      --no-color
+          Plain text, no colour (also NO_COLOR=1).
+
+Examples:
+  $ fast-ios release $UDID

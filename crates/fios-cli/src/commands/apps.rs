@@ -97,9 +97,8 @@ pub fn lines(result: &Value, verbose: bool, st: Styler, now: &date::Date) -> Vec
     out
 }
 
-pub async fn run(ctx: &Ctx, words: &[String]) -> Result<i32> {
-    args::check_flags("apps", words)?;
-    let result = super::core::call_tool(ctx, "apps", words).await?;
+pub async fn run(ctx: &Ctx, p: &args::Parsed) -> Result<i32> {
+    let result = super::core::call_tool(ctx, "apps", p).await?;
     output::lines(lines(&result, ctx.verbose, style::out(), &date::now()));
     Ok(exit::OK)
 }

@@ -1,0 +1,27 @@
+---
+source: crates/fios-cli/tests/cli_help.rs
+expression: "version(run(&[command, \"--help\"]).out)"
+---
+Every service fast-ios may turn off, by category, with what breaks.
+
+Usage: fast-ios catalog
+
+Options:
+  -h, --help
+          Print help (see a summary with '-h')
+
+Global options:
+      --set <path>
+          Use a custom CoreSimulator device set.
+
+      --json
+          Print JSON on stdout (errors too).
+
+      --verbose
+          Say more: file paths, counts, the light set, the helper's log.
+
+      --no-color
+          Plain text, no colour (also NO_COLOR=1).
+
+Examples:
+  $ fast-ios catalog --json | jq '.categories[] | {id, downside}'

@@ -1,7 +1,6 @@
 //! Which command line produced each golden file, and how to compare it.
 //!
-//! Help pages follow their file names (see [`help_args`]). Every JSON and
-//! text golden file has a line in `tests/conformance/cases.txt`:
+//! Every JSON and text golden file has a line in `tests/conformance/cases.txt`:
 //!
 //! ```text
 //! <file> | <mode> | [NAME=value ...] <arguments>
@@ -163,24 +162,6 @@ pub fn split_args(line: &str) -> Vec<String> {
     words
 }
 
-/// The command line behind a help page, from its file name:
-/// `help.txt` is `--help`, `help-word.txt` is `help`, `<command>--help.txt`
-/// is `<command> --help`, and `help-<command>.txt` is `help <command>`.
-pub fn help_args(stem: &str) -> Option<Vec<String>> {
-    let words = |v: &[&str]| v.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
-    Some(match stem {
-        "help" => words(&["--help"]),
-        "help-word" => words(&["help"]),
-        _ => {
-            if let Some(cmd) = stem.strip_suffix("--help") {
-                words(&[cmd, "--help"])
-            } else {
-                words(&["help", stem.strip_prefix("help-")?])
-            }
-        }
-    })
-}
-
 /// The cases for every golden file in `<golden>/<dir>` (not `.exit` or
 /// `.stderr` files). Panics, naming them, when files have no command line.
 pub fn cases(golden: &Path, dir: &str) -> Vec<Case> {
@@ -197,15 +178,7 @@ pub fn cases(golden: &Path, dir: &str) -> Vec<Case> {
             continue;
         }
         let key = format!("{dir}/{name}");
-        let entry = manifest.get(&key).cloned().or_else(|| {
-            let stem = name.strip_suffix(".txt")?;
-            (dir == "help").then(|| help_args(stem)).flatten().map(|args| Entry {
-                mode: Mode::Exact,
-                env: vec![],
-                args,
-            })
-        });
-        match entry {
+        match manifest.get(&key).cloned() {
             Some(Entry { mode, env, args }) => out.push(Case { key, file, mode, env, args }),
             None => unmapped.push(key),
         }
@@ -216,7 +189,7 @@ pub fn cases(golden: &Path, dir: &str) -> Vec<Case> {
 
 /// Every case of every golden folder.
 pub fn all_cases(golden: &Path) -> Vec<Case> {
-    ["help", "json", "text"].iter().flat_map(|d| cases(golden, d)).collect()
+    ["json", "text"].iter().flat_map(|d| cases(golden, d)).collect()
 }
 
 /// Values for the placeholders.
@@ -269,16 +242,6 @@ mod tests {
         assert_eq!(m["text/x.txt"].args, ["profile", "My App.app"]);
         assert_eq!(m["text/x.txt"].env, [("A_B".to_owned(), "1".to_owned())]);
         assert_eq!(split_args("a \"\" b"), ["a", "", "b"]);
-    }
-
-    #[test]
-    fn help_file_names() {
-        assert_eq!(help_args("help").unwrap(), ["--help"]);
-        assert_eq!(help_args("help-word").unwrap(), ["help"]);
-        assert_eq!(help_args("help--help").unwrap(), ["help", "--help"]);
-        assert_eq!(help_args("run--help").unwrap(), ["run", "--help"]);
-        assert_eq!(help_args("help-run").unwrap(), ["help", "run"]);
-        assert!(help_args("other").is_none());
     }
 
     #[test]

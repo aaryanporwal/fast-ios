@@ -9,13 +9,11 @@ use fios_core::{FiosError, Result};
 
 use crate::context::Ctx;
 use crate::errors::exit;
-use crate::{hidden, output, spec, tools};
+use crate::output;
 
 /// Commands that send their own events (`mcp`) or none: the background
 /// helper, the daemon and the event stream run for hours.
 const SKIPPED: &[&str] = &["mcp", "_agent", "daemon", "events"];
-/// Commands main dispatches that have neither a spec entry nor a tool.
-const OTHER_KNOWN: &[&str] = &["help", "version", "heal", "on", "off", "update", "lane"];
 
 /// One run of the command, measured from start-up.
 pub struct Usage {
@@ -33,17 +31,13 @@ impl Usage {
         let word = first_command_word(argv);
         let command = match word.as_deref() {
             None => Some("home".to_string()),
-            Some(w) if SKIPPED.contains(&w) => None,
             Some("--version") => Some("version".to_string()),
-            Some(w)
-                if spec::find(w).is_some()
-                    || hidden::find(w).is_some()
-                    || tools::named(w).is_some()
-                    || OTHER_KNOWN.contains(&w) =>
-            {
-                Some(w.to_string())
-            }
-            Some(_) => Some("unknown".to_string()),
+            // An alias counts as its command.
+            Some(w) => match crate::args::canonical(w) {
+                Some(c) if SKIPPED.contains(&c.as_str()) => None,
+                Some(c) => Some(c),
+                None => Some("unknown".to_string()),
+            },
         };
         Usage { command, json: argv.iter().any(|a| a == "--json"), started: SystemTime::now(), clock: Instant::now() }
     }

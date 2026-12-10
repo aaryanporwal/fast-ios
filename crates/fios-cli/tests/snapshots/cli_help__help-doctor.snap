@@ -1,0 +1,30 @@
+---
+source: crates/fios-cli/tests/cli_help.rs
+expression: "version(run(&[command, \"--help\"]).out)"
+---
+Check Xcode, runtimes, a conflicting simslim agent, memory and disk; print a fix for each problem.
+
+Usage: fast-ios doctor
+
+Options:
+  -h, --help
+          Print help (see a summary with '-h')
+
+Global options:
+      --set <path>
+          Use a custom CoreSimulator device set.
+
+      --json
+          Print JSON on stdout (errors too).
+
+      --verbose
+          Say more: file paths, counts, the light set, the helper's log.
+
+      --no-color
+          Plain text, no colour (also NO_COLOR=1).
+
+Details:
+Read-only. Exit code 1 when a check fails (warnings do not fail).
+
+Examples:
+  $ fast-ios doctor

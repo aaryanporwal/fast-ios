@@ -1,7 +1,0 @@
-{
-  "error" : {
-    "code" : "usage",
-    "message" : "fast-ios status has no option --bogus. Nothing was changed. See `fast-ios status --help` for its options."
-  },
-  "schemaVersion" : 1
-}

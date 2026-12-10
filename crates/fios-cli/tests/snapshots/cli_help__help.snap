@@ -1,0 +1,69 @@
+---
+source: crates/fios-cli/tests/cli_help.rs
+expression: "version(run(&[\"help\"]).out)"
+---
+fast-ios X.Y.Z: light iOS simulators.
+
+Usage: fast-ios [OPTIONS] [COMMAND]
+
+Commands:
+  lane         Try this first: run copies of your app in one shared simulator, each with its own
+               screen, state and input.
+  on           Keep every simulator light from now on.
+  off          Undo fast-ios on: every simulator back to full, no background helper.
+  status       List simulators: running or not, light or full, memory, who holds each, and agents
+               waiting for one.
+  run          Open your app on a light simulator (finds the app, starts the simulator, installs,
+               launches).
+  shot         Install (if changed) and open the app, then save a screenshot and what is on screen
+               (the accessibility tree).
+  doctor       Check Xcode, runtimes, a conflicting simslim agent, memory and disk; print a fix for
+               each problem.
+  slim         Make one simulator light for an app (an advanced form of `fast-ios on`).
+  update       Update fast-ios to the newest release, the same way it was installed.
+  uninstall    Remove every trace of fast-ios: turn it off, delete its files, and say what is left
+               for you.
+  profile      Show which services the app needs, and why. Changes nothing.
+  measure      How many processes a running simulator has and how much memory they use.
+  watch        Make each new simulator light before its first start, in this terminal until Ctrl-C
+               (`on` does this in the background).
+  catalog      Every service fast-ios may turn off, by category, with what breaks.
+  bench        Compare full, fast-ios and simslim on throwaway simulators it creates and deletes.
+  template     List, build or remove the light templates new pool simulators are copied from.
+  pool         Keep N light simulators running and free, so `run` and `lease` start instantly.
+  lease        Borrow a light, running simulator from the shared pool (for scripts and agents).
+  release      End a lease.
+  leases       List leases, the pool and the queue.
+  apps         The app cache: built apps that `run` and `shot` reuse when the project's native code
+               is unchanged.
+  heal         Watch the app's log; when it fails to reach a service fast-ios turned off, turn that
+               service on live and remember it.
+  repairs      List the services heal turned on, and what each app learned.
+  mcp          MCP server over stdio for AI coding agents.
+  completions  Print a shell completion script.
+  version      Print the fast-ios version.
+  help         Show help for fast-ios or one command (--json: the long usage, for agents).
+
+Options:
+  -V, --version
+          Print the version.
+
+  -h, --help
+          Print help
+
+Global options:
+      --set <path>
+          Use a custom CoreSimulator device set.
+
+      --json
+          Print JSON on stdout (errors too).
+
+      --verbose
+          Say more: file paths, counts, the light set, the helper's log.
+
+      --no-color
+          Plain text, no colour (also NO_COLOR=1).
+
+`fast-ios <command> --help` explains one command. `fast-ios` alone shows where you are.
+<simulator> is a UDID, a unique simulator name, or "booted".
+Exit codes: 0 ok, 1 failed, 2 no simulator started (memory short or queue), 64 bad arguments.

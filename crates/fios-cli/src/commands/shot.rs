@@ -2,8 +2,6 @@
 //! [--timeout <s>] [--out <dir>] [--no-tree]`. `shot --json` never reaches
 //! here: dispatch runs the MCP tool for it.
 
-use std::collections::{BTreeMap, BTreeSet};
-
 use serde_json::Value;
 
 use fios_core::{FiosError, Result};
@@ -13,23 +11,6 @@ use crate::context::Ctx;
 use crate::engine::{self, CacheRequest, ShotOptions};
 use crate::errors::{self, exit};
 use crate::{args, output, style, tools};
-
-const VALUED: [&str; 14] = [
-    "--app",
-    "--udid",
-    "--url",
-    "--wait",
-    "--timeout",
-    "--out",
-    "--max-width",
-    "--scale",
-    "--grant",
-    "--build",
-    "--built-app",
-    "--configuration",
-    "--variant",
-    "--build-timeout",
-];
 
 /// `--build`, `--built-app`, `--configuration`, `--variant`, `--build-timeout`
 /// of `run` and `shot`.
@@ -50,35 +31,8 @@ pub fn cache_request(value: impl Fn(&str) -> Option<String>) -> Result<CacheRequ
     Ok(c)
 }
 
-pub async fn run(ctx: &Ctx, raw: &[String]) -> Result<i32> {
-    let mut values: BTreeMap<&str, String> = BTreeMap::new();
-    let mut flags: BTreeSet<String> = BTreeSet::new();
-    let mut grants: Vec<String> = Vec::new();
-    let mut i = 0;
-    while i < raw.len() {
-        let a = raw[i].as_str();
-        if let Some(name) = VALUED.iter().find(|v| **v == a) {
-            let Some(v) = raw.get(i + 1) else {
-                return Err(errors::usage(ctx, &format!("{a} needs a value")));
-            };
-            if a == "--grant" {
-                grants.push(v.clone());
-            }
-            values.insert(name, v.clone());
-            i += 2;
-        } else if a.starts_with("--") {
-            flags.insert(a.to_string());
-            i += 1;
-        } else {
-            return Err(errors::usage(ctx, &format!("shot: unexpected argument {a}")));
-        }
-    }
-    let unknown: Vec<&str> =
-        flags.iter().map(String::as_str).filter(|f| !matches!(*f, "--json" | "--no-tree" | "--no-session")).collect();
-    if !unknown.is_empty() {
-        return Err(errors::usage(ctx, &format!("shot: unknown option {}", unknown.join(", "))));
-    }
-    let Some(app) = values.get("--app").cloned() else {
+pub async fn run(ctx: &Ctx, p: &args::Parsed) -> Result<i32> {
+    let Some(app) = p.value("--app") else {
         return Err(errors::usage(ctx, "shot needs --app <path to .app or folder>"));
     };
     // A wrong path is the first thing to report, before any note about the tree.
@@ -86,31 +40,31 @@ pub async fn run(ctx: &Ctx, raw: &[String]) -> Result<i32> {
     engine::shot_check_app(ctx, &app).await?;
 
     let mut options = ShotOptions {
-        out_dir: values.get("--out").map(|o| fios_host::paths::expand_tilde(o).display().to_string()),
-        udid: values.get("--udid").cloned(),
-        url: values.get("--url").cloned(),
-        tree: !flags.contains("--no-tree"),
-        session: !flags.contains("--no-session"),
+        out_dir: p.value("--out").map(|o| fios_host::paths::expand_tilde(&o).display().to_string()),
+        udid: p.value("--udid"),
+        url: p.value("--url"),
+        tree: !p.has("--no-tree"),
+        session: !p.has("--no-session"),
         app,
         ..Default::default()
     };
-    if let Some(w) = values.get("--max-width") {
-        match tools::parse_int(w) {
+    if let Some(w) = p.value("--max-width") {
+        match tools::parse_int(&w) {
             Some(px) if px > 0 => options.max_width = Some(px),
             _ => return Err(errors::usage(ctx, "--max-width needs a positive number of pixels")),
         }
     }
-    if let Some(sc) = values.get("--scale") {
-        match tools::parse_double(sc) {
+    if let Some(sc) = p.value("--scale") {
+        match tools::parse_double(&sc) {
             Some(f) if f > 0.0 && f <= 1.0 => options.scale = Some(f),
             _ => return Err(errors::usage(ctx, "--scale needs a number above 0 and at most 1")),
         }
     }
-    options.grant = engine::validate_grant(&grants)?;
-    options.cache = cache_request(|k| values.get(k).cloned())?;
-    options.wait = values.get("--wait").cloned();
-    if let Some(t) = values.get("--timeout") {
-        match tools::parse_double(t) {
+    options.grant = engine::validate_grant(&p.values("--grant"))?;
+    options.cache = cache_request(|k| p.value(k))?;
+    options.wait = p.value("--wait");
+    if let Some(t) = p.value("--timeout") {
+        match tools::parse_double(&t) {
             Some(seconds) if seconds >= 0.0 => options.timeout_ms = Some((seconds * 1000.0) as i64),
             _ => return Err(errors::usage(ctx, "--timeout needs seconds")),
         }

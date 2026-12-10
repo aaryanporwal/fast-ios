@@ -80,8 +80,8 @@ If another tool already turns off simulator services (simslim's watch
 helper), `fast-ios on` stops, changes nothing, and tells you how to turn
 that tool off first: two tools doing this undo each other's work.
 
-`fast-ios help` lists the advanced commands; `fast-ios <command> --help`
-explains one; `--verbose` shows the details the everyday output leaves out.
+`fast-ios help` lists every command, everyday ones first; `fast-ios <command> --help`
+explains one (`-h` for the short form); `--verbose` shows the details the everyday output leaves out.
 Colour follows the usual rules (`NO_COLOR`, `--no-color`, off in a pipe);
 details and stills in [`docs/design/cli/`](design/cli/).
 
@@ -251,7 +251,8 @@ CoreSimulator device set; the folder is created if it does not exist),
 `--json` for machine-readable output, and `--help` for its options and
 examples. Exit codes, for every command: `0` ok, `1` failed (the error says
 the next step), `2` no simulator started: memory is short or the queue ran out (the error says what to do), `64` bad
-arguments.
+arguments. A mistyped command or option gets a "did you mean" tip, and
+`upgrade` and `screenshot` work as `update` and `shot`.
 
 A lease is shown, in `leases` and the menu bar, as held by the session that
 took it: "Claude · Fix login crash" for a Claude Code session with that

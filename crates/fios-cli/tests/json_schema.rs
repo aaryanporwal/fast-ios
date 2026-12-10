@@ -113,9 +113,10 @@ fn cli_words_map_onto_tool_arguments() {
     let shot = tools::named("shot").unwrap();
     let words: Vec<String> =
         ["--app", "A.app", "--no-tree", "--timeout", "7", "--json"].iter().map(|s| s.to_string()).collect();
-    let args = tools::cli_arguments(shot, &words).unwrap();
+    let parsed = fios_cli::args::Parsed::of("shot", &words).unwrap();
+    let args = tools::arguments(shot, &parsed).unwrap();
     assert_eq!(serde_json::Value::Object(args), serde_json::json!({"app": "A.app", "noTree": true, "timeout": 7}));
-    let err = tools::cli_arguments(shot, &["--nope".to_string()]).unwrap_err();
+    let err = fios_cli::args::Parsed::of("shot", &["--nope".to_string()]).unwrap_err();
     assert_eq!(err.code(), "usage");
 }
 

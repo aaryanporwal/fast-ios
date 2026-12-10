@@ -1,0 +1,51 @@
+---
+source: crates/fios-cli/tests/cli_help.rs
+expression: "version(run(&[command, \"--help\"]).out)"
+---
+Watch the app's log; when it fails to reach a service fast-ios turned off, turn that service on live
+and remember it.
+
+Usage: fast-ios heal <simulator> --app <bundle id|.app> [--seconds N] [--cooldown 30] [--max-repairs 10]
+
+Arguments:
+  [simulator]
+          <simulator> is a UDID, a unique simulator name, or "booted".
+
+Options:
+      --app <bundle id|.app>
+          The app to watch: an installed bundle id or a built .app.
+
+      --seconds <n>
+          Stop after this many seconds.
+
+      --cooldown <seconds>
+          Ignore the same service for this long after a repair. Default 30.
+
+      --max-repairs <n>
+          Most services to turn on in one run. Default 10.
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Global options:
+      --set <path>
+          Use a custom CoreSimulator device set.
+
+      --json
+          Print JSON on stdout (errors too).
+
+      --verbose
+          Say more: file paths, counts, the light set, the helper's log.
+
+      --no-color
+          Plain text, no colour (also NO_COLOR=1).
+
+Details:
+No restart: the service is enabled and loaded in the running simulator, and every later profile for
+the app keeps it. Runs until Ctrl-C unless --seconds. With --json, one event per line (healing,
+repaired, ignored, cap-reached, stopped). <simulator> is a UDID, a unique simulator name, or
+"booted".
+
+Examples:
+  $ fast-ios heal booted --app com.example.MyApp
+  $ fast-ios heal "$UDID" --app MyApp.app --seconds 60 --json

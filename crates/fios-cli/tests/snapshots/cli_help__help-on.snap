@@ -1,0 +1,39 @@
+---
+source: crates/fios-cli/tests/cli_help.rs
+expression: "version(run(&[command, \"--help\"]).out)"
+---
+Keep every simulator light from now on.
+
+Usage: fast-ios on [--dry-run]
+
+Options:
+      --dry-run
+          Say what would change, and change nothing.
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Global options:
+      --set <path>
+          Use a custom CoreSimulator device set.
+
+      --json
+          Print JSON on stdout (errors too).
+
+      --verbose
+          Say more: file paths, counts, the light set, the helper's log.
+
+      --no-color
+          Plain text, no colour (also NO_COLOR=1).
+
+Details:
+Starts a small background helper that makes new simulators light before their first start and turns
+a service back on when an app turns out to need it. Every simulator becomes light now: stopped ones
+at once, running ones in place, without a restart (about 15 s each; your apps keep running). Run it
+again any time a simulator shows as full. Nothing is deleted. If another tool (simslim) already
+makes your simulators light, fast-ios on stops and tells you what to do. `fast-ios off` undoes all
+of it.
+
+Examples:
+  $ fast-ios on --dry-run
+  $ fast-ios on
