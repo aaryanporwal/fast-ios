@@ -2,7 +2,7 @@
 
 <img src=".github/tiger.png" width="140" alt="The fast-ios tiger logo">
 
-# fast-ios
+# [fast-ios](https://fast.odinlabs.me)
 
 **iOS simulators that boot in seconds and use a third of the memory.**<br>
 Built for Xcode, Expo and a fleet of coding agents.
