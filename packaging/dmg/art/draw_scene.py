@@ -148,7 +148,7 @@ def thick_line(d, pts, width, fill):
 # The slingshot faces the crate: the fork stands right of the app icon and
 # the pouch is drawn back to its left, so the launch line runs from the pouch
 # through the fork, up and to the right.
-POUCH = (104, 336)
+POUCH = (128, 336)
 FORK_TIPS = ((262, 236), (300, 228))
 LAUNCH = (284, 224)
 LANDING = (606, 278)
