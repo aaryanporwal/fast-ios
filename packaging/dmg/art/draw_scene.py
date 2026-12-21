@@ -145,85 +145,88 @@ def thick_line(d, pts, width, fill):
         d.ellipse([x - r, y - r, x + r, y + r], fill=fill)
 
 
+# The slingshot faces the crate: the fork stands right of the app icon and
+# the pouch is drawn back to its left, so the launch line runs from the pouch
+# through the fork, up and to the right.
+POUCH = (104, 336)
+FORK_TIPS = ((262, 236), (300, 228))
+LAUNCH = (284, 224)
+LANDING = (606, 278)
+
+
 def slingshot(img, s):
-    """A wooden slingshot drawn back, the app icon sitting in its pouch
-    between the fork arms."""
+    """A wooden slingshot drawn back, the app icon sitting in its pouch."""
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
     P = lambda x, y: (x * s, y * s)
     wood, wood_dark, wood_hi = (140, 88, 50, 255), (92, 56, 34, 255), (186, 128, 76, 255)
     twine = (222, 196, 150, 255)
-    cx = APP[0]
-    crotch = (cx, 424)
-    left_tip, right_tip = (cx - 74, 238), (cx + 74, 238)
+    band_back, band_front = (122, 46, 52, 255), (150, 58, 62, 255)
+    (lx, ly), (rx, ry) = FORK_TIPS
+    crotch = (282, 372)
 
-    # Handle and fork.
+    # Rear band, behind the fork.
+    thick_line(d, [P(rx, ry + 8), P(POUCH[0] + 8, POUCH[1] - 6)], 7 * s, band_back)
+    # Handle and fork (the far arm first).
     for width, col in [(28, wood_dark), (21, wood)]:
-        thick_line(d, [P(cx, 492), P(*crotch)], width * s, col)
-        thick_line(d, [P(*crotch), P(cx - 56, 380), P(cx - 72, 300), P(*left_tip)], (width - 4) * s, col)
-        thick_line(d, [P(*crotch), P(cx + 56, 380), P(cx + 72, 300), P(*right_tip)], (width - 4) * s, col)
-    thick_line(d, [P(cx - 3, 486), P(cx - 3, 432)], 4 * s, wood_hi)
-    thick_line(d, [P(cx - 78, 296), P(cx - 77, 248)], 3 * s, wood_hi)
-    thick_line(d, [P(cx + 66, 296), P(cx + 69, 248)], 3 * s, wood_hi)
-    # Twine wraps at the tips and on the handle.
-    for (x, y) in [left_tip, right_tip]:
+        thick_line(d, [P(*crotch), P(292, 300), P(rx, ry)], (width - 6) * s, col)
+    for width, col in [(28, wood_dark), (21, wood)]:
+        thick_line(d, [P(284, 490), P(*crotch)], width * s, col)
+        thick_line(d, [P(*crotch), P(266, 306), P(lx, ly)], (width - 4) * s, col)
+    thick_line(d, [P(281, 484), P(280, 380)], 4 * s, wood_hi)
+    thick_line(d, [P(264, 340), P(258, 248)], 3 * s, wood_hi)
+    for (x, y) in FORK_TIPS:
         for k in range(3):
             yy = y + 10 + k * 5
             d.line([P(x - 9, yy), P(x + 9, yy - 2)], fill=twine, width=int(2.4 * s))
     for k in range(4):
-        yy = 444 + k * 6
-        d.line([P(cx - 13, yy), P(cx + 13, yy - 2)], fill=twine, width=int(2.6 * s))
-    # Bands from the tips down into the pouch, which peeks out below the icon.
-    band = (150, 58, 62, 255)
-    pouch_c = (cx - 6, 396)
-    thick_line(d, [P(left_tip[0], left_tip[1] + 6), P(pouch_c[0] - 26, pouch_c[1])], 7 * s, band)
-    thick_line(d, [P(right_tip[0], right_tip[1] + 6), P(pouch_c[0] + 26, pouch_c[1])], 7 * s, band)
-    d.rounded_rectangle([P(pouch_c[0] - 40, pouch_c[1] - 18), P(pouch_c[0] + 40, pouch_c[1] + 16)],
-                        radius=14 * s, fill=(104, 62, 40, 255))
-    d.rounded_rectangle([P(pouch_c[0] - 34, pouch_c[1] - 12), P(pouch_c[0] + 34, pouch_c[1] + 10)],
-                        radius=10 * s, outline=(140, 92, 60, 255), width=int(2 * s))
+        yy = 400 + k * 6
+        d.line([P(270, yy), P(296, yy - 2)], fill=twine, width=int(2.6 * s))
+    # Pouch, drawn back behind the icon's left edge.
+    px, py = POUCH
+    d.rounded_rectangle([P(px - 22, py - 34), P(px + 18, py + 34)], radius=16 * s, fill=(104, 62, 40, 255))
+    d.rounded_rectangle([P(px - 16, py - 28), P(px + 12, py + 28)], radius=11 * s,
+                        outline=(140, 92, 60, 255), width=int(2 * s))
+    # Front band, over the fork, under the icon.
+    thick_line(d, [P(lx, ly + 8), P(px + 8, py + 4)], 7 * s, band_front)
     shadow = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    ImageDraw.Draw(shadow).ellipse([P(cx - 60, 484), P(cx + 60, 500)], fill=(20, 12, 28, 110))
+    ImageDraw.Draw(shadow).ellipse([P(232, 482), P(336, 498)], fill=(20, 12, 28, 110))
     img = Image.alpha_composite(img, shadow.filter(ImageFilter.GaussianBlur(4 * s)))
     return Image.alpha_composite(img, layer)
 
 
 def arc(img, s):
-    """Dotted flight path from the pouch over to the crate, with an arrowhead."""
+    """The flight path: a parabola under gravity, leaving the fork along the
+    line the pouch was pulled back on and dropping into the crate. Dots are
+    equal steps in time, so they are evenly spaced across."""
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    p0, p2 = (220, 226), (590, 268)
-    p1 = (400, 20)
-    pts = []
-    n = 400
-    for i in range(n + 1):
-        t = i / n
-        x = (1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0]
-        y = (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1]
-        pts.append((x, y))
-    # Even spacing along the curve.
-    dist, last, dots = 0.0, pts[0], []
-    step = 15
-    for p in pts[1:]:
-        dist += math.dist(p, last)
-        last = p
-        if dist >= step:
-            dots.append(p)
-            dist = 0
-    for i, (x, y) in enumerate(dots[:-1]):
-        r = 2.2 + 1.4 * (i / len(dots))
+    (x0, y0), (x2, y2) = LAUNCH, LANDING
+    # Launch direction: from the pouch through the fork's middle.
+    fx, fy = (FORK_TIPS[0][0] + FORK_TIPS[1][0]) / 2, (FORK_TIPS[0][1] + FORK_TIPS[1][1]) / 2
+    slope = (fy - POUCH[1]) / (fx - POUCH[0])
+    # Constant horizontal speed puts the control point halfway across.
+    x1 = (x0 + x2) / 2
+    y1 = y0 + slope * (x1 - x0)
+
+    def at(t):
+        return ((1 - t) ** 2 * x0 + 2 * (1 - t) * t * x1 + t * t * x2,
+                (1 - t) ** 2 * y0 + 2 * (1 - t) * t * y1 + t * t * y2)
+
+    n = 24
+    for i in range(1, n):
+        x, y = at(i / n)
+        r = 2.2 + 1.4 * (i / n)
         d.ellipse([(x - r) * s, (y - r) * s, (x + r) * s, (y + r) * s], fill=(255, 240, 214, 235))
-    # Arrowhead along the tangent at the end.
-    (x1, y1), (x2, y2) = pts[-12], pts[-1]
-    x2, y2 = x2 + math.cos(math.atan2(y2 - y1, x2 - x1)) * 6, y2 + math.sin(math.atan2(y2 - y1, x2 - x1)) * 6
-    ang = math.atan2(y2 - y1, x2 - x1)
-    L, Wd = 18, 11
-    tip = (x2 + math.cos(ang) * 4, y2 + math.sin(ang) * 4)
+    # Arrowhead along the falling tangent at the end.
+    (xa, ya), (xb, yb) = at(0.97), at(1.0)
+    ang = math.atan2(yb - ya, xb - xa)
+    L, Wd = 18, 10
+    tip = (xb + math.cos(ang) * 6, yb + math.sin(ang) * 6)
     back = (tip[0] - math.cos(ang) * L, tip[1] - math.sin(ang) * L)
-    left = (back[0] + math.cos(ang + math.pi / 2) * Wd, back[1] + math.sin(ang + math.pi / 2) * Wd)
-    right = (back[0] - math.cos(ang + math.pi / 2) * Wd, back[1] - math.sin(ang + math.pi / 2) * Wd)
-    d.polygon([(tip[0] * s, tip[1] * s), (left[0] * s, left[1] * s), (right[0] * s, right[1] * s)],
-              fill=(255, 240, 214, 240))
+    nx, ny = math.cos(ang + math.pi / 2) * Wd, math.sin(ang + math.pi / 2) * Wd
+    d.polygon([(tip[0] * s, tip[1] * s), ((back[0] + nx) * s, (back[1] + ny) * s),
+               ((back[0] - nx) * s, (back[1] - ny) * s)], fill=(255, 240, 214, 240))
     return Image.alpha_composite(img, layer)
 
 

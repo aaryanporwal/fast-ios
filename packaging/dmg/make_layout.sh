@@ -12,7 +12,7 @@ python3 -m venv "$work/venv"
 mkdir -p "$work/fast-ios.app"
 tiffutil -cathidpicheck "$here/background.png" "$here/background@2x.png" -out "$work/background.tiff" >/dev/null
 "$work/venv/bin/dmgbuild" -s "$here/layout.py" \
-  -D app="$work/fast-ios.app" -D background="$work/background.tiff" -D title_bar="${1:-28}" \
+  -D app="$work/fast-ios.app" -D background="$work/background.tiff" -D title_bar="${1:-32}" \
   fast-ios "$work/layout.dmg"
 mkdir "$work/mnt"
 hdiutil attach -quiet -nobrowse -mountpoint "$work/mnt" "$work/layout.dmg"

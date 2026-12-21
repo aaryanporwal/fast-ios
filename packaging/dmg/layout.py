@@ -4,13 +4,13 @@
 # art/draw_scene.py (W, H, ICON, APP, APPS).
 
 volume_name = "fast-ios"
-format = "UDRW"
+format = "UDRO"
 files = [defines["app"]]  # noqa: F821 (dmgbuild provides `defines`)
 symlinks = {"Applications": "/Applications"}
 background = defines["background"]  # noqa: F821
 
 # Content is 800x560 pt; the title bar adds TITLE_BAR on top.
-TITLE_BAR = int(defines.get("title_bar", "28"))  # noqa: F821
+TITLE_BAR = int(defines.get("title_bar", "32"))  # noqa: F821
 window_rect = ((200, 120), (800, 560 + TITLE_BAR))
 show_status_bar = False
 show_tab_view = False
