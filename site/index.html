@@ -92,7 +92,6 @@ h2 { font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem); line-height: 1; letter-spa
 /* Launch film */
 .film video { display: block; width: 100%; height: auto; border-radius: 16px; background: #18336b; }
 .film-box { position: relative; }
-.teaser-box { margin-bottom: 24px; }
 .film-unmute { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 8px; padding: 10px 16px; border: 0; border-radius: 999px; background: var(--orange); color: #fff; font: 700 16px/1 var(--sans); cursor: pointer; box-shadow: 0 2px 12px rgb(0 0 0 / .25); }
 .film-unmute[hidden] { display: none; }
 .film-unmute svg { width: 18px; height: 18px; }
@@ -197,13 +196,6 @@ footer p { margin: 4px 0; }
   <section class="block" id="film" aria-labelledby="film-h">
     <div class="wrap film">
       <h2 id="film-h">The film.</h2>
-      <!-- 26 s teaser (1.1.0), 1280x720, about 1.7 MB. preload="none": nothing loads until played. -->
-      <div class="film-box teaser-box">
-      <video controls playsinline preload="none" poster="teaser-poster.webp" width="1280" height="720" aria-label="fast-ios teaser: the menu bar switch, a full simulator using 3,108 MB, leases for agents, the app cache, and fast-ios on bringing the simulator down to 748 MB.">
-        <source src="teaser.webm" type="video/webm">
-        <source src="teaser.mp4" type="video/mp4">
-      </video>
-      </div>
       <!-- 30 s launch film, 1280x720, about 2.6 MB. preload="none": nothing loads until it scrolls into view; then it tries to play with sound (script below). Captions are burned in. -->
       <div class="film-box">
       <video controls muted playsinline preload="none" poster="launch-film-poster.webp" width="1280" height="720" data-inview aria-label="fast-ios 1.0.1 launch film, drawn as a blueprint: the iOS simulator with ten services plugged in uses 2,845 MB; fast-ios turns them off and it uses 829 MB; your app opens in 12.1 seconds instead of 36.2; one-line install, a tiger in the menu bar, a Claude Code plugin; free and open source.">
