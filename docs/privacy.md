@@ -91,7 +91,7 @@ project (`$process_person_profile: false`, `$geoip_disable: true`).
   are never stored.)
 - **In your browser:** a valid `?ref=` is kept in `sessionStorage` for the
   current tab only so copying an install command or clicking **Download the
-  DMG** carries the same tag without cookies. Client events are sent via
+  DMG** is counted under the same tag without cookies. Client events are sent via
   same-origin `navigator.sendBeacon` to `/t`; the DMG link goes directly to
   GitHub Releases with no redirect.
 

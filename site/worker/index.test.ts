@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { afterEach, describe, it } from 'node:test'
 import worker, {
-  installCommand,
   parseClientEvent,
   parseRef,
   stampInstallScript,
@@ -13,8 +13,8 @@ const DEFAULT_POSTHOG_HOST = 'https://eu.i.posthog.com'
 const DEFAULT_POSTHOG_TOKEN = 'phc_su2HJ523t48p8mpVLMmfqvSVJuY4JDT3CgWC78oZwYTF'
 
 const SAMPLE_HTML = `<!doctype html><html><body>
-  <code data-install-cmd>curl -fsSL https://fast.odinlabs.me | bash</code>
-  <code data-install-cmd>curl -fsSL https://fast.odinlabs.me | bash</code>
+  <code>curl -fsSL https://fast.odinlabs.me | bash</code>
+  <code>curl -fsSL https://fast.odinlabs.me | bash</code>
 </body></html>`
 
 const SAMPLE_SCRIPT = `#!/bin/bash
@@ -130,16 +130,6 @@ describe('parseClientEvent', () => {
   })
 })
 
-describe('installCommand', () => {
-  it('quotes the URL for zsh when ref is present', () => {
-    assert.equal(installCommand(null), 'curl -fsSL https://fast.odinlabs.me | bash')
-    assert.equal(
-      installCommand('x-fastios-1229'),
-      "curl -fsSL 'https://fast.odinlabs.me/?ref=x-fastios-1229' | bash",
-    )
-  })
-})
-
 describe('stampInstallScript', () => {
   it('stamps valid ref and installId without allowing injection', () => {
     const id = '11111111-2222-4333-8444-555555555555'
@@ -153,7 +143,7 @@ describe('stampInstallScript', () => {
 })
 
 describe('worker fetch', () => {
-  it('rewrites both install commands on / when ref is valid and sends site_view to PostHog', async () => {
+  it('serves the same page for every ref and sends site_view with that ref', async () => {
     const { env, ctx, events, flush } = makeHarness()
     const res = await worker.fetch(
       new Request('https://fast.odinlabs.me/?ref=x-fastios-1229', {
@@ -164,12 +154,7 @@ describe('worker fetch', () => {
     )
     await flush()
     assert.equal(res.status, 200)
-    assert.equal(res.headers.get('cache-control'), 'private, no-store')
-    assert.equal(res.headers.get('content-length'), null)
-    assert.equal(res.headers.get('etag'), null)
-    const body = await res.text()
-    const matches = body.match(/curl -fsSL 'https:\/\/fast\.odinlabs\.me\/\?ref=x-fastios-1229' \| bash/g)
-    assert.equal(matches?.length, 2)
+    assert.equal(await res.text(), SAMPLE_HTML)
     assert.equal(events.length, 1)
     assert.equal(events[0].url, `${DEFAULT_POSTHOG_HOST}/capture/`)
     assert.equal(events[0].body.api_key, DEFAULT_POSTHOG_TOKEN)
@@ -234,7 +219,7 @@ describe('worker fetch', () => {
       )
       await flush()
       assert.equal(res.status, 200)
-      assert.match(await res.text(), /ref=x-fastios-1229/)
+      assert.equal(await res.text(), SAMPLE_HTML)
       assert.equal(events.length, 0, `expected ${ua} not to count`)
     }
   })
@@ -387,5 +372,19 @@ describe('worker fetch', () => {
     await flush()
     assert.equal(res.status, 200)
     assert.equal(events.length, 0)
+  })
+})
+
+describe('install commands on the page', () => {
+  it('match the ones the highlight font was cut down to', () => {
+    // After a change here, rerun scripts/shrink-font.py: the font has no other text.
+    const COMMANDS = [
+      'curl -fsSL https://fast.odinlabs.me | bash',
+      'curl -fsSL https://fast.odinlabs.me | bash',
+      'brew install aaryanporwal/fast-ios/fast-ios',
+    ]
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+    const shown = [...html.matchAll(/<div class="cmd"><pre>.*?<code>(.*?)<\/code>/g)].map((m) => m[1])
+    assert.deepEqual(shown, COMMANDS)
   })
 })

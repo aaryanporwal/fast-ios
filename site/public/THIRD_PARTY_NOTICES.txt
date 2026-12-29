@@ -64,3 +64,13 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+----------------------------------------------------------------------
+Geist Mono Highlight (fonts/geist-mono-highlight-install.woff2)
+
+Copyright (c) 2023 Vercel, in collaboration with basement.studio.
+SIL Open Font License 1.1, see fonts/geist-mono-highlight-OFL.txt.
+Changed for this site: cut down to the install commands on the page,
+with keywords in the page's orange.
+Includes the gpu-lexer model, MIT License, see
+fonts/geist-mono-highlight-gpu-lexer-LICENSE.txt.
