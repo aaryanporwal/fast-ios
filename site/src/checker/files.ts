@@ -44,8 +44,8 @@ export function pickApp(files: Files, source: string): App {
     throw new CheckError(`${source} has ${roots.size} apps in it (${names}). Drop one .app.`)
   }
   if (mac) throw new CheckError(`${source} is a Mac app. Drop an iOS app.`)
-  // The app's contents without a .app folder around them, which is how Expo
-  // Go's archive comes, or that archive unpacked.
+  // The app's contents without a .app folder around them, which is how
+  // some archives come (Expo Go's, for one), or such an archive unpacked.
   const name = `${source.replace(/\.(zip|ipa|tgz|tar\.gz|tar)$/i, '')}.app`
   if (files.has('Info.plist')) return { name, files }
   if (files.has(`${source}/Info.plist`)) return { name, files: inside(`${source}/`) }

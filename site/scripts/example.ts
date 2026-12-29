@@ -1,6 +1,6 @@
-// Writes what the page's "See Expo Go's result" button shows, from a real
-// download (`npx expo-go download ios latest`):
-//   node scripts/example.ts <the .tar.gz, or a .zip of an app> > src/checker/expo-go.json
+// Writes what the page's "See VLC's result" button shows, from the
+// download the page links to:
+//   node scripts/example.ts <VLC-iOS.ipa> > src/checker/vlc.json
 import { openAsBlob, readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import { createChecker } from '../src/checker/engine.ts'

@@ -17,7 +17,7 @@ Local `wrangler dev` requests do **not** send events to production PostHog unles
 
 `src/checker/fios.wasm` is `crates/fios-wasm`, the command's own app reading and rules, compiled to WebAssembly. It runs in the visitor's browser and uploads nothing. It is committed because the deploy has no Rust: after changing the rules or the app reading, run `cargo xtask wasm` (`cargo xtask check` fails until you do) and commit the result.
 
-The sample app is a link to Expo's own Expo Go build. The "See Expo Go's result" button shows `src/checker/expo-go.json`, read from that same build by `scripts/example.ts`; change the link and the file together.
+The sample app is a link to VideoLAN's own VLC for iOS build. The "See VLC's result" button shows `src/checker/vlc.json`, read from that same build by `scripts/example.ts`; change the link and the file together.
 
 ## Deploy
 

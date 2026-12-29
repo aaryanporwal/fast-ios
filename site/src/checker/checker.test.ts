@@ -55,13 +55,13 @@ describe('the app checker', () => {
   })
 })
 
-describe("the page's Expo Go example", () => {
+describe("the page's VLC example", () => {
   it('is the build the page links to, and gives what `fast-ios profile` gives for it', () => {
-    const facts = JSON.parse(readFileSync(new URL('./expo-go.json', import.meta.url), 'utf8'))
+    const facts = JSON.parse(readFileSync(new URL('./vlc.json', import.meta.url), 'utf8'))
     const page = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
-    assert.ok(page.includes(`/${facts.appPath.replace(/\.app$/, '')}.tar.gz"`))
+    assert.ok(page.includes('/vlc-iOS/3.6.4/VLC-iOS.ipa"'))
     const report = checker.checkFacts(facts)
     // Counted by fast-ios 1.1.1 on the app itself, on a Mac. Update it when the rules change.
-    assert.deepEqual([report.off, report.total], [141, 173])
+    assert.deepEqual([report.off, report.total], [150, 173])
   })
 })

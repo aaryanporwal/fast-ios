@@ -37,7 +37,7 @@ export function Checker() {
     })
   const checkExample = () =>
     run(async () => {
-      const [checker, facts] = await Promise.all([loadChecker(), import('./expo-go.json')])
+      const [checker, facts] = await Promise.all([loadChecker(), import('./vlc.json')])
       return checker.checkFacts(facts.default)
     })
 
@@ -74,7 +74,7 @@ export function Checker() {
             Choose a file
           </button>
           <button class="btn" type="button" onClick={checkExample}>
-            See Expo Go's result
+            See VLC's result
           </button>
         </div>
         <input
