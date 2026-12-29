@@ -3,13 +3,14 @@
 // `bun run build` then `npx wrangler deploy` in site/ on every push to main
 // that changes site/* (no GitHub Actions). To deploy by hand from this folder:
 //   bun run build && CLOUDFLARE_ACCOUNT_ID=<the account that owns the domain> bunx wrangler deploy
-// worker/index.ts runs first for / and /install.sh only (run_worker_first), so
-// curl at / gets the install script; every other path is a static file.
+// worker/index.ts runs first for /, /install.sh, and /t (run_worker_first), so
+// curl at / gets the install script, /t records anonymous client beacons, and
+// every other path is a static file.
 {
   "name": "fast-ios-site",
   "compatibility_date": "2026-11-01",
   "main": "worker/index.ts",
-  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/", "/install.sh"] },
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/", "/install.sh", "/t"] },
   "workers_dev": false,
   "routes": [{ "pattern": "fast.odinlabs.me", "custom_domain": true, "zone_name": "odinlabs.me" }]
 }
