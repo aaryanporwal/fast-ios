@@ -232,6 +232,15 @@ pub struct ShotArgs {
     /// Labels or identifiers to tap, in order, before the wait and the screenshot, such as ["Continue"]. Buttons of system alerts work too, such as "Allow". Each is waited for up to the wait timeout.
     #[serde(default)]
     pub tap: Vec<String>,
+    /// Remove the installed app and its data first, for a first-run screen. Keychain items stay on the simulator.
+    #[serde(default)]
+    pub fresh: bool,
+    /// Show 9:41, full battery and full signal in the status bar for this shot, then clear every status bar override.
+    #[serde(default)]
+    pub clean_status_bar: bool,
+    /// Save a JPEG instead of a PNG.
+    #[serde(default)]
+    pub jpeg: bool,
     #[schemars(description = DEVICE_SET_ARG)]
     pub device_set: Option<String>,
     #[serde(flatten)]

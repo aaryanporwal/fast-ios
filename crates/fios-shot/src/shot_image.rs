@@ -1,7 +1,7 @@
 //! Shrinks a screenshot for agents: a full iPhone 18 Pro PNG is 1206×2622
 //! pixels, far more than a model needs to read a screen.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use fios_core::FiosError;
 
@@ -77,6 +77,30 @@ pub fn finish(png: &Path, max_width: Option<u32>, scale: Option<f64>) -> Result<
     size(png, small.width, small.height)
 }
 
+/// JPEG quality: no visible artefacts around text.
+const JPEG_QUALITY: u8 = 92;
+
+/// Writes the finished PNG as a JPEG next to it (same name, `.jpg`) and
+/// removes the PNG. Returns the new path and size.
+pub fn to_jpeg(png: &Path) -> Result<(PathBuf, Size), FiosError> {
+    let cannot = |why: String| err(format!("Cannot save the screenshot {} as a JPEG: {why}.", png.display()));
+    let bitmap = png_io::decode(&std::fs::read(png)?).ok_or_else(|| cannot("it cannot be read".into()))?;
+    let (Ok(w), Ok(h)) = (u16::try_from(bitmap.width), u16::try_from(bitmap.height)) else {
+        return Err(cannot("it is too large".into()));
+    };
+    // JPEG has no alpha; the encoder drops it (simulator screenshots are opaque).
+    let color = if bitmap.channels == 4 { jpeg_encoder::ColorType::Rgba } else { jpeg_encoder::ColorType::Rgb };
+    let mut out = Vec::new();
+    jpeg_encoder::Encoder::new(&mut out, JPEG_QUALITY)
+        .encode(&bitmap.data, w, h, color)
+        .map_err(|e| cannot(e.to_string()))?;
+    let jpeg = png.with_extension("jpg");
+    std::fs::write(&jpeg, out)?;
+    let _ = std::fs::remove_file(png);
+    let size = size(&jpeg, bitmap.width, bitmap.height)?;
+    Ok((jpeg, size))
+}
+
 fn size(png: &Path, width: u32, height: u32) -> Result<Size, FiosError> {
     let bytes = std::fs::metadata(png)?.len();
     Ok(Size { width, height, bytes })
@@ -122,6 +146,20 @@ mod tests {
         assert_eq!(png_io::dimensions(&std::fs::read(&png).unwrap()), Some((small.width, small.height)));
         let files: Vec<_> = std::fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
         assert_eq!(files, vec![std::ffi::OsString::from("s.png")], "no temp file is left behind");
+    }
+
+    #[test]
+    fn a_jpeg_replaces_the_png() {
+        let dir = tempfile::tempdir().unwrap();
+        // A name with dots, as in com.example.app-….png.
+        let png = dir.path().join("com.example.app-1.png");
+        std::fs::write(&png, half_filled(120, 260)).unwrap();
+        let (jpeg, size) = to_jpeg(&png).unwrap();
+        assert_eq!(jpeg, dir.path().join("com.example.app-1.jpg"));
+        assert!(!png.exists());
+        let bytes = std::fs::read(&jpeg).unwrap();
+        assert_eq!(&bytes[..3], [0xFF, 0xD8, 0xFF]);
+        assert_eq!((size.width, size.height, size.bytes), (120, 260, bytes.len() as u64));
     }
 
     #[test]

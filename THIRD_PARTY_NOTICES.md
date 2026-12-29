@@ -46,3 +46,9 @@ SOFTWARE.
 
 fast-ios follows simslim's launchd-store approach and copies its service
 catalog. See `THIRD_PARTY_SIMSLIM_LICENSE` in the repository root.
+
+## jpeg-encoder
+
+`fast-ios shot --jpeg` uses the Rust crate `jpeg-encoder` (MIT or Apache-2.0,
+and IJG), <https://github.com/vstroebel/jpeg-encoder>. This software is based
+in part on the work of the Independent JPEG Group.

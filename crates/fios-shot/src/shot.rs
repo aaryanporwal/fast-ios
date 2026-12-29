@@ -23,7 +23,7 @@ use fios_sim::{Log, disabled_store, learned, privacy, simctl, slimmer};
 
 use crate::output::{self, ShotResult, SimulatorRef, Timing, ms};
 use crate::shot_tree::Tap;
-use crate::{settle, shot_image, shot_runner, shot_session, shot_tree, tree_diff};
+use crate::{settle, shot_image, shot_runner, shot_session, shot_tree, status_bar, tree_diff};
 
 /// What one shot does.
 #[derive(Debug, Clone, PartialEq)]
@@ -59,6 +59,12 @@ pub struct Options {
     /// Labels or identifiers to tap, in order, before the wait and the
     /// screenshot.
     pub taps: Vec<String>,
+    /// Remove the installed app and its data first.
+    pub fresh: bool,
+    /// 9:41, full battery and signal in the status bar for this shot.
+    pub clean_status_bar: bool,
+    /// Save a JPEG instead of a PNG.
+    pub jpeg: bool,
 }
 
 impl Options {
@@ -79,6 +85,9 @@ impl Options {
             tree_diff: false,
             no_relaunch: false,
             taps: Vec::new(),
+            fresh: false,
+            clean_status_bar: false,
+            jpeg: false,
         }
     }
 
@@ -114,6 +123,9 @@ pub struct ShotInput {
     pub tree_diff: bool,
     pub no_relaunch: bool,
     pub tap: Vec<String>,
+    pub fresh: bool,
+    pub clean_status_bar: bool,
+    pub jpeg: bool,
 }
 
 /// Builds the options, checking every argument before anything runs (a
@@ -128,7 +140,10 @@ pub fn options(a: &ShotInput) -> Result<Options, FiosError> {
     o.tree_diff = a.tree_diff;
     o.no_relaunch = a.no_relaunch;
     o.taps = a.tap.clone();
-    check_taps(&o)?;
+    o.fresh = a.fresh;
+    o.clean_status_bar = a.clean_status_bar;
+    o.jpeg = a.jpeg;
+    check(&o)?;
     if let Some(w) = a.max_width {
         if w <= 0 {
             return Err(FiosError::invalid("maxWidth must be a positive number of pixels."));
@@ -155,14 +170,20 @@ pub fn options(a: &ShotInput) -> Result<Options, FiosError> {
     Ok(o)
 }
 
-/// Taps go through the XCTest runner that also reads the tree.
-pub fn check_taps(o: &Options) -> Result<(), FiosError> {
+/// Options that cannot go together. Taps go through the XCTest runner that
+/// also reads the tree.
+pub fn check(o: &Options) -> Result<(), FiosError> {
     if o.taps.iter().any(|t| t.trim().is_empty()) {
         return Err(FiosError::invalid("tap needs the label or identifier of an element."));
     }
     if !o.taps.is_empty() && !o.tree {
         return Err(FiosError::invalid(
             "tap uses the runner that reads the accessibility tree, so it cannot go with noTree (--no-tree).",
+        ));
+    }
+    if o.fresh && o.no_relaunch {
+        return Err(FiosError::invalid(
+            "fresh removes the app and installs it again, so it cannot go with noRelaunch (--no-relaunch).",
         ));
     }
     Ok(())
@@ -196,7 +217,7 @@ macro_rules! timed {
 pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<AppCacheSummary>, FiosError> {
     let start = Instant::now();
     let mut result: ShotResult<AppCacheSummary> = ShotResult::default();
-    check_taps(options)?;
+    check(options)?;
     if !options.taps.is_empty()
         && let Some(set) = simctl::device_set()
     {
@@ -234,7 +255,12 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
         result,
         "install",
         async {
-            if installed_matches(&app, &bundle_id, &udid).await? {
+            if options.fresh {
+                if app_container(&bundle_id, &udid).await?.is_some() {
+                    log("Removing the installed app and its data…");
+                    simctl::simctl(["uninstall", udid.as_str(), bundle_id.as_str()]).await?;
+                }
+            } else if installed_matches(&app, &bundle_id, &udid).await? {
                 return Ok::<bool, FiosError>(false);
             }
             let name = app.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -295,34 +321,53 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
     if options.url.is_some() && xctestrun.is_none() {
         result.url_note = Some(output::URL_NOTE_NO_RUNNER.into());
     }
-    if xctestrun.is_some() && (options.wait_text.is_some() || options.url.is_some() || !options.taps.is_empty()) {
-        // The runner accepts the link prompt, taps and waits for the text, then
-        // reads the tree; the screenshot follows once the screen settles.
-        tree.read(&mut result, &mut root_width, options.wait_text.as_deref(), options.url.is_some()).await;
-        let s = timed!(
-            result,
-            "stableScreen",
-            settle::stable_screenshot(&udid, &png, Duration::from_secs(5), 3, device_set.as_deref()).await
-        )?;
-        result.apply(&s);
-    } else {
-        if options.wait_text.is_some() && result.tree_status != "skipped" {
-            let note = result.tree_note.take().unwrap_or_default();
-            result.tree_note = Some(note + output::TREE_NOTE_WAIT_TEXT_NEEDS_TREE);
-        }
-        let s = timed!(
-            result,
-            "stableScreen",
-            settle::stable_screenshot(&udid, &png, options.timeout, 3, device_set.as_deref()).await
-        )?;
-        result.apply(&s);
-        tree.read(&mut result, &mut root_width, None, false).await;
+    if options.clean_status_bar {
+        timed!(result, "statusBar", status_bar::clean(&udid).await)?;
     }
+    let captured: Result<(), FiosError> = async {
+        if xctestrun.is_some() && (options.wait_text.is_some() || options.url.is_some() || !options.taps.is_empty()) {
+            // The runner accepts the link prompt, taps and waits for the text, then
+            // reads the tree; the screenshot follows once the screen settles.
+            tree.read(&mut result, &mut root_width, options.wait_text.as_deref(), options.url.is_some()).await;
+            let s = timed!(
+                result,
+                "stableScreen",
+                settle::stable_screenshot(&udid, &png, Duration::from_secs(5), 3, device_set.as_deref()).await
+            )?;
+            result.apply(&s);
+        } else {
+            if options.wait_text.is_some() && result.tree_status != "skipped" {
+                let note = result.tree_note.take().unwrap_or_default();
+                result.tree_note = Some(note + output::TREE_NOTE_WAIT_TEXT_NEEDS_TREE);
+            }
+            let s = timed!(
+                result,
+                "stableScreen",
+                settle::stable_screenshot(&udid, &png, options.timeout, 3, device_set.as_deref()).await
+            )?;
+            result.apply(&s);
+            tree.read(&mut result, &mut root_width, None, false).await;
+        }
+        Ok(())
+    }
+    .await;
+    // Give the real status bar back, also when the shot failed.
+    if options.clean_status_bar
+        && let Err(e) = status_bar::clear(&udid).await
+    {
+        log(&format!("The status bar still shows 9:41 ({e}). To reset it: xcrun simctl status_bar {udid} clear"));
+    }
+    captured?;
     // A tap that never ran (no runner, or it failed) is reported, not lost.
     if result.taps.is_empty() {
         result.taps = options.taps.iter().map(|t| not_run(t)).collect();
     }
-    let image = timed!(result, "resize", shot_image::finish(&png, options.max_width, options.scale))?;
+    let mut image = timed!(result, "resize", shot_image::finish(&png, options.max_width, options.scale))?;
+    if options.jpeg {
+        let (jpeg, size) = timed!(result, "jpeg", shot_image::to_jpeg(&png))?;
+        result.screenshot = jpeg.to_string_lossy().into_owned();
+        image = size;
+    }
     result.screenshot_width = image.width;
     result.screenshot_height = image.height;
     result.screenshot_bytes = image.bytes;
@@ -472,12 +517,14 @@ pub async fn pick_simulator(
 /// built one. `simctl install` copies the bundle verbatim and keeps
 /// modification dates, so a rebuilt app always differs.
 pub async fn installed_matches(app: &Path, bundle_id: &str, udid: &str) -> Result<bool, FiosError> {
-    let container = simctl::simctl_unchecked(["get_app_container", udid, bundle_id, "app"]).await?;
-    if container.status != 0 {
-        return Ok(false);
-    }
-    let installed = PathBuf::from(container.text().trim());
+    let Some(installed) = app_container(bundle_id, udid).await? else { return Ok(false) };
     Ok(fingerprint(app) == fingerprint(&installed))
+}
+
+/// Where the app is installed on the simulator, None when it is not.
+async fn app_container(bundle_id: &str, udid: &str) -> Result<Option<PathBuf>, FiosError> {
+    let container = simctl::simctl_unchecked(["get_app_container", udid, bundle_id, "app"]).await?;
+    Ok((container.status == 0).then(|| PathBuf::from(container.text().trim())))
 }
 
 /// Relative path ("/Info.plist") -> "size@mtime" of every regular file in

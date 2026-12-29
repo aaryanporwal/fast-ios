@@ -3310,6 +3310,18 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "cleanStatusBar": {
+            "description": "Show 9:41, full battery and full signal in the status bar for this shot, then clear every status bar override.",
+            "type": "boolean"
+          },
+          "fresh": {
+            "description": "Remove the installed app and its data first, for a first-run screen. Keychain items stay on the simulator.",
+            "type": "boolean"
+          },
+          "jpeg": {
+            "description": "Save a JPEG instead of a PNG.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3384,7 +3396,7 @@
             "type": "boolean"
           },
           "screenshot": {
-            "description": "PNG path.",
+            "description": "Path of the PNG, or of the JPEG with jpeg.",
             "type": "string"
           },
           "screenshotBytes": {

@@ -420,6 +420,15 @@ pub struct ShotParams {
     /// Labels or identifiers to tap, in order, before the screenshot.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tap: Vec<String>,
+    /// Remove the installed app and its data first.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub fresh: bool,
+    /// 9:41, full battery and signal in the status bar for this shot.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub clean_status_bar: bool,
+    /// Save a JPEG instead of a PNG.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub jpeg: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_set: Option<String>,
     /// The app cache: what to build on a miss, and the fingerprint.
