@@ -73,6 +73,9 @@ fn build() -> Vec<ToolSpec> {
         ("grant", Array),
         ("noRelaunch", Boolean),
         ("tap", Array),
+        ("fresh", Boolean),
+        ("cleanStatusBar", Boolean),
+        ("jpeg", Boolean),
         ds,
     ];
     shot_args.extend(CACHE_ARGS);

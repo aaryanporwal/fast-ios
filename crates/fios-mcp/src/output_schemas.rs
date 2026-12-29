@@ -637,7 +637,7 @@ pub fn shot() -> Value {
                     &["target", "tapped"],
                 )),
             ),
-            ("screenshot", string_d("PNG path.")),
+            ("screenshot", string_d("Path of the PNG, or of the JPEG with jpeg.")),
             ("screenshotBytes", integer()),
             ("screenshotWidth", integer()),
             ("screenshotHeight", integer()),

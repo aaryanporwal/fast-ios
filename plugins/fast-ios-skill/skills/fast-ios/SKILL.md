@@ -182,6 +182,9 @@ too. Check `taps` in the result: after a tap that failed, the rest are skipped.
 fast-ios shot --app path/to/.app --udid "$UDID" --no-relaunch --tap Continue --wait "Welcome" --max-width 400 --json
 ```
 
+For a clean picture (store page, README), add `--fresh` (removes the app and
+its data first), `--clean-status-bar` (9:41, full battery) and `--jpeg`.
+
 `--grant` (also on `run`) answers these prompts in advance: photos,
 photos-add, contacts, contacts-limited, calendar, reminders, location,
 location-always, microphone, media-library, motion, siri, or all.

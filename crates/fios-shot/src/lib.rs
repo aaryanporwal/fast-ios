@@ -110,6 +110,7 @@ pub mod shot_runner;
 pub mod shot_runner_templates;
 pub mod shot_session;
 pub mod shot_tree;
+pub mod status_bar;
 pub mod timed_process;
 pub mod tree_diff;
 

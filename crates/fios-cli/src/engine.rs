@@ -1145,6 +1145,9 @@ pub struct ShotOptions {
     pub timeout_ms: Option<i64>,
     pub no_relaunch: bool,
     pub taps: Vec<String>,
+    pub fresh: bool,
+    pub clean_status_bar: bool,
+    pub jpeg: bool,
 }
 
 impl ShotOptions {
@@ -1162,6 +1165,9 @@ impl ShotOptions {
         o.cache = self.cache.engine();
         o.no_relaunch = self.no_relaunch;
         o.taps = self.taps.clone();
+        o.fresh = self.fresh;
+        o.clean_status_bar = self.clean_status_bar;
+        o.jpeg = self.jpeg;
         if let Some(w) = &self.wait {
             o.set_wait(w);
         }

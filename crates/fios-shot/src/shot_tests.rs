@@ -169,6 +169,55 @@ async fn a_shot_installs_launches_and_photographs_the_app() {
 }
 
 #[tokio::test]
+async fn a_clean_shot_reinstalls_dresses_the_status_bar_and_saves_a_jpeg() {
+    let _g = SERIAL.lock().await;
+    ready();
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("Sample.app");
+    copy_keeping_dates(&fixture(), &app);
+    let sim = fake(Some(app.clone()));
+    let udid = sim.add_device("iPhone 18 Pro", "Booted");
+    let mut o = Options::new(app.to_string_lossy(), dir.path().join("shots"));
+    o.udid = Some(udid.clone());
+    o.tree = false;
+    (o.fresh, o.clean_status_bar, o.jpeg) = (true, true, true);
+    let r = sim.run(run(&o)).await.unwrap();
+    assert!(r.installed, "the same build is installed again");
+    assert!(r.screenshot.ends_with(".jpg"));
+    assert_eq!(std::fs::metadata(&r.screenshot).unwrap().len(), r.screenshot_bytes);
+    let calls = sim.calls();
+    let at = |first: &str, has: &str| {
+        calls
+            .iter()
+            .position(|c| c.first().is_some_and(|a| a == first) && c.iter().any(|a| a == has))
+            .unwrap_or_else(|| panic!("no {first} {has} in {calls:?}"))
+    };
+    assert!(at("uninstall", "dev.fastios.sample") < at("install", &udid));
+    assert!(at("install", &udid) < at("launch", &udid));
+    let shot = at("io", "screenshot");
+    assert!(at("status_bar", "9:41") < shot && shot < at("status_bar", "clear"));
+
+    o.no_relaunch = true;
+    assert!(sim.run(run(&o)).await.unwrap_err().to_string().contains("--no-relaunch"));
+}
+
+#[tokio::test]
+async fn the_status_bar_is_cleared_when_the_shot_fails() {
+    let _g = SERIAL.lock().await;
+    ready();
+    let dir = tempfile::tempdir().unwrap();
+    let sim = FakeSim::new();
+    sim.on(&["io"], |_| (1, "no display".into()));
+    let udid = sim.add_device("iPhone 18 Pro", "Booted");
+    let mut o = Options::new(fixture().to_string_lossy(), dir.path().join("shots"));
+    o.udid = Some(udid);
+    o.tree = false;
+    o.clean_status_bar = true;
+    assert!(sim.run(run(&o)).await.is_err());
+    assert_eq!(sim.calls().last().unwrap().last().unwrap(), "clear");
+}
+
+#[tokio::test]
 async fn taps_in_a_custom_device_set_are_refused_before_anything_runs() {
     let _g = SERIAL.lock().await;
     ready();
