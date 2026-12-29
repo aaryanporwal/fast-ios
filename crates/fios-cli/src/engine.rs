@@ -1143,6 +1143,8 @@ pub struct ShotOptions {
     pub cache: CacheRequest,
     pub wait: Option<String>,
     pub timeout_ms: Option<i64>,
+    pub no_relaunch: bool,
+    pub taps: Vec<String>,
 }
 
 impl ShotOptions {
@@ -1158,6 +1160,8 @@ impl ShotOptions {
         o.scale = self.scale;
         o.grant = self.grant.clone();
         o.cache = self.cache.engine();
+        o.no_relaunch = self.no_relaunch;
+        o.taps = self.taps.clone();
         if let Some(w) = &self.wait {
             o.set_wait(w);
         }

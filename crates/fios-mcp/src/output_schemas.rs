@@ -453,7 +453,14 @@ fn lease_without_savings() -> Value {
             ("deviceSet", nullable("string")),
             ("runtime", nullable("string")),
             ("deviceType", nullable("string")),
-            ("profile", nullable("string")),
+            (
+                "profile",
+                nullable_d(
+                    "string",
+                    "Name of the light set: \"full\" is every optional service off, not a full simulator (see light).",
+                ),
+            ),
+            ("light", nullable_d("boolean", "The simulator runs light.")),
             ("source", nullable_d("string", "reused-booted, booted-shut-down or created")),
             ("owner", nullable("string")),
             ("ownerPid", nullable("integer")),
@@ -618,6 +625,18 @@ pub fn shot() -> Value {
             ("url", nullable("string")),
             ("openPromptAccepted", nullable_d("boolean", "Whether an \"Open in …?\" prompt appeared and was tapped.")),
             ("urlNote", nullable("string")),
+            (
+                "taps",
+                array(object(
+                    &[
+                        ("target", string()),
+                        ("tapped", boolean()),
+                        ("place", nullable_d("string", "app, or system for a system alert's button.")),
+                        ("note", nullable_d("string", "Why it was not tapped.")),
+                    ],
+                    &["target", "tapped"],
+                )),
+            ),
             ("screenshot", string_d("PNG path.")),
             ("screenshotBytes", integer()),
             ("screenshotWidth", integer()),

@@ -193,6 +193,8 @@ pub(crate) fn shot(a: ShotArgs, device_set: Option<String>) -> Result<Request> {
         grant: a.grant.clone(),
         cache: cache_input(&a.cache),
         tree_diff: false,
+        no_relaunch: a.no_relaunch,
+        tap: a.tap.clone(),
     };
     fios_shot::shot::options(&input)?;
     // A number is the settle timeout; anything else is text to wait for.
@@ -216,6 +218,8 @@ pub(crate) fn shot(a: ShotArgs, device_set: Option<String>) -> Result<Request> {
         max_width: a.max_width,
         scale: a.scale,
         grant: a.grant,
+        no_relaunch: a.no_relaunch,
+        tap: a.tap,
         device_set,
         cache: cache_params(&a.cache),
     }))

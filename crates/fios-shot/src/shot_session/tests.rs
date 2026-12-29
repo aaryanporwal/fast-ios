@@ -70,11 +70,14 @@ fn requests_are_compact_sorted_json() {
         wait_text: String::new(),
         timeout: 6.0,
         accept_open: false,
+        taps: vec![],
     };
     assert_eq!(
         fios_core::json::to_string(&r).unwrap(),
         r#"{"acceptOpen":false,"bundleId":"com.example.app","out":"/t/out-1.json","timeout":6,"waitText":""}"#
     );
+    let r = Request { taps: vec!["Continue".into()], ..r };
+    assert!(fios_core::json::to_string(&r).unwrap().contains(r#""taps":["Continue"]"#));
 }
 
 #[test]
@@ -91,7 +94,8 @@ fn detached_command_wraps_and_unwraps() {
 #[tokio::test]
 async fn reading_without_a_session_fails_clearly() {
     let root = tempfile::tempdir().unwrap();
-    let e = with_dirs(dirs_in(root.path()), read("NOPE", "b", None, false, Duration::from_secs(1))).await.unwrap_err();
+    let e =
+        with_dirs(dirs_in(root.path()), read("NOPE", "b", None, false, &[], Duration::from_secs(1))).await.unwrap_err();
     assert_eq!(e.to_string(), "No accessibility session is running for NOPE.");
     assert_eq!(e.code(), "internal");
 }
@@ -146,8 +150,9 @@ while [ ! -e "$dir/stop" ] && [ $i -lt 600 ]; do
     case "$bundle" in
       hang) continue ;;
       crash) printf '{"error":"boom"}' > "$out.partial" ;;
-      *) printf '{"appState":4,"root":{"frame":[0,0,402,874],"label":"%s","type":"Application"},"waitTextFound":%s}' \
-           "$bundle" "$( [ -n "$wait" ] && echo true || echo false )" > "$out.partial" ;;
+      *) printf '{"appState":4,"root":{"frame":[0,0,402,874],"label":"%s","type":"Application"},"taps":%s,"waitTextFound":%s}' \
+           "$bundle" "$( grep -q '"taps"' "$req" && echo '[{"place":"app","tapped":true,"target":"Go"},{"note":"no","tapped":false,"target":"Next"}]' || echo '[]' )" \
+           "$( [ -n "$wait" ] && echo true || echo false )" > "$out.partial" ;;
     esac
     mv "$out.partial" "$out"
     rm -f "$req"
@@ -211,12 +216,17 @@ async fn a_session_starts_once_serves_reads_and_stops() {
         let started = info(&folder("U1")).unwrap();
         assert_eq!(started.xctestrun, "/c/r.xctestrun");
 
-        let out = read("U1", "com.example.app", Some("Hi"), true, Duration::from_secs(6)).await.unwrap();
+        let out = read("U1", "com.example.app", Some("Hi"), true, &[], Duration::from_secs(6)).await.unwrap();
         assert_eq!(out.root.label.as_deref(), Some("com.example.app"));
         assert_eq!(out.wait_text_found, Some(true));
-        let out = read("U1", "other.app", None, false, Duration::from_secs(6)).await.unwrap();
+        let out = read("U1", "other.app", None, false, &[], Duration::from_secs(6)).await.unwrap();
         assert_eq!(out.wait_text_found, Some(false));
-        let e = read("U1", "crash", None, false, Duration::from_secs(6)).await.unwrap_err();
+        assert!(out.taps.is_empty());
+        let taps = ["Go".to_string(), "Next".to_string()];
+        let out = read("U1", "other.app", None, false, &taps, Duration::from_secs(6)).await.unwrap();
+        assert_eq!((out.taps[0].tapped, out.taps[0].place.as_deref()), (true, Some("app")));
+        assert_eq!((out.taps[1].tapped, out.taps[1].note.as_deref()), (false, Some("no")));
+        let e = read("U1", "crash", None, false, &[], Duration::from_secs(6)).await.unwrap_err();
         assert_eq!(e.to_string(), "The accessibility runner failed: boom");
         let leftovers: Vec<String> = std::fs::read_dir(folder("U1"))
             .unwrap()
@@ -257,11 +267,11 @@ async fn a_session_that_does_not_answer_is_stopped() {
         let started = info(&folder("U2")).unwrap();
         // Virtual time: the 30 s grace passes at once.
         tokio::time::pause();
-        let e = read("U2", "hang", None, false, Duration::ZERO).await.unwrap_err();
+        let e = read("U2", "hang", None, false, &[], Duration::ZERO).await.unwrap_err();
         tokio::time::resume();
         assert_eq!(e.to_string(), "The accessibility session did not answer in time; it was stopped.");
         assert!(wait_until(|| !is_running(&started)).await);
-        let e = read("U2", "x", None, false, Duration::from_secs(1)).await.unwrap_err();
+        let e = read("U2", "x", None, false, &[], Duration::from_secs(1)).await.unwrap_err();
         assert_eq!(e.to_string(), "No accessibility session is running for U2.");
     };
     with_dirs(dirs_in(root.path()), shell::with_spawner(f, run)).await;

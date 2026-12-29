@@ -2216,7 +2216,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "Name of the light set: \"full\" is every optional service off, not a full simulator (see light)."
           },
           "queuePosition": {
             "type": [
@@ -2463,6 +2464,13 @@
           },
           "waitedSeconds": {
             "type": "number"
+          },
+          "light": {
+            "description": "The simulator runs light.",
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "required": [
@@ -3217,7 +3225,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "For a screenshot of an app in a lane, use lane_shot (about 0.1 s) and lane_tree; use shot on a whole simulator from run or lease. Read first: the accessibility tree works only for simulators in the default device set (xcodebuild cannot see a custom set, so with deviceSet the result has a screenshot and treeStatus \"unavailable\"). Visual proof of a UI change in one call: uses the given simulator, else a running light one, else starts a stopped iPhone light; installs the app only if the build changed; relaunches it; opens url (and taps Open on iOS's \"Open in …?\" prompt); waits for the screen to settle (default at most 6 s; a spinner or other animation in under 1% of the screen is ignored, see screenStability) or for wait text; returns the PNG path, the accessibility tree as text (type, label, id, value, frame in points) and step timings. The tree takes 10 to 25 s (XCTest via xcodebuild); noTree=true skips it.",
+      "description": "For a screenshot of an app in a lane, use lane_shot (about 0.1 s) and lane_tree; use shot on a whole simulator from run or lease. Read first: the accessibility tree works only for simulators in the default device set (xcodebuild cannot see a custom set, so with deviceSet the result has a screenshot and treeStatus \"unavailable\"). Visual proof of a UI change in one call: uses the given simulator, else a running light one, else starts a stopped iPhone light; installs the app only if the build changed; relaunches it (noRelaunch=true keeps a running app as it is); opens url (and taps Open on iOS's \"Open in …?\" prompt); taps each label or identifier in tap, system alerts included (check taps in the result); waits for the screen to settle (default at most 6 s; a spinner or other animation in under 1% of the screen is ignored, see screenStability) or for wait text; returns the PNG path, the accessibility tree as text (type, label, id, value, frame in points) and step timings. The tree takes 10 to 25 s (XCTest via xcodebuild); noTree=true skips it.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -3291,6 +3299,17 @@
           "wait": {
             "description": "Seconds to wait for the screen to settle (default 6), or a text to wait for in a label or identifier (default 20 s).",
             "type": "string"
+          },
+          "noRelaunch": {
+            "description": "Leave a running app as it is instead of restarting it, so the shot shows the state it is in. An app that is not running is launched. A new build is still installed, which ends the old one.",
+            "type": "boolean"
+          },
+          "tap": {
+            "description": "Labels or identifiers to tap, in order, before the wait and the screenshot, such as [\"Continue\"]. Buttons of system alerts work too, such as \"Allow\". Each is waited for up to the wait timeout.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -3494,6 +3513,39 @@
               "boolean",
               "null"
             ]
+          },
+          "taps": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "note": {
+                  "description": "Why it was not tapped.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "description": "app, or system for a system alert's button.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tapped": {
+                  "type": "boolean"
+                },
+                "target": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target",
+                "tapped"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "required": [

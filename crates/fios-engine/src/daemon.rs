@@ -776,6 +776,8 @@ impl Engine for FiosEngine {
             grant: p.grant.clone(),
             cache: cache_input(&p.cache),
             tree_diff: false,
+            no_relaunch: p.no_relaunch,
+            tap: p.tap.clone(),
         };
         let options = fios_shot::shot::options(&input)?;
         let lines = Mutex::new(Vec::<String>::new());

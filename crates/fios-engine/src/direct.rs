@@ -323,6 +323,8 @@ impl ToolBackend for DirectBackend {
             grant: args.grant,
             cache: cache_input(args.cache),
             tree_diff: false,
+            no_relaunch: args.no_relaunch,
+            tap: args.tap,
         };
         let lines = Mutex::new(Vec::<String>::new());
         let log = |l: &str| {

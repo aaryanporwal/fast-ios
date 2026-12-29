@@ -414,6 +414,12 @@ pub struct ShotParams {
     /// Permissions granted before launch (`simctl privacy grant`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub grant: Vec<String>,
+    /// Leave a running app as it is instead of restarting it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub no_relaunch: bool,
+    /// Labels or identifiers to tap, in order, before the screenshot.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tap: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_set: Option<String>,
     /// The app cache: what to build on a miss, and the fingerprint.

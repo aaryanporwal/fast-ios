@@ -45,6 +45,8 @@ pub async fn run(ctx: &Ctx, p: &args::Parsed) -> Result<i32> {
         url: p.value("--url"),
         tree: !p.has("--no-tree"),
         session: !p.has("--no-session"),
+        no_relaunch: p.has("--no-relaunch"),
+        taps: p.values("--tap"),
         app,
         ..Default::default()
     };
@@ -110,6 +112,13 @@ pub fn result_lines(r: &Value, custom_set: bool) -> Vec<String> {
     };
     let installed = if boolean(r, "installed") == Some(true) { ", installed" } else { "" };
     out.push(format!("App: {} on {sim}{installed}", s(r, "bundleId")));
+    for tap in arr(r, "taps") {
+        out.push(match (boolean(tap, "tapped"), s(tap, "place")) {
+            (Some(true), "system") => format!("Tapped \"{}\" in a system alert", s(tap, "target")),
+            (Some(true), _) => format!("Tapped \"{}\"", s(tap, "target")),
+            _ => format!("Did not tap \"{}\": {}", s(tap, "target"), s(tap, "note")),
+        });
+    }
     if let Some(found) = boolean(r, "waitTextFound") {
         out.push(format!(
             "Wait text \"{}\": {}",
@@ -158,5 +167,15 @@ mod tests {
                 "Timings: launch 5 ms; total 9 ms",
             ]
         );
+        let mut r = r;
+        r["taps"] = serde_json::json!([
+            {"target": "Allow", "tapped": true, "place": "system"},
+            {"target": "Continue", "tapped": true, "place": "app"},
+            {"target": "Done", "tapped": false, "note": "nothing appeared"}
+        ]);
+        let lines = result_lines(&r, false);
+        assert!(lines.contains(&"Tapped \"Allow\" in a system alert".to_string()));
+        assert!(lines.contains(&"Tapped \"Continue\"".to_string()));
+        assert!(lines.contains(&"Did not tap \"Done\": nothing appeared".to_string()));
     }
 }
