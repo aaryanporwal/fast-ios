@@ -11,6 +11,8 @@ bun run test
 bunx wrangler dev
 ```
 
+Local `wrangler dev` requests do **not** send events to production PostHog unless `POSTHOG_HOST` is explicitly overridden.
+
 ## Deploy
 
 Cloudflare Workers Builds deploys `site/` automatically on every push to `main` that changes `site/*`. To deploy by hand:
@@ -27,43 +29,90 @@ Use plain query parameters on `https://fast.odinlabs.me/` — no redirects, shor
 - Validation: lowercase ASCII letters, digits, and single internal hyphens (`^[a-z0-9]+(?:-[a-z0-9]+)*$`), max 40 characters. Anything else is ignored.
 - Behavior:
   - Opening `/?ref=<ref>` updates both displayed and copyable `curl` commands on the page to `curl -fsSL 'https://fast.odinlabs.me/?ref=<ref>' | bash` (single-quoted for zsh) and stores `<ref>` in `sessionStorage` for that tab.
-  - `curl` / `wget` requests to `/?ref=<ref>` (or `/install.sh?ref=<ref>`) still receive `install.sh` directly.
+  - `curl` / `wget` requests to `/?ref=<ref>` (or `/install.sh?ref=<ref>`) receive `install.sh` directly, stamped with the validated `ref` and a fresh random `installId`.
+  - On a fresh Mac install (when analytics is not opted out and `analytics.json` does not already exist), `install.sh` saves `installId`, `installRef`, and `installSource: "curl"` to `~/Library/Application Support/fast-ios/analytics.json`. Subsequent CLI, MCP, and menu-bar app events use that `installId` as their PostHog `distinct_id` and attach `install_ref` and `install_source`.
   - Client events (`dmg`, `brew_copy`, `curl_copy`) are sent via same-origin `navigator.sendBeacon` to `POST /t`; the DMG link stays a direct link to GitHub Releases.
 
-## Workers Analytics Engine dataset
+## PostHog (EU) events
 
-Events are written to the `fast_ios_site_events` dataset (binding `SITE_EVENTS` in `wrangler.jsonc`), which Cloudflare creates automatically on the first write (included on the Workers Free plan: 100k writes/day, 10k reads/day).
+The Worker sends anonymous, personless events (`$process_person_profile: false`, `$geoip_disable: true`) server-side to the same PostHog EU project used by `crates/fios-analytics`:
 
-| Field | Value |
-| --- | --- |
-| `blob1` | Event: `view`, `script`, `dmg`, `brew_copy`, or `curl_copy` |
-| `blob2` | Validated `ref`, or `direct` when absent/invalid |
-| `double1` | `1` |
-| `index1` | Same as `blob2` (sampling key) |
+| Event | When | Key properties |
+| --- | --- | --- |
+| `site_view` | Browser `GET /` (200 or 304, skipping link-preview bots/crawlers) | `ref`, `source: "site"` |
+| `site_curl_copy` | Click **Copy** on either curl command (`POST /t?e=curl_copy`) | `ref`, `source: "site"` |
+| `site_brew_copy` | Click **Copy** on the Homebrew command (`POST /t?e=brew_copy`) | `ref`, `source: "site"` |
+| `site_dmg_click` | Click **Download the DMG** (`POST /t?e=dmg`) | `ref`, `source: "site"` |
+| `site_script_fetch` | `curl`/`wget` `GET /` or `GET /install.sh` | `ref`, `install_ref` (when valid), `source: "site"`, `distinct_id = installId` |
+| `cli_command`, `mcp_tool`, `app_*` | Existing app/CLI/MCP events (`crates/fios-analytics`) | `install_ref`, `install_source` (`curl` / `brew` / `dmg`), `distinct_id = installId` |
 
-`view` counts repeat visits too, and skips known link-preview bots and crawlers by user agent (checked, never stored).
+**How the funnel joins:**
+- **Site engagement (`site_view` → copy / DMG click → `site_script_fetch`):** joined by `ref` (aggregate per post; no cookies or URL tokens in the curl command).
+- **Install → usage → 7-day retention (`site_script_fetch` → first app/CLI/MCP event → active 7+ days later):** joined per Mac by the shared anonymous `distinct_id` (`installId`) **and** tagged with `install_ref`.
+- **DMG and Homebrew:** counted to the click (`site_dmg_click`, `site_brew_copy`); fresh installs record `install_source: "dmg"` or `"brew"` on app/CLI/MCP events without redirects or prompts.
 
-### Querying per-ref counts
+### PostHog Funnel UI (install → active use)
 
-Create a Cloudflare API token with **Account → Account Analytics → Read** permission, then query the Workers Analytics Engine SQL API:
+In PostHog EU (**Product analytics → + New insight → Funnels**):
 
-```bash
-curl -sS "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/analytics_engine/sql" \
-  -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-  --data "
+1. **Step 1:** `site_script_fetch`
+2. **Step 2:** `cli_command` (or create a PostHog Action matching `source IN ('cli', 'mcp', 'app')` to include menu-bar and MCP usage)
+3. **Step 3 (optional):** same event/action with conversion window set to **14 days** (or use **Retention** filtered by `install_ref = x-fastios-1229`)
+4. **Breakdown by:** `ref` (on Step 1) or `install_ref`
+
+### HogQL SQL Insight (full per-post funnel table)
+
+In PostHog EU (**SQL / HogQL → New SQL insight**):
+
+```sql
+WITH
+  site AS (
+    SELECT
+      properties.ref AS ref,
+      countIf(event = 'site_view') AS views,
+      countIf(event = 'site_curl_copy') AS curl_copies,
+      countIf(event = 'site_brew_copy') AS brew_copies,
+      countIf(event = 'site_dmg_click') AS dmg_clicks,
+      countIf(event = 'site_script_fetch') AS script_fetches
+    FROM events
+    WHERE event IN (
+      'site_view', 'site_curl_copy', 'site_brew_copy', 'site_dmg_click', 'site_script_fetch'
+    )
+      AND timestamp >= now() - INTERVAL 30 DAY
+    GROUP BY ref
+  ),
+  macs AS (
+    SELECT
+      coalesce(nullIf(properties.install_ref, ''), 'direct') AS ref,
+      distinct_id,
+      min(timestamp) AS first_seen,
+      max(timestamp) AS last_seen
+    FROM events
+    WHERE properties.source IN ('cli', 'mcp', 'app')
+      AND timestamp >= now() - INTERVAL 90 DAY
+    GROUP BY ref, distinct_id
+  ),
+  mac_summary AS (
+    SELECT
+      ref,
+      countIf(first_seen >= now() - INTERVAL 30 DAY) AS installed_macs,
+      countIf(
+        first_seen >= now() - INTERVAL 30 DAY
+        AND last_seen >= first_seen + INTERVAL 7 DAY
+      ) AS active_7d_macs
+    FROM macs
+    GROUP BY ref
+  )
 SELECT
-  blob2 AS ref,
-  sumIf(_sample_interval, blob1 = 'view') AS views,
-  sumIf(_sample_interval, blob1 = 'curl_copy') AS curl_copies,
-  sumIf(_sample_interval, blob1 = 'script') AS script_fetches,
-  sumIf(_sample_interval, blob1 = 'brew_copy') AS brew_copies,
-  sumIf(_sample_interval, blob1 = 'dmg') AS dmg_clicks
-FROM fast_ios_site_events
-WHERE timestamp >= NOW() - INTERVAL '30' DAY
-GROUP BY ref
-ORDER BY script_fetches DESC, views DESC
-FORMAT TabSeparatedWithNames
-"
+  coalesce(site.ref, mac_summary.ref) AS ref,
+  coalesce(site.views, 0) AS views,
+  coalesce(site.curl_copies, 0) AS curl_copies,
+  coalesce(site.brew_copies, 0) AS brew_copies,
+  coalesce(site.dmg_clicks, 0) AS dmg_clicks,
+  coalesce(site.script_fetches, 0) AS script_fetches,
+  coalesce(mac_summary.installed_macs, 0) AS installed_macs,
+  coalesce(mac_summary.active_7d_macs, 0) AS active_7d_macs
+FROM site
+FULL OUTER JOIN mac_summary ON site.ref = mac_summary.ref
+ORDER BY installed_macs DESC, script_fetches DESC, views DESC
 ```
-
-Remove `FORMAT TabSeparatedWithNames` for JSON output.

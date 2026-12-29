@@ -11,9 +11,6 @@
   "compatibility_date": "2026-11-01",
   "main": "worker/index.ts",
   "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/", "/install.sh", "/t"] },
-  "analytics_engine_datasets": [
-    { "binding": "SITE_EVENTS", "dataset": "fast_ios_site_events" }
-  ],
   "workers_dev": false,
   "routes": [{ "pattern": "fast.odinlabs.me", "custom_domain": true, "zone_name": "odinlabs.me" }]
 }
