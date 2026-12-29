@@ -41,6 +41,8 @@ Events are written to the `fast_ios_site_events` dataset (binding `SITE_EVENTS` 
 | `double1` | `1` |
 | `index1` | Same as `blob2` (sampling key) |
 
+`view` counts repeat visits too, and skips known link-preview bots and crawlers by user agent (checked, never stored).
+
 ### Querying per-ref counts
 
 Create a Cloudflare API token with **Account → Account Analytics → Read** permission, then query the Workers Analytics Engine SQL API:

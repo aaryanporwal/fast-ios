@@ -19,6 +19,9 @@ export interface Env {
 }
 
 const SCRIPT_CLIENT = /^(curl|wget)\//i
+// Link-preview fetchers and crawlers, which would otherwise count as views of
+// the post they unfurl. Cubot is a phone brand, not a bot.
+const BOT = /(?<!cu)bot\b|crawler|spider|facebookexternalhit|meta-externalagent|^whatsapp\/|slack-imgproxy|skypeuripreview|embedly|iframely|mastodon\/|bluesky cardyb/i
 const REF_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const MAX_REF_LEN = 40
 const DIRECT_REF = 'direct'
@@ -117,9 +120,11 @@ export default {
     }
 
     const response = await env.ASSETS.fetch(request)
-    if (url.pathname === '/' && request.method === 'GET' && response.status === 200) {
-      record(env, 'view', ref)
-      if (ref) return rewriteInstallCmd(response, ref)
+    if (url.pathname === '/' && request.method === 'GET') {
+      // 304 is a returning visitor whose browser revalidated its cached page.
+      const served = response.status === 200 || response.status === 304
+      if (served && !BOT.test(agent)) record(env, 'view', ref)
+      if (ref && response.status === 200) return rewriteInstallCmd(response, ref)
     }
     return response
   },

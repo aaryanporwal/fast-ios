@@ -128,6 +128,54 @@ describe('worker fetch', () => {
     assert.deepEqual(points, [{ blobs: ['view', 'direct'], doubles: [1], indexes: ['direct'] }])
   })
 
+  it('counts a returning visitor whose page revalidates with 304', async () => {
+    const { env, points } = makeEnv()
+    env.ASSETS.fetch = async () => new Response(null, { status: 304 })
+    const res = await worker.fetch(
+      new Request('https://fast.odinlabs.me/', {
+        headers: { 'user-agent': 'Mozilla/5.0', 'if-none-match': '"abc"' },
+      }),
+      env,
+    )
+    assert.equal(res.status, 304)
+    assert.deepEqual(points, [{ blobs: ['view', 'direct'], doubles: [1], indexes: ['direct'] }])
+  })
+
+  it('serves link-preview bots the page without counting a view', async () => {
+    for (const ua of [
+      'Twitterbot/1.0',
+      'LinkedInBot/1.0 (compatible; Mozilla/5.0; Apache-HttpClient +http://www.linkedin.com)',
+      'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)',
+      'facebookexternalhit/1.1',
+      'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)',
+      'WhatsApp/2.23.20.0',
+    ]) {
+      const { env, points } = makeEnv()
+      const res = await worker.fetch(
+        new Request('https://fast.odinlabs.me/?ref=x-fastios-1229', { headers: { 'user-agent': ua } }),
+        env,
+      )
+      assert.equal(res.status, 200)
+      assert.match(await res.text(), /ref=x-fastios-1229/)
+      assert.equal(points.length, 0, `expected ${ua} not to count`)
+    }
+  })
+
+  it('still counts people in in-app browsers and on Cubot phones', async () => {
+    for (const ua of [
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Twitter for iPhone/10.50',
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 [LinkedInApp]/9.30',
+      'Mozilla/5.0 (Linux; Android 13; CUBOT NOTE 30) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36',
+    ]) {
+      const { env, points } = makeEnv()
+      await worker.fetch(
+        new Request('https://fast.odinlabs.me/?ref=x-fastios-1229', { headers: { 'user-agent': ua } }),
+        env,
+      )
+      assert.equal(points.length, 1, `expected ${ua} to count`)
+    }
+  })
+
   it('serves install.sh to curl and wget with ref param and logs script', async () => {
     for (const ua of ['curl/8.7.1', 'Wget/1.21.4']) {
       const { env, points } = makeEnv()
