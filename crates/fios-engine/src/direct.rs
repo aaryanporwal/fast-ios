@@ -325,6 +325,9 @@ impl ToolBackend for DirectBackend {
             tree_diff: false,
             no_relaunch: args.no_relaunch,
             tap: args.tap,
+            fresh: args.fresh,
+            clean_status_bar: args.clean_status_bar,
+            jpeg: args.jpeg,
         };
         let lines = Mutex::new(Vec::<String>::new());
         let log = |l: &str| {

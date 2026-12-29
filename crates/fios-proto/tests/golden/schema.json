@@ -1102,11 +1102,19 @@
             "$ref" : "#/$defs/AppCacheParams",
             "description" : "The app cache: what to build on a miss, and the fingerprint."
           },
+          "cleanStatusBar" : {
+            "description" : "9:41, full battery and signal in the status bar for this shot.",
+            "type" : "boolean"
+          },
           "deviceSet" : {
             "type" : [
               "string",
               "null"
             ]
+          },
+          "fresh" : {
+            "description" : "Remove the installed app and its data first.",
+            "type" : "boolean"
           },
           "grant" : {
             "description" : "Permissions granted before launch (`simctl privacy grant`).",
@@ -1114,6 +1122,10 @@
               "type" : "string"
             },
             "type" : "array"
+          },
+          "jpeg" : {
+            "description" : "Save a JPEG instead of a PNG.",
+            "type" : "boolean"
           },
           "maxWidth" : {
             "description" : "Shrink the PNG to at most this many pixels wide.",

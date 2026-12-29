@@ -273,8 +273,10 @@ impl ResourceHub {
                 }))]);
             };
             let mut parts = vec![ResourceBody::Json(shot.result)];
-            if let Some(png) = shot.png {
-                parts.push(ResourceBody::Blob { bytes: png, mime_type: "image/png".into() });
+            if let Some(bytes) = shot.png {
+                let jpeg = bytes.starts_with(&[0xFF, 0xD8, 0xFF]);
+                let mime_type = if jpeg { "image/jpeg" } else { "image/png" }.into();
+                parts.push(ResourceBody::Blob { bytes, mime_type });
             }
             return Ok(parts);
         }

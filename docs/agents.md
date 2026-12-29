@@ -402,7 +402,8 @@ commands. For a Flutter, React Native or Unity app, the result carries a
 ```bash
 fast-ios shot --app <app|folder> [--udid <simulator>] [--url <deep link>] \
               [--wait <seconds|text>] [--timeout <seconds>] [--out <dir>] [--no-tree] \
-              [--no-relaunch] [--tap <label|id>]... --json
+              [--no-relaunch] [--tap <label|id>]... \
+              [--fresh] [--clean-status-bar] [--jpeg] --json
 ```
 
 To go one step further in an app that is already open, without a restart:
@@ -428,6 +429,13 @@ fast-ios shot --app MyApp.app --udid "$UDID" --no-relaunch --tap "Continue" --wa
    screenshot shows where it stopped. Pair `--tap` with `--wait <text>` when
    the next screen loads something. Taps need the default device set and
    cannot go with `--no-tree`.
+   **Clean screenshots.** For a store page or a README: `--fresh` removes the
+   installed app and its data first (Keychain items stay on the simulator),
+   `--clean-status-bar` shows 9:41 with full battery and signal for this shot
+   and then clears every status bar override, and `--jpeg` saves a JPEG
+   instead of a PNG. A permission prompt left open by an earlier run stays
+   on screen even when its app is removed; answer it with
+   `--tap "Don’t Allow"` (iOS writes it with a curly apostrophe).
 3. **Wait.** `--wait <seconds>` is the timeout (default 6 s) for the screen
    to settle: 3 screenshots 0.4 s apart that are the same, or that differ in
    under 1% of the screen (a spinner, a blinking caret), which is ignored.
@@ -444,7 +452,8 @@ fast-ios shot --app MyApp.app --udid "$UDID" --no-relaunch --tap "Continue" --wa
 
 The same command is the MCP tool `shot`; its arguments are the options in
 camelCase (`app`, `udid`, `url`, `wait`, `timeout`, `out`, `noTree`,
-`noRelaunch`, `tap`, `deviceSet`) and it returns the same JSON.
+`noRelaunch`, `tap`, `fresh`, `cleanStatusBar`,
+`jpeg`, `deviceSet`) and it returns the same JSON.
 
 Real output of `fast-ios shot --app … --udid … --url myapp:// --wait "Enter
 URL manually" --json` (an Expo development build, iPhone 18 Pro booted by

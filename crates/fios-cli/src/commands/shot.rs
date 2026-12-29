@@ -47,6 +47,9 @@ pub async fn run(ctx: &Ctx, p: &args::Parsed) -> Result<i32> {
         session: !p.has("--no-session"),
         no_relaunch: p.has("--no-relaunch"),
         taps: p.values("--tap"),
+        fresh: p.has("--fresh"),
+        clean_status_bar: p.has("--clean-status-bar"),
+        jpeg: p.has("--jpeg"),
         app,
         ..Default::default()
     };
