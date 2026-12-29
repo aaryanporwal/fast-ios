@@ -77,7 +77,7 @@ Debug flags (lines for scripts go to stderr as `fastiosbar …`):
 
 | Flag | Effect |
 | --- | --- |
-| `--fixture <name>` | Canned state: `loading empty error banner sample long settling turning-full turning-light conflict paused measuring offline demo checks-fail login-approval finished`. Fixtures never write settings. |
+| `--fixture <name>` | Canned state: `loading empty error banner sample long settling turning-full turning-light conflict paused measuring offline demo first-launch checks-fail login-approval finished`. Fixtures never write settings. |
 | `--appearance light\|dark` | Pin the theme. |
 | `--open-menu` | Open the panel after 1.5 s; prints `panel-window N` and `status-rect x,y,w,h`. |
 | `--keep-open` | Clicks elsewhere and focus changes do not close the panel. |
@@ -86,6 +86,7 @@ Debug flags (lines for scripts go to stderr as `fastiosbar …`):
 | `--no-intro` | Open the first-launch window without the tiger intro (a fixture or a later page skips it too). |
 | `--onboarding-page <n>` | Open it at page 0, 1 or 2 (the Swift app's page 3 maps to 1). |
 | `--show-window` | The panel in a normal window; prints `window N` and `icon-visible …`. |
+| `--self-test` | Click through onboarding and the panel on canned data, then quit. Prints each step and `self-test passed`; exit code 0 only when all worked. |
 | `--claude-working` | The Connect Claude Code progress row. |
 
 Environment: `FASTIOSBAR_PICK=<path>` answers "Light for an App…" without the
@@ -102,6 +103,7 @@ file dialog; `FASTIOSBAR_DEBUG=1` logs what reopening the app does;
 ```sh
 cargo +1.100.1 test -p fios-bar
 cargo +1.100.1 test -p gpui-status-item --features login-item
+cargo xtask smoke --bin target/debug/FastIOSBar   # the real app; on Linux under xvfb-run
 cargo +1.100.1 clippy -p fios-bar -p gpui-status-item --all-targets -- -D warnings
 cargo +1.100.1 check -p gpui-status-item --features gpui,login-item --target aarch64-apple-darwin
 ```

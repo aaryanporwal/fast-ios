@@ -22,8 +22,10 @@ use gpui_component::{Disableable as _, Root, Sizable as _, h_flex, v_flex};
 use crate::app::Bar;
 use crate::app_setup::{self, LoginItemState, login_item};
 use crate::assets::IconName;
+use crate::events::redraw_on_change;
 use crate::intro;
 use crate::model::{CheckStatus, ClaudeStatus, SetupAction, SetupCheck};
+use crate::self_test::mark;
 use crate::source::fixture::Fixture;
 use crate::state::{BarModel, HelperPhase, KeepLight};
 use crate::status;
@@ -269,6 +271,12 @@ fn close(cx: &mut App) {
     cx.set_global(OnboardingWindow(None));
 }
 
+/// The onboarding window is open.
+pub(crate) fn is_open(cx: &mut App) -> bool {
+    let Some(handle) = cx.try_global::<OnboardingWindow>().and_then(|w| w.0) else { return false };
+    handle.update(cx, |_, _, _| ()).is_ok()
+}
+
 /// The onboarding window's view.
 pub struct OnboardingView {
     state: OnboardingState,
@@ -285,15 +293,15 @@ impl OnboardingView {
     fn new(fixture: Option<Fixture>, page: usize, cx: &mut Context<'_, Self>) -> Self {
         let bar = Bar::get(cx);
         let subscriptions = vec![
-            cx.observe(&bar.checks, |_, _, cx| cx.notify()),
-            cx.observe(&bar.keep_light, |_, _, cx| cx.notify()),
-            cx.observe(&bar.claude, |_, _, cx| cx.notify()),
-            cx.observe(&bar.model, |_, _, cx| cx.notify()),
+            redraw_on_change(cx, &bar.checks),
+            redraw_on_change(cx, &bar.keep_light),
+            redraw_on_change(cx, &bar.claude),
+            redraw_on_change(cx, &bar.model),
             // The bubble that points at the tiger goes when the window does.
             cx.on_release(|_, cx| status::hide_hint(cx)),
         ];
         let already = if fixture.is_some() { None } else { app_setup::installed() };
-        let get_started = fixture.is_none() && page == 0;
+        let get_started = matches!(fixture, None | Some(Fixture::FirstLaunch)) && page == 0;
         Self {
             state: OnboardingState::new(fixture, page, already),
             get_started,
@@ -485,19 +493,23 @@ impl OnboardingView {
                 text::TITLE3,
                 "Make iOS simulators use less memory. It takes a minute.",
             )))
-            .child(div().pt(px(10.)).child(Button::new("get-started").label("Continue \u{2192}").primary().on_click(
-                cx.listener(|this, _, _, cx| {
-                    this.get_started = false;
-                    cx.notify();
-                }),
+            .child(div().pt(px(10.)).child(mark(
+                "get-started",
+                Button::new("get-started").label("Continue \u{2192}").primary().on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.get_started = false;
+                        cx.notify();
+                    },
+                )),
             )))
-            .child(
+            .child(mark(
+                "skip-for-now",
                 Button::new("skip-for-now")
                     .label("Skip for now")
                     .ghost()
                     .text_color(p.accent)
                     .on_click(cx.listener(|this, _, _, cx| this.finish(false, cx))),
-            );
+            ));
         div()
             .id("get-started")
             .size_full()
@@ -870,52 +882,58 @@ impl OnboardingView {
         );
         let mut buttons = h_flex().gap(px(8.));
         if page == 0 && OnboardingState::can_recheck(checks) {
-            buttons = buttons.child(
+            buttons = buttons.child(mark(
+                "check-again",
                 Button::new("check-again")
                     .label("Check Again")
                     .outline()
                     .on_click(|_, _, cx| Bar::get(cx).run_checks()),
-            );
+            ));
         }
         if page > 0 && !self.state.applied {
-            buttons = buttons.child(
+            buttons = buttons.child(mark(
+                "back",
                 Button::new("back")
                     .label("Back")
                     .outline()
                     .disabled(self.state.applying || claude_working)
                     .on_click(cx.listener(move |this, _, _, cx| this.go(page - 1, cx))),
-            );
+            ));
         }
         buttons = match page {
-            0 => buttons.child(
+            0 => buttons.child(mark(
+                "continue",
                 Button::new("continue")
                     .label(if OnboardingState::has_blocker(checks) { "Continue Anyway" } else { "Continue" })
                     .primary()
                     .disabled(OnboardingState::checking(checks))
                     .on_click(cx.listener(|this, _, _, cx| this.go(1, cx))),
-            ),
-            1 if !self.state.applied => buttons.child(
+            )),
+            1 if !self.state.applied => buttons.child(mark(
+                "finish",
                 Button::new("finish")
                     .label("Finish")
                     .primary()
                     .loading(self.state.applying)
                     .disabled(self.state.applying || claude_working)
                     .on_click(cx.listener(|this, _, _, cx| this.apply(cx))),
-            ),
+            )),
             _ => buttons
-                .child(
+                .child(mark(
+                    "open-window",
                     Button::new("open-window")
                         .label("Open in a Window")
                         .outline()
                         .tooltip("For when the menu bar is full and the tiger is hidden")
                         .on_click(cx.listener(|this, _, _, cx| this.finish(true, cx))),
-                )
-                .child(
+                ))
+                .child(mark(
+                    "show-menu-bar",
                     Button::new("show-menu-bar")
                         .label("Show Me in the Menu Bar")
                         .primary()
                         .on_click(cx.listener(|this, _, _, cx| this.finish(false, cx))),
-                ),
+                )),
         };
         h_flex().px(px(28.)).py(px(16.)).child(dots).child(div().flex_1()).child(buttons).into_any_element()
     }

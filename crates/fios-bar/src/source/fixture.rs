@@ -59,6 +59,9 @@ pub enum Fixture {
     Offline,
     /// `Sample` with live memory readings every two seconds.
     Demo,
+    /// Onboarding from its first page, as on a new Mac. Finish changes
+    /// nothing on this Mac.
+    FirstLaunch,
     /// Onboarding: the Mac check finds problems.
     ChecksFail,
     /// Onboarding: finished, but macOS waits for login item approval.
@@ -69,7 +72,7 @@ pub enum Fixture {
 
 impl Fixture {
     /// Every fixture, in the order screenshots take them.
-    pub const ALL: [Fixture; 17] = [
+    pub const ALL: [Fixture; 18] = [
         Fixture::Loading,
         Fixture::Empty,
         Fixture::Error,
@@ -84,6 +87,7 @@ impl Fixture {
         Fixture::Measuring,
         Fixture::Offline,
         Fixture::Demo,
+        Fixture::FirstLaunch,
         Fixture::ChecksFail,
         Fixture::LoginApproval,
         Fixture::Finished,
@@ -106,6 +110,7 @@ impl Fixture {
             Fixture::Measuring => "measuring",
             Fixture::Offline => "offline",
             Fixture::Demo => "demo",
+            Fixture::FirstLaunch => "first-launch",
             Fixture::ChecksFail => "checks-fail",
             Fixture::LoginApproval => "login-approval",
             Fixture::Finished => "finished",
@@ -120,7 +125,7 @@ impl Fixture {
     /// The onboarding fixtures, which change the onboarding rather than the
     /// menu (the menu then shows the sample Mac).
     pub fn is_onboarding(self) -> bool {
-        matches!(self, Fixture::ChecksFail | Fixture::LoginApproval | Fixture::Finished)
+        matches!(self, Fixture::FirstLaunch | Fixture::ChecksFail | Fixture::LoginApproval | Fixture::Finished)
     }
 
     /// The banner a failed action shows, for `--fixture banner`.
@@ -232,6 +237,7 @@ impl Fixture {
             Fixture::Banner
             | Fixture::Sample
             | Fixture::Demo
+            | Fixture::FirstLaunch
             | Fixture::ChecksFail
             | Fixture::LoginApproval
             | Fixture::Finished => {}
