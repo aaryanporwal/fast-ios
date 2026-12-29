@@ -111,24 +111,42 @@ final class AXSnapshotTests: XCTestCase {
 
     /// The element to tap: a button of a system alert (a permission prompt)
     /// first, since it covers the app; then the app's element with exactly
-    /// this label or identifier; then, once `timeout` is over, one whose
-    /// label contains it. Elements that can be hit now win.
+    /// this label or identifier; then one whose label contains it. One that
+    /// can be hit now wins at once. The others get a short grace, so an
+    /// element still animating in, or an exact match still loading, comes
+    /// first, and one below the fold does not wait for the whole timeout.
     static func find(_ target: String, in app: XCUIApplication, timeout: Double) -> (XCUIElement, String)? {
         let exact = NSPredicate(format: "label == %@ OR identifier == %@", target, target)
         let part = NSPredicate(format: "label CONTAINS %@", target)
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.matching(exact)
+        let exactQuery = app.descendants(matching: .any).matching(exact)
+        let partQuery = app.descendants(matching: .any).matching(part)
         let deadline = Date().addingTimeInterval(timeout)
-        repeat {
+        var exactSince: Date?
+        var partSince: Date?
+        while true {
             if system.firstMatch.exists { return (system.firstMatch, "system") }
-            if let hit = hittable(app.descendants(matching: .any).matching(exact)) { return (hit, "app") }
+            if let hit = hittable(exactQuery) { return (hit, "app") }
+            let over = Date() >= deadline
+            if exactQuery.firstMatch.exists {
+                let since = exactSince ?? Date()
+                exactSince = since
+                if over || Date().timeIntervalSince(since) >= 1.5 { return (exactQuery.firstMatch, "app") }
+            } else {
+                exactSince = nil
+                if partQuery.firstMatch.exists {
+                    let since = partSince ?? Date()
+                    partSince = since
+                    if over || Date().timeIntervalSince(since) >= 3 {
+                        return (hittable(partQuery) ?? partQuery.firstMatch, "app")
+                    }
+                } else {
+                    partSince = nil
+                }
+            }
+            if over { return nil }
             usleep(200_000)
-        } while Date() < deadline
-        for predicate in [exact, part] {
-            let query = app.descendants(matching: .any).matching(predicate)
-            if let hit = hittable(query) { return (hit, "app") }
-            if query.firstMatch.exists { return (query.firstMatch, "app") }
         }
-        return nil
     }
 
     static func hittable(_ query: XCUIElementQuery) -> XCUIElement? {
