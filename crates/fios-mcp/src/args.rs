@@ -226,6 +226,12 @@ pub struct ShotArgs {
     #[schemars(description = GRANT_ARG)]
     #[serde(default)]
     pub grant: Vec<String>,
+    /// Leave a running app as it is instead of restarting it, so the shot shows the state it is in. An app that is not running is launched. A new build is still installed, which ends the old one.
+    #[serde(default)]
+    pub no_relaunch: bool,
+    /// Labels or identifiers to tap, in order, before the wait and the screenshot, such as ["Continue"]. Buttons of system alerts work too, such as "Allow". Each is waited for up to the wait timeout.
+    #[serde(default)]
+    pub tap: Vec<String>,
     #[schemars(description = DEVICE_SET_ARG)]
     pub device_set: Option<String>,
     #[serde(flatten)]

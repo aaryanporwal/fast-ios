@@ -1123,6 +1123,10 @@
               "null"
             ]
           },
+          "noRelaunch" : {
+            "description" : "Leave a running app as it is instead of restarting it.",
+            "type" : "boolean"
+          },
           "noSession" : {
             "description" : "Do not keep the tree runner alive after this shot.",
             "type" : "boolean"
@@ -1153,6 +1157,13 @@
               "number",
               "null"
             ]
+          },
+          "tap" : {
+            "description" : "Labels or identifiers to tap, in order, before the screenshot.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
           },
           "timeoutSeconds" : {
             "description" : "Overrides the wait timeout, in whole seconds.",

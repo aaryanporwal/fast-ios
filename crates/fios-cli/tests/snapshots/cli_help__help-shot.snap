@@ -5,7 +5,7 @@ expression: "version(run(&[command, \"--help\"]).out)"
 Install (if changed) and open the app, then save a screenshot and what is on screen (the
 accessibility tree).
 
-Usage: fast-ios shot --app <app|folder> [--udid <simulator>] [--url <url>] [--wait <seconds|text>] [--max-width <px>] [--grant <permission>]...
+Usage: fast-ios shot --app <app|folder> [--udid <simulator>] [--url <url>] [--wait <seconds|text>] [--max-width <px>] [--grant <permission>]... [--no-relaunch] [--tap <label|id>]...
 
 Options:
       --app <app|folder>
@@ -38,6 +38,14 @@ Options:
           contacts-limited, location, location-always, media-library, microphone, motion, photos,
           photos-add, reminders, siri, or all. Not grantable (the app still asks): notifications,
           camera, speech, tracking. Bluetooth needs no grant on the simulator.
+
+      --no-relaunch
+          Leave a running app as it is instead of restarting it. A new build is still installed,
+          which ends the old one.
+
+      --tap <label|id>
+          Tap this before the screenshot (repeatable, in order): an element's label or identifier,
+          or a system alert's button such as Allow. Waits for each up to the wait time.
 
       --no-tree
           Screenshot only.
@@ -90,3 +98,4 @@ Examples:
   $ fast-ios shot --app MyApp.app --udid "$UDID" --json
   $ fast-ios shot --app MyApp.app --udid "$UDID" --wait "Sign in" --max-width 400
   $ fast-ios shot --app MyApp.app --udid "$UDID" --url myapp://settings --grant photos
+  $ fast-ios shot --app MyApp.app --udid "$UDID" --no-relaunch --tap Continue --wait "Welcome"

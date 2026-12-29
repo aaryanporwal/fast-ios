@@ -9,7 +9,8 @@ final class AXSnapshotTests: XCTestCase {
         }
         let result = try Self.capture(bundleID: bundleID, waitText: env["FASTIOS_WAIT_TEXT"] ?? "",
                                       timeout: Double(env["FASTIOS_TIMEOUT"] ?? "") ?? 20,
-                                      acceptOpen: env["FASTIOS_ACCEPT_OPEN"] == "1")
+                                      acceptOpen: env["FASTIOS_ACCEPT_OPEN"] == "1",
+                                      taps: (try? JSONDecoder().decode([String].self, from: Data((env["FASTIOS_TAPS"] ?? "[]").utf8))) ?? [])
         try Self.write(result, to: out)
     }
 
@@ -40,7 +41,8 @@ final class AXSnapshotTests: XCTestCase {
                     result = try Self.capture(bundleID: req["bundleId"] as? String ?? "",
                                               waitText: req["waitText"] as? String ?? "",
                                               timeout: req["timeout"] as? Double ?? 20,
-                                              acceptOpen: req["acceptOpen"] as? Bool ?? false)
+                                              acceptOpen: req["acceptOpen"] as? Bool ?? false,
+                                              taps: req["taps"] as? [String] ?? [])
                 } catch {
                     result = ["error": "\(error)"]
                 }
@@ -59,7 +61,7 @@ final class AXSnapshotTests: XCTestCase {
         _ = rename(temp, out)
     }
 
-    static func capture(bundleID: String, waitText: String, timeout: Double, acceptOpen: Bool) throws -> [String: Any] {
+    static func capture(bundleID: String, waitText: String, timeout: Double, acceptOpen: Bool, taps: [String]) throws -> [String: Any] {
         let app = XCUIApplication(bundleIdentifier: bundleID)
         let started = Date()
         var result: [String: Any] = [:]
@@ -72,6 +74,7 @@ final class AXSnapshotTests: XCTestCase {
             result["openPromptAccepted"] = shown
         }
         if app.state != .runningForeground { app.activate() }
+        if !taps.isEmpty { result["taps"] = tapAll(taps, in: app, timeout: timeout) }
         if !waitText.isEmpty {
             let match = NSPredicate(format: "label CONTAINS %@ OR identifier == %@", waitText, waitText)
             let found = app.descendants(matching: .any).matching(match).firstMatch.waitForExistence(timeout: timeout)
@@ -82,6 +85,73 @@ final class AXSnapshotTests: XCTestCase {
         result["root"] = Self.encode(snapshot)
         result["appState"] = app.state.rawValue
         return result
+    }
+
+    /// Taps each target in order, waiting up to `timeout` for each. Stops at
+    /// the first that cannot be tapped: the later ones belong to a screen
+    /// that never came.
+    static func tapAll(_ targets: [String], in app: XCUIApplication, timeout: Double) -> [[String: Any]] {
+        var out: [[String: Any]] = []
+        for target in targets {
+            if let last = out.last, last["tapped"] as? Bool == false {
+                out.append(["target": target, "tapped": false, "note": "skipped: an earlier tap failed"])
+                continue
+            }
+            guard let (element, place) = find(target, in: app, timeout: timeout) else {
+                out.append(["target": target, "tapped": false,
+                            "note": "no element with this label or identifier appeared in \(Int(timeout)) s"])
+                continue
+            }
+            // tap() scrolls to an element that is in a scroll view but off screen.
+            element.tap()
+            out.append(["target": target, "tapped": true, "place": place])
+        }
+        return out
+    }
+
+    /// The element to tap: a button of a system alert (a permission prompt)
+    /// first, since it covers the app; then the app's element with exactly
+    /// this label or identifier; then one whose label contains it. One that
+    /// can be hit now wins at once. The others get a short grace, so an
+    /// element still animating in, or an exact match still loading, comes
+    /// first, and one below the fold does not wait for the whole timeout.
+    static func find(_ target: String, in app: XCUIApplication, timeout: Double) -> (XCUIElement, String)? {
+        let exact = NSPredicate(format: "label == %@ OR identifier == %@", target, target)
+        let part = NSPredicate(format: "label CONTAINS %@", target)
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.matching(exact)
+        let exactQuery = app.descendants(matching: .any).matching(exact)
+        let partQuery = app.descendants(matching: .any).matching(part)
+        let deadline = Date().addingTimeInterval(timeout)
+        var exactSince: Date?
+        var partSince: Date?
+        while true {
+            if system.firstMatch.exists { return (system.firstMatch, "system") }
+            if let hit = hittable(exactQuery) { return (hit, "app") }
+            let over = Date() >= deadline
+            if exactQuery.firstMatch.exists {
+                let since = exactSince ?? Date()
+                exactSince = since
+                if over || Date().timeIntervalSince(since) >= 1.5 { return (exactQuery.firstMatch, "app") }
+            } else {
+                exactSince = nil
+                if partQuery.firstMatch.exists {
+                    let since = partSince ?? Date()
+                    partSince = since
+                    if over || Date().timeIntervalSince(since) >= 3 {
+                        return (hittable(partQuery) ?? partQuery.firstMatch, "app")
+                    }
+                } else {
+                    partSince = nil
+                }
+            }
+            if over { return nil }
+            usleep(200_000)
+        }
+    }
+
+    static func hittable(_ query: XCUIElementQuery) -> XCUIElement? {
+        guard query.firstMatch.exists else { return nil }
+        return query.allElementsBoundByIndex.prefix(10).first { $0.exists && $0.isHittable }
     }
 
     static func encode(_ s: XCUIElementSnapshot) -> [String: Any] {

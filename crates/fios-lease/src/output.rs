@@ -25,6 +25,8 @@ pub struct LeaseToolOutput {
     pub runtime: Option<String>,
     pub device_type: Option<String>,
     pub profile: Option<String>,
+    /// The leased simulator runs light. None when refused.
+    pub light: Option<bool>,
     /// "reused-booted", "booted-shut-down" or "created".
     pub source: Option<String>,
     pub owner: Option<String>,
@@ -72,6 +74,7 @@ impl LeaseToolOutput {
             runtime: None,
             device_type: None,
             profile: None,
+            light: None,
             source: None,
             owner: None,
             owner_pid: None,
@@ -105,6 +108,7 @@ impl LeaseToolOutput {
             runtime: Some(r.runtime.clone()),
             device_type: Some(r.device_type.clone()),
             profile: Some(r.profile.clone()),
+            light: Some(r.light),
             source: Some(r.source.as_str().into()),
             owner: Some(r.owner.clone()),
             owner_pid: r.owner_pid.map(i64::from),

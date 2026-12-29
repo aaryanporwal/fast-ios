@@ -294,6 +294,9 @@ fast-ios leases --json        # who holds what, the pool, the queue, memory
 - **A specific simulator:** `lease --udid <udid>` leases that one and waits
   in line while another agent holds it (`reason` `held` if the wait runs
   out). `run --simulator` on a held simulator warns that it can collide.
+- **Light or full:** `light` in the result says whether the simulator runs
+  light. `profile` names its light set, and the set called `full` is every
+  optional service off, not a full simulator.
 - **Signed-in environments:** `lease --env staging` (MCP `environment`)
   prefers a free simulator already signed in to staging and records the one
   it hands out, so the next request for staging skips the sign-in.
@@ -398,7 +401,14 @@ commands. For a Flutter, React Native or Unity app, the result carries a
 
 ```bash
 fast-ios shot --app <app|folder> [--udid <simulator>] [--url <deep link>] \
-              [--wait <seconds|text>] [--timeout <seconds>] [--out <dir>] [--no-tree] --json
+              [--wait <seconds|text>] [--timeout <seconds>] [--out <dir>] [--no-tree] \
+              [--no-relaunch] [--tap <label|id>]... --json
+```
+
+To go one step further in an app that is already open, without a restart:
+
+```bash
+fast-ios shot --app MyApp.app --udid "$UDID" --no-relaunch --tap "Continue" --wait "Welcome" --json
 ```
 
 1. **Simulator.** `--udid` (started if needed); else a running light
@@ -406,7 +416,18 @@ fast-ios shot --app <app|folder> [--udid <simulator>] [--url <deep link>] \
    running full simulator is never restarted.
 2. **Install, launch, link.** Installs only when the built bundle differs
    from the installed one (file paths, sizes and modification dates; `simctl
-   install` keeps them). Relaunches the app, then opens `--url`.
+   install` keeps them). Relaunches the app, then opens `--url`. With
+   `--no-relaunch` a running app stays as it is and comes to the front; one
+   that is not running is launched. A new build still ends the old one, and
+   so can `--grant`.
+   **Tap.** Each `--tap` in order: the element with exactly this label or
+   identifier, else one whose label contains it. A button of a system alert,
+   such as "Allow", works too. Each is waited for up to the wait time (6 s;
+   20 s with `--wait <text>`). `taps` in the result says for each whether it
+   was `tapped`; after one that was not, the rest are skipped and the
+   screenshot shows where it stopped. Pair `--tap` with `--wait <text>` when
+   the next screen loads something. Taps need the default device set and
+   cannot go with `--no-tree`.
 3. **Wait.** `--wait <seconds>` is the timeout (default 6 s) for the screen
    to settle: 3 screenshots 0.4 s apart that are the same, or that differ in
    under 1% of the screen (a spinner, a blinking caret), which is ignored.
@@ -423,7 +444,7 @@ fast-ios shot --app <app|folder> [--udid <simulator>] [--url <deep link>] \
 
 The same command is the MCP tool `shot`; its arguments are the options in
 camelCase (`app`, `udid`, `url`, `wait`, `timeout`, `out`, `noTree`,
-`deviceSet`) and it returns the same JSON.
+`noRelaunch`, `tap`, `deviceSet`) and it returns the same JSON.
 
 Real output of `fast-ios shot --app … --udid … --url myapp:// --wait "Enter
 URL manually" --json` (an Expo development build, iPhone 18 Pro booted by

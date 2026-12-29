@@ -69,6 +69,22 @@ pub fn leases_lines(r: &Value) -> Vec<String> {
     out
 }
 
+/// The leased simulator's light set in words. The profile "full" means every
+/// optional service is off, the opposite of a full simulator, so it is never
+/// printed bare.
+fn light_words(r: &Value) -> String {
+    let profile = s(r, "profile");
+    if r.get("light").and_then(Value::as_bool) == Some(false) {
+        return "full simulator".into();
+    }
+    match profile.strip_prefix("auto: ") {
+        Some(app) => format!("light for {}", app.strip_suffix(".app").unwrap_or(app)),
+        None if profile == "full" => "light, every optional service off".into(),
+        None if profile.is_empty() => "light".into(),
+        None => format!("light, {profile} set"),
+    }
+}
+
 pub async fn run(ctx: &Ctx, command: &str, p: &args::Parsed) -> Result<i32> {
     let Some(tool) = tools::named(command) else {
         return Err(crate::errors::usage(ctx, &format!("unknown lease command {command}")));
@@ -105,7 +121,7 @@ pub async fn run(ctx: &Ctx, command: &str, p: &args::Parsed) -> Result<i32> {
                 s(&r, "udid"),
                 s(&r, "name"),
                 s(&r, "source"),
-                s(&r, "profile"),
+                light_words(&r),
                 s(&r, "expiresAt")
             ));
             output::savings_progress(&r);
@@ -132,6 +148,15 @@ pub async fn run(ctx: &Ctx, command: &str, p: &args::Parsed) -> Result<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_lease_never_calls_a_light_simulator_full() {
+        let words = |v: Value| light_words(&v);
+        assert_eq!(words(serde_json::json!({"profile": "full", "light": true})), "light, every optional service off");
+        assert_eq!(words(serde_json::json!({"profile": "auto: MyApp.app", "light": true})), "light for MyApp");
+        assert_eq!(words(serde_json::json!({"profile": "general", "light": true})), "light, general set");
+        assert_eq!(words(serde_json::json!({"profile": "full", "light": false})), "full simulator");
+    }
 
     #[test]
     fn leases_in_words() {

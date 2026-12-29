@@ -19,7 +19,7 @@ use fios_core::FiosError;
 use fios_host::shell::{self, Cmd};
 use sha2::{Digest, Sha256};
 
-use crate::shot_tree::{AXNode, AXRunnerOutput};
+use crate::shot_tree::{AXNode, AXRunnerOutput, Tap};
 use crate::{dirs, shot_runner_templates as templates, timed_process};
 
 /// What one read returns.
@@ -29,6 +29,8 @@ pub struct Output {
     pub wait_text_found: Option<bool>,
     /// None unless asked to accept the "Open in …?" prompt.
     pub open_prompt_accepted: Option<bool>,
+    /// One per tap asked for, in order.
+    pub taps: Vec<Tap>,
 }
 
 /// A runner failure (Swift's `ShotRunner.RunnerError`): code `internal`,
@@ -180,6 +182,12 @@ pub fn xctestrun(folder: &Path) -> Option<PathBuf> {
     None
 }
 
+/// How long the runner may wait in all: each tap and the wait text have
+/// their own `timeout`.
+pub fn steps_time(timeout: Duration, taps: &[String]) -> Duration {
+    timeout.saturating_mul(u32::try_from(taps.len()).unwrap_or(u32::MAX).saturating_add(1))
+}
+
 /// Decodes what the runner wrote (Swift's `JSONDecoder` over `AXRunnerOutput`).
 pub fn decode_output(bytes: &[u8]) -> Result<Output, FiosError> {
     let decoded: AXRunnerOutput = serde_json::from_slice(bytes)
@@ -188,11 +196,12 @@ pub fn decode_output(bytes: &[u8]) -> Result<Output, FiosError> {
         root: decoded.root,
         wait_text_found: decoded.wait_text_found,
         open_prompt_accepted: decoded.open_prompt_accepted,
+        taps: decoded.taps,
     })
 }
 
 /// Optionally taps Open on SpringBoard's "Open in …?" prompt, activates the
-/// app (no relaunch), optionally waits for `wait_text` to appear in a label
+/// app (no relaunch), taps each of `taps`, optionally waits for `wait_text` to appear in a label
 /// or identifier, then snapshots the whole tree. One `xcodebuild` run;
 /// cancelling the future kills it and removes the work folder.
 pub async fn read(
@@ -200,6 +209,7 @@ pub async fn read(
     bundle_id: &str,
     wait_text: Option<&str>,
     accept_open_prompt: bool,
+    taps: &[String],
     timeout: Duration,
     xctestrun: &Path,
 ) -> Result<Output, FiosError> {
@@ -220,10 +230,18 @@ pub async fn read(
     if accept_open_prompt {
         env.insert("TEST_RUNNER_FASTIOS_ACCEPT_OPEN".into(), "1".into());
     }
+    if !taps.is_empty() {
+        env.insert("TEST_RUNNER_FASTIOS_TAPS".into(), fios_core::json::to_string(taps)?);
+    }
     let args = test_args(xctestrun, udid, "testSnapshot", &work);
-    let result =
-        timed_process::run(XCRUN, &args, &env, timeout + Duration::from_secs(120), &work.join("xcodebuild.log"))
-            .await?;
+    let result = timed_process::run(
+        XCRUN,
+        &args,
+        &env,
+        steps_time(timeout, taps) + Duration::from_secs(120),
+        &work.join("xcodebuild.log"),
+    )
+    .await?;
     let Ok(data) = std::fs::read(&out) else {
         let why = if result.timed_out { "timed out".to_string() } else { format!("exited {}", result.status) };
         return Err(runner_error(format!("The accessibility runner {why} without a tree: {}", result.tail)));
@@ -371,7 +389,7 @@ mod tests {
             dirs_in(root.path()),
             shell::with_spawner(
                 fake.clone(),
-                read("U1", "com.example.app", Some("Hi"), true, Duration::from_secs(6), Path::new("/r.xctestrun")),
+                read("U1", "com.example.app", Some("Hi"), true, &[], Duration::from_secs(6), Path::new("/r.xctestrun")),
             ),
         )
         .await
@@ -395,7 +413,7 @@ mod tests {
         let fake = Arc::new(FakeXcode { no_tree: true, ..Default::default() });
         let e = with_dirs(
             dirs_in(root.path()),
-            shell::with_spawner(fake, read("U1", "b", None, false, Duration::from_secs(6), Path::new("/r"))),
+            shell::with_spawner(fake, read("U1", "b", None, false, &[], Duration::from_secs(6), Path::new("/r"))),
         )
         .await
         .unwrap_err();
@@ -446,7 +464,10 @@ mod tests {
         let fake = Arc::new(Hang { started: AtomicUsize::new(0), dropped: dropped.clone() });
         let fut = with_dirs(
             dirs_in(root.path()),
-            shell::with_spawner(fake.clone(), read("U1", "b", None, false, Duration::from_secs(6), Path::new("/r"))),
+            shell::with_spawner(
+                fake.clone(),
+                read("U1", "b", None, false, &[], Duration::from_secs(6), Path::new("/r")),
+            ),
         );
         let r = tokio::time::timeout(Duration::from_millis(50), fut).await;
         assert!(r.is_err(), "the read was cancelled");
@@ -489,7 +510,10 @@ mod tests {
         let fake = Arc::new(Sleepy(Mutex::new(None)));
         let fut = with_dirs(
             dirs_in(root.path()),
-            shell::with_spawner(fake.clone(), read("U1", "b", None, false, Duration::from_secs(6), Path::new("/r"))),
+            shell::with_spawner(
+                fake.clone(),
+                read("U1", "b", None, false, &[], Duration::from_secs(6), Path::new("/r")),
+            ),
         );
         let r = tokio::time::timeout(Duration::from_millis(1500), fut).await;
         assert!(r.is_err());

@@ -71,6 +71,8 @@ fn build() -> Vec<ToolSpec> {
         ("maxWidth", Integer),
         ("scale", Number),
         ("grant", Array),
+        ("noRelaunch", Boolean),
+        ("tap", Array),
         ds,
     ];
     shot_args.extend(CACHE_ARGS);
