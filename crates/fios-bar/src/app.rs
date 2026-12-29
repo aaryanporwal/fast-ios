@@ -58,6 +58,22 @@ impl Bar {
         cx.global::<Bar>().clone()
     }
 
+    /// A handle with default state, for view tests.
+    #[cfg(test)]
+    pub(crate) fn for_tests(options: LaunchOptions, source: Arc<dyn BarSource>, cx: &mut App) -> Bar {
+        Bar {
+            model: cx.new(|_| BarModel::default()),
+            keep_light: cx.new(|_| KeepLight::default()),
+            claude: cx.new(|_| ClaudeConnect::default()),
+            updates: cx.new(|_| Updates::default()),
+            prefs: cx.new(|_| Prefs { settings: Settings::default(), path: None }),
+            checks: cx.new(|_| Checks::default()),
+            options: Rc::new(options),
+            source,
+            next_id: Rc::new(Cell::new(0)),
+        }
+    }
+
     fn next_id(&self) -> ActionId {
         let id = self.next_id.get() + 1;
         self.next_id.set(id);
