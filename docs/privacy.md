@@ -1,13 +1,18 @@
 # Privacy
 
 Back to the [README](../README.md). This covers the menu-bar app, the
-`fast-ios` command, and the Claude Code plugins in `plugins/` (`fast-ios` and
-`fast-ios-skill`).
+`fast-ios` command, the Claude Code plugins in `plugins/` (`fast-ios` and
+`fast-ios-skill`), and the website (`fast.odinlabs.me`).
 
 - **No server, no account.** fast-ios sends anonymous usage counts to
   [PostHog](https://posthog.com) (EU region) so the author can see which
   features are used and how often they fail. Never your code, paths, names,
   arguments, screenshots or email.
+- **Website (`fast.odinlabs.me`).** The site's Cloudflare Worker counts
+  anonymous page views, installer script fetches, DMG button clicks, and
+  Homebrew/curl command copies per `?ref=` tag (or `direct` when none is
+  present) in Cloudflare Workers Analytics Engine. No cookies, IP addresses,
+  user agents, fingerprinting or third-party scripts.
 - **Turn it off** with `fast-ios analytics off`, the app's Options menu, or
   `FASTIOS_NO_ANALYTICS=1` / `DO_NOT_TRACK=1`. Nothing is sent when `CI` is set.
 - **On your Mac** it touches only your simulators' settings and its own
@@ -60,6 +65,25 @@ a check that runs on your Mac. The `fast-ios mcp` server sends the anonymous
 tool counts described above, and nothing else. What Claude does with a
 screenshot or command output is covered by Anthropic's own terms, not by
 fast-ios.
+
+</details>
+
+<details>
+<summary><b>The website (fast.odinlabs.me)</b></summary>
+
+To see which posts drive installs, the site's Cloudflare Worker writes
+anonymous event counts to Cloudflare Workers Analytics Engine.
+
+- **Stored:** the event name (`view`, `script`, `dmg`, `brew_copy`, or
+  `curl_copy`), the `?ref=` tag from the URL (or `direct` when absent or
+  invalid), and the event timestamp.
+- **Never stored:** cookies, IP addresses, user-agent strings, referrers,
+  locations, or any cross-session identifier.
+- **In your browser:** a valid `?ref=` is kept in `sessionStorage` for the
+  current tab only so copying an install command or clicking **Download the
+  DMG** carries the same tag without cookies. Client events are sent via
+  same-origin `navigator.sendBeacon` to `/t`; the DMG link goes directly to
+  GitHub Releases with no redirect.
 
 </details>
 
