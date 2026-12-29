@@ -38,6 +38,9 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--ora
 a:hover { color: var(--ink-orange); }
 :focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; border-radius: 4px; }
 code, pre { font-family: var(--mono); }
+/* Geist Mono Highlight colours code inside the font, with no script. This copy
+   holds only the install commands below; after editing one, rerun scripts/shrink-font.py. */
+@font-face { font-family: "Geist Mono Highlight"; src: url("/fonts/geist-mono-highlight-install.woff2") format("woff2"); font-display: swap; }
 .wrap { max-width: var(--w); margin: 0 auto; padding: 0 20px; }
 .skip { position: absolute; left: -999px; }
 .skip:focus { left: 16px; top: 12px; background: var(--bg); padding: 6px 10px; z-index: 10; }
@@ -63,6 +66,7 @@ h1 em { font-style: normal; color: var(--orange); }
 .lede { font-size: clamp(1.15rem, 1rem + 0.6vw, 1.5rem); color: var(--muted); margin: 0 auto 36px; max-width: 30rem; }
 .cmd { display: flex; align-items: center; gap: 10px; max-width: 46rem; margin: 0 auto; padding: 8px 8px 8px 20px; border: 2px solid var(--fg); border-radius: 14px; text-align: left; }
 .cmd pre { margin: 0; flex: 1; overflow-x: auto; white-space: pre; font-size: 14.5px; scrollbar-width: none; }
+.cmd code { font-family: "Geist Mono Highlight", var(--mono); font-kerning: none; font-palette: light; }
 .cmd pre::-webkit-scrollbar { display: none; }
 .cmd .p { color: var(--orange); user-select: none; }
 .copy { flex: none; font: 650 14px var(--sans); color: #fff; background: var(--orange); border: 0; border-radius: 9px; padding: 10px 16px; cursor: pointer; min-width: 76px; }
@@ -160,7 +164,7 @@ footer p { margin: 4px 0; }
     <div id="mascot" class="mascot-slot"><img src="tiger.webp" width="140" height="140" alt="fast-ios tiger"></div>
     <h1>Light iOS <em>simulators.</em></h1>
     <p class="lede">A third of the memory. One command.</p>
-    <div class="cmd"><pre><span class="p">$ </span><code data-install-cmd>curl -fsSL https://fast.odinlabs.me | bash</code></pre><button class="copy" type="button" data-track="curl_copy">Copy</button></div>
+    <div class="cmd"><pre><span class="p">$ </span><code>curl -fsSL https://fast.odinlabs.me | bash</code></pre><button class="copy" type="button" data-track="curl_copy">Copy</button></div>
     <p class="alt">Or <a href="#install">Homebrew, or the app</a>. Free and <a href="https://github.com/aaryanporwal/fast-ios">open source</a>.</p>
   </div>
 
@@ -231,7 +235,7 @@ fast-ios release &lt;ID&gt;                      # gives the simulator back</cod
         <div class="way">
           <h3>Terminal <span>Recommended</span></h3>
           <div>
-            <div class="cmd"><pre><code data-install-cmd>curl -fsSL https://fast.odinlabs.me | bash</code></pre><button class="copy" type="button" data-track="curl_copy">Copy</button></div>
+            <div class="cmd"><pre><code>curl -fsSL https://fast.odinlabs.me | bash</code></pre><button class="copy" type="button" data-track="curl_copy">Copy</button></div>
             <p>Installs the menu-bar app and the command, then opens the app. No password, no security warning. <a href="https://github.com/aaryanporwal/fast-ios/blob/main/packaging/install.sh">Read the script</a>.</p>
           </div>
         </div>
@@ -274,12 +278,6 @@ if (urlRef) {
   try { sessionStorage.setItem(REF_KEY, urlRef); } catch {}
 } else {
   try { ref = parseRef(sessionStorage.getItem(REF_KEY)); } catch {}
-}
-if (ref) {
-  const cmd = `curl -fsSL 'https://fast.odinlabs.me/?ref=${ref}' | bash`;
-  document.querySelectorAll('code[data-install-cmd]').forEach((el) => {
-    el.textContent = cmd;
-  });
 }
 const track = (event) => {
   if (!event || !navigator.sendBeacon) return;

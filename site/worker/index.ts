@@ -3,6 +3,8 @@
 // `curl -fsSL fast.odinlabs.me | bash` works because a request to / from curl
 // or Wget gets packaging/install.sh (copied to dist/install.sh at build time);
 // a browser gets the page. /install.sh serves the script to anyone.
+// The page shows everyone the same install command; `ref` stays in the shared
+// link. A curl request with ?ref= (a command copied before that) still counts.
 // POST /t accepts same-origin sendBeacon events (DMG click, Homebrew/curl copy).
 
 export interface ExecutionContextLike {
@@ -30,8 +32,6 @@ const REF_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const MAX_REF_LEN = 40
 const DIRECT_REF = 'direct'
-const INSTALL_ORIGIN = 'https://fast.odinlabs.me'
-const DEFAULT_INSTALL_CMD = `curl -fsSL ${INSTALL_ORIGIN} | bash`
 
 const REF_PLACEHOLDER = 'FASTIOS_INSTALL_REF="${FASTIOS_INSTALL_REF:-}"'
 const ID_PLACEHOLDER = 'FASTIOS_INSTALL_ID="${FASTIOS_INSTALL_ID:-}"'
@@ -57,10 +57,6 @@ export function parseRef(raw: string | null): string | null {
 export function parseClientEvent(raw: string | null): PostHogSiteEvent | null {
   if (!raw) return null
   return CLIENT_EVENT_MAP[raw] ?? null
-}
-
-export function installCommand(ref: string | null): string {
-  return ref ? `curl -fsSL '${INSTALL_ORIGIN}/?ref=${ref}' | bash` : DEFAULT_INSTALL_CMD
 }
 
 export function stampInstallScript(script: string, ref: string | null, installId: string | null): string {
@@ -125,30 +121,6 @@ function record(
   ctx?.waitUntil(promise)
 }
 
-async function rewriteInstallCmd(response: Response, ref: string): Promise<Response> {
-  const cmd = installCommand(ref)
-  const headers = new Headers(response.headers)
-  headers.set('cache-control', 'private, no-store')
-  headers.delete('content-length')
-  headers.delete('etag')
-  if (typeof HTMLRewriter !== 'undefined') {
-    const rewritten = new HTMLRewriter()
-      .on('code[data-install-cmd]', {
-        element(el) {
-          el.setInnerContent(cmd)
-        },
-      })
-      .transform(response)
-    return new Response(rewritten.body, { status: rewritten.status, headers })
-  }
-  const html = await response.text()
-  const updated = html.replaceAll(
-    `<code data-install-cmd>${DEFAULT_INSTALL_CMD}</code>`,
-    `<code data-install-cmd>${cmd}</code>`,
-  )
-  return new Response(updated, { status: response.status, headers })
-}
-
 export default {
   async fetch(request: Request, env: Env, ctx?: ExecutionContextLike): Promise<Response> {
     const url = new URL(request.url)
@@ -190,7 +162,6 @@ export default {
       // 304 is a returning visitor whose browser revalidated its cached page.
       const served = response.status === 200 || response.status === 304
       if (served && !BOT.test(agent)) record(request, url, env, ctx, 'site_view', ref)
-      if (ref && response.status === 200) return rewriteInstallCmd(response, ref)
     }
     return response
   },

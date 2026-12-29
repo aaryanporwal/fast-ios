@@ -28,7 +28,8 @@ Use plain query parameters on `https://fast.odinlabs.me/` — no redirects, shor
 - Convention: `<platform>-<product>-<MMDD>` with an optional `-N` suffix (e.g. `https://fast.odinlabs.me/?ref=x-fastios-1229`, `https://fast.odinlabs.me/?ref=li-fastios-1229`, `https://fast.odinlabs.me/?ref=x-fastios-1229-2`).
 - Validation: lowercase ASCII letters, digits, and single internal hyphens (`^[a-z0-9]+(?:-[a-z0-9]+)*$`), max 40 characters. Anything else is ignored.
 - Behavior:
-  - Opening `/?ref=<ref>` updates both displayed and copyable `curl` commands on the page to `curl -fsSL 'https://fast.odinlabs.me/?ref=<ref>' | bash` (single-quoted for zsh) and stores `<ref>` in `sessionStorage` for that tab.
+  - The page shows everyone the same command, `curl -fsSL https://fast.odinlabs.me | bash`. Opening `/?ref=<ref>` stores `<ref>` in `sessionStorage` for that tab, so views, Copy clicks and DMG clicks count toward the post.
+  - Installs from the page's command count as `direct`, so a post is compared by views and clicks, not finished installs. To track installs too, put `curl -fsSL 'https://fast.odinlabs.me/?ref=<ref>' | bash` in the post itself.
   - `curl` / `wget` requests to `/?ref=<ref>` (or `/install.sh?ref=<ref>`) receive `install.sh` directly, stamped with the validated `ref` and a fresh random `installId`.
   - On a fresh Mac install (when analytics is not opted out and `analytics.json` does not already exist), `install.sh` saves `installId`, `installRef`, and `installSource: "curl"` to `~/Library/Application Support/fast-ios/analytics.json`. Subsequent CLI, MCP, and menu-bar app events use that `installId` as their PostHog `distinct_id` and attach `install_ref` and `install_source`.
   - Client events (`dmg`, `brew_copy`, `curl_copy`) are sent via same-origin `navigator.sendBeacon` to `POST /t`; the DMG link stays a direct link to GitHub Releases.
@@ -47,7 +48,7 @@ The Worker sends anonymous, personless events (`$process_person_profile: false`,
 | `cli_command`, `mcp_tool`, `app_*` | Existing app/CLI/MCP events (`crates/fios-analytics`) | `install_ref`, `install_source` (`curl` / `brew` / `dmg`), `distinct_id = installId` |
 
 **How the funnel joins:**
-- **Site engagement (`site_view` → copy / DMG click → `site_script_fetch`):** joined by `ref` (aggregate per post; no cookies or URL tokens in the curl command).
+- **Site engagement (`site_view` → copy / DMG click):** joined by `ref` (aggregate per post). `site_script_fetch` is `direct` unless the command itself had `?ref=`.
 - **Install → usage → 7-day retention (`site_script_fetch` → first app/CLI/MCP event → active 7+ days later):** joined per Mac by the shared anonymous `distinct_id` (`installId`) **and** tagged with `install_ref`.
 - **DMG and Homebrew:** counted to the click (`site_dmg_click`, `site_brew_copy`); fresh installs record `install_source: "dmg"` or `"brew"` on app/CLI/MCP events without redirects or prompts.
 
