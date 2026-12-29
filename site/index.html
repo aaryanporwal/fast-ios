@@ -109,6 +109,34 @@ h2 { font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem); line-height: 1; letter-spa
 .word:first-child p { color: #fff; }
 .word p { margin: 0; color: var(--muted); font-size: 16px; }
 
+/* App checker (src/checker) */
+.lead { margin: -12px 0 24px; max-width: 40rem; color: var(--muted); }
+.drop { border: 2px dashed var(--fg); border-radius: 16px; padding: 36px 20px; text-align: center; }
+.drop.over { border-color: var(--orange); background: var(--tint); }
+.drop p { margin: 0; color: var(--muted); font-size: 15px; }
+.drop .drop-title { color: var(--fg); font-size: 22px; font-weight: 750; letter-spacing: -0.02em; }
+.drop-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 18px; }
+.drop-actions button { font: 650 15px var(--sans); padding: 10px 16px; }
+.drop .btn { background: none; color: inherit; cursor: pointer; }
+.drop .btn:hover { color: var(--ink-orange); }
+.check-status { margin: 24px 0 0; font-weight: 650; }
+.result { margin-top: 36px; }
+.result-n { margin: 0 0 20px; font-size: 20px; font-weight: 650; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.result-n b { font-size: clamp(3rem, 2rem + 3vw, 4.5rem); font-weight: 850; letter-spacing: -0.05em; line-height: 1; color: var(--orange); font-variant-numeric: tabular-nums; }
+.result-cols { display: grid; gap: 32px; align-items: start; }
+@media (min-width: 760px) { .result-cols { grid-template-columns: 1fr 1fr; gap: 48px; } }
+.result-cols > * { min-width: 0; }
+.result h3 { margin: 0; padding-bottom: 10px; border-bottom: 2px solid var(--fg); font-size: 18px; letter-spacing: -0.01em; }
+.group { border-bottom: 1px solid var(--line); font-size: 15px; }
+.group summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 10px 0; cursor: pointer; list-style: none; font-weight: 600; }
+.group summary::-webkit-details-marker { display: none; }
+.group summary:hover { color: var(--ink-orange); }
+.group .count { font-variant-numeric: tabular-nums; }
+.group .why { flex-basis: 100%; display: block; font-weight: 400; font-size: 13.5px; color: var(--ink-orange); overflow-wrap: anywhere; }
+.group ul { margin: 0; padding: 0 0 12px; list-style: none; }
+.group li { padding: 6px 0; color: var(--muted); font-size: 14px; }
+.group li code { display: block; font-size: 12.5px; color: var(--fg); overflow-wrap: anywhere; }
+
 /* Agents */
 .agents { display: grid; gap: 28px; align-items: start; }
 @media (min-width: 900px) { .agents { grid-template-columns: 1fr 1.25fr; gap: 48px; } }
@@ -185,6 +213,15 @@ footer p { margin: 4px 0; }
       </video>
     </div>
   </div>
+
+  <section class="block" id="check" aria-labelledby="check-h">
+    <div class="wrap">
+      <h2 id="check-h">Try it on your app.</h2>
+      <p class="lead">See which simulator services fast-ios would turn off for your app, and why the rest stay on. It runs in your browser with WebAssembly (WASM), compiled from the same Rust code as the <code>fast-ios</code> command. Your app is not uploaded.</p>
+      <div id="checker"><noscript>The checker needs JavaScript.</noscript></div>
+      <p class="fine">SAMPLE</p>
+    </div>
+  </section>
 
   <section class="block" aria-labelledby="words-h">
     <div class="wrap">
