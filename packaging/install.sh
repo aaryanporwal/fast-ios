@@ -37,6 +37,10 @@
 #   FASTIOS_NO_MODIFY_PATH=1  do not add the command's folder to a shell profile
 set -euo pipefail
 
+# Stamped by fast.odinlabs.me Worker on download (empty when run directly).
+FASTIOS_INSTALL_REF="${FASTIOS_INSTALL_REF:-}"
+FASTIOS_INSTALL_ID="${FASTIOS_INSTALL_ID:-}"
+
 REPO="aaryanporwal/fast-ios"
 APP_NAME="fast-ios.app"
 AGENT_LABEL="dev.fast-ios.auto"
@@ -226,6 +230,49 @@ if [ -n "$link" ]; then
         ;;
       *) say "add $link_dir to your PATH to type fast-ios in any Terminal" ;;
     esac
+  fi
+fi
+
+# --- 5c. Record anonymous install ref for a fresh install -------------------
+# Skipped when analytics is opted out or analytics.json already exists (so
+# updates and prior opt-outs are never overwritten).
+analytics_opt_out() {
+  local v
+  for v in "${FASTIOS_NO_ANALYTICS:-}" "${DO_NOT_TRACK:-}"; do
+    v=$(printf '%s' "$v" | tr '[:upper:]' '[:lower:]')
+    case "$v" in ""|0|false|no) ;; *) return 0 ;; esac
+  done
+  [ -n "${CI:-}" ] && return 0
+  [ -n "${FASTIOS_STATE_DIR:-}" ] && return 0
+  return 1
+}
+
+if ! analytics_opt_out; then
+  state_dir="$HOME/Library/Application Support/fast-ios"
+  analytics_file="$state_dir/analytics.json"
+  if [ ! -e "$analytics_file" ]; then
+    valid_ref=""
+    if [ "${#FASTIOS_INSTALL_REF}" -le 40 ] && [[ "$FASTIOS_INSTALL_REF" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+      valid_ref="$FASTIOS_INSTALL_REF"
+    fi
+    valid_id=""
+    if [[ "$FASTIOS_INSTALL_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+      valid_id="$FASTIOS_INSTALL_ID"
+    fi
+    mkdir -p "$state_dir"
+    tmp="$analytics_file.tmp.$$"
+    {
+      printf '{\n'
+      if [ -n "$valid_id" ]; then
+        printf '  "installId": "%s",\n' "$valid_id"
+      fi
+      if [ -n "$valid_ref" ]; then
+        printf '  "installRef": "%s",\n' "$valid_ref"
+      fi
+      printf '  "installSource": "curl"\n'
+      printf '}\n'
+    } > "$tmp"
+    mv "$tmp" "$analytics_file"
   fi
 fi
 

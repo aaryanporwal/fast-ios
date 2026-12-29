@@ -160,7 +160,7 @@ footer p { margin: 4px 0; }
     <div id="mascot" class="mascot-slot"><img src="tiger.webp" width="140" height="140" alt="fast-ios tiger"></div>
     <h1>Light iOS <em>simulators.</em></h1>
     <p class="lede">A third of the memory. One command.</p>
-    <div class="cmd"><pre><span class="p">$ </span><code>curl -fsSL https://fast.odinlabs.me | bash</code></pre><button class="copy" type="button">Copy</button></div>
+    <div class="cmd"><pre><span class="p">$ </span><code data-install-cmd>curl -fsSL https://fast.odinlabs.me | bash</code></pre><button class="copy" type="button" data-track="curl_copy">Copy</button></div>
     <p class="alt">Or <a href="#install">Homebrew, or the app</a>. Free and <a href="https://github.com/aaryanporwal/fast-ios">open source</a>.</p>
   </div>
 
@@ -231,21 +231,21 @@ fast-ios release &lt;ID&gt;                      # gives the simulator back</cod
         <div class="way">
           <h3>Terminal <span>Recommended</span></h3>
           <div>
-            <div class="cmd"><pre><code>curl -fsSL https://fast.odinlabs.me | bash</code></pre><button class="copy" type="button">Copy</button></div>
+            <div class="cmd"><pre><code data-install-cmd>curl -fsSL https://fast.odinlabs.me | bash</code></pre><button class="copy" type="button" data-track="curl_copy">Copy</button></div>
             <p>Installs the menu-bar app and the command, then opens the app. No password, no security warning. <a href="https://github.com/aaryanporwal/fast-ios/blob/main/packaging/install.sh">Read the script</a>.</p>
           </div>
         </div>
         <div class="way">
           <h3>Homebrew</h3>
           <div>
-            <div class="cmd"><pre><code>brew install aaryanporwal/fast-ios/fast-ios</code></pre><button class="copy" type="button">Copy</button></div>
+            <div class="cmd"><pre><code>brew install aaryanporwal/fast-ios/fast-ios</code></pre><button class="copy" type="button" data-track="brew_copy">Copy</button></div>
             <p>Builds from source on your Mac.</p>
           </div>
         </div>
         <div class="way">
           <h3>Mac app</h3>
           <div>
-            <a class="btn" href="https://github.com/aaryanporwal/fast-ios/releases/latest">Download the DMG</a>
+            <a class="btn" href="https://github.com/aaryanporwal/fast-ios/releases/latest" data-track="dmg">Download the DMG</a>
             <p>fast-ios is free and open source. Notarizing with Apple costs money, so the DMG isn't notarized yet; that will come once fast-ios has enough users. Until then, the first time macOS says “fast-ios” Not Opened. Click Done (not Move to Trash), then Open Anyway in System Settings, Privacy &amp; Security. The Terminal line above skips this warning.</p>
           </div>
         </div>
@@ -265,15 +265,40 @@ fast-ios release &lt;ID&gt;                      # gives the simulator back</cod
 </footer>
 
 <script>
+const REF_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const REF_KEY = 'fast-ios:ref';
+const parseRef = (v) => (v && v.length <= 40 && REF_RE.test(v) ? v : null);
+const urlRef = parseRef(new URLSearchParams(location.search).get('ref'));
+let ref = urlRef;
+if (urlRef) {
+  try { sessionStorage.setItem(REF_KEY, urlRef); } catch {}
+} else {
+  try { ref = parseRef(sessionStorage.getItem(REF_KEY)); } catch {}
+}
+if (ref) {
+  const cmd = `curl -fsSL 'https://fast.odinlabs.me/?ref=${ref}' | bash`;
+  document.querySelectorAll('code[data-install-cmd]').forEach((el) => {
+    el.textContent = cmd;
+  });
+}
+const track = (event) => {
+  if (!event || !navigator.sendBeacon) return;
+  try { navigator.sendBeacon(ref ? `/t?e=${event}&ref=${ref}` : `/t?e=${event}`); } catch {}
+};
 document.querySelectorAll('.copy').forEach((b) => {
   b.addEventListener('click', async () => {
     const text = b.dataset.target
       ? document.getElementById(b.dataset.target).textContent
       : b.parentElement.querySelector('code').textContent;
+    track(b.dataset.track);
     try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; }
     catch { b.textContent = 'Press ⌘C'; }
     setTimeout(() => (b.textContent = 'Copy'), 1600);
   });
+});
+document.querySelectorAll('a[data-track]').forEach((a) => {
+  a.addEventListener('click', () => track(a.dataset.track));
+  a.addEventListener('auxclick', (e) => { if (e.button === 1) track(a.dataset.track); });
 });
 // Launch film: when it scrolls into view, play with sound. Browsers allow that only after the visitor has tapped or
 // clicked the page; otherwise it plays muted and shows "Tap for sound". It pauses when it leaves the view.

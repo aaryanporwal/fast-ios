@@ -108,10 +108,14 @@ pub fn saved_choice() -> Option<bool> {
 }
 
 /// Turns analytics on or off for the command, the MCP server and the app.
-/// Turning it off deletes events not yet sent.
+/// Turning it off deletes events not yet sent and clears any stored install ref.
 pub fn set_enabled(on: bool) -> std::io::Result<()> {
     let mut s = settings();
     s.enabled = Some(on);
+    if !on {
+        s.install_ref = None;
+        process().install_ref = None;
+    }
     save(&s)?;
     if !on {
         let _ = std::fs::remove_file(queue_path());
@@ -121,15 +125,50 @@ pub fn set_enabled(on: bool) -> std::io::Result<()> {
 
 // MARK: Recording
 
+const MAX_REF_LEN: usize = 40;
+
+/// Validates a campaign ref (`^[a-z0-9]+(?:-[a-z0-9]+)*$`, max 40 chars).
+pub fn parse_ref(raw: &str) -> Option<&str> {
+    if raw.is_empty() || raw.len() > MAX_REF_LEN {
+        return None;
+    }
+    let bytes = raw.as_bytes();
+    if bytes[0] == b'-' || bytes[bytes.len() - 1] == b'-' {
+        return None;
+    }
+    let mut prev_hyphen = false;
+    for &b in bytes {
+        if b == b'-' {
+            if prev_hyphen {
+                return None;
+            }
+            prev_hyphen = true;
+        } else if b.is_ascii_lowercase() || b.is_ascii_digit() {
+            prev_hyphen = false;
+        } else {
+            return None;
+        }
+    }
+    Some(raw)
+}
+
 struct Process {
     source: &'static str,
     version: String,
     install_id: Option<String>,
+    install_ref: Option<String>,
+    install_source: Option<String>,
     suspended: bool,
 }
 
-static PROCESS: Mutex<Process> =
-    Mutex::new(Process { source: "cli", version: String::new(), install_id: None, suspended: false });
+static PROCESS: Mutex<Process> = Mutex::new(Process {
+    source: "cli",
+    version: String::new(),
+    install_id: None,
+    install_ref: None,
+    install_source: None,
+    suspended: false,
+});
 
 fn process() -> std::sync::MutexGuard<'static, Process> {
     PROCESS.lock().unwrap_or_else(|e| e.into_inner())
@@ -155,16 +194,28 @@ pub fn capture(event: &str, properties: Map<String, Value>) {
 }
 
 /// [`capture`] with the time it happened and a session ID.
-pub fn capture_at(event: &str, mut properties: Map<String, Value>, at: SystemTime, session_id: Option<&str>) {
+pub fn capture_at(event: &str, properties: Map<String, Value>, at: SystemTime, session_id: Option<&str>) {
     if !status().is_on() {
         return;
     }
+    let Some(payload) = build_event(event, properties, at, session_id) else {
+        return;
+    };
+    append(&payload);
+}
+
+fn build_event(
+    event: &str,
+    mut properties: Map<String, Value>,
+    at: SystemTime,
+    session_id: Option<&str>,
+) -> Option<Value> {
     let (source, version, suspended) = {
         let p = process();
         (p.source, p.version.clone(), p.suspended)
     };
     if suspended {
-        return;
+        return None;
     }
     let version = if version.is_empty() { "unknown".to_string() } else { version };
     properties.insert("source".into(), json!(source));
@@ -179,15 +230,21 @@ pub fn capture_at(event: &str, mut properties: Map<String, Value>, at: SystemTim
     if let Some(id) = session_id {
         properties.insert("$session_id".into(), json!(id));
     }
+    let (distinct_id, install_ref, install_source) = install_identity();
+    if let Some(r) = install_ref {
+        properties.insert("install_ref".into(), json!(r));
+    }
+    if let Some(src) = install_source {
+        properties.insert("install_source".into(), json!(src));
+    }
     let time: chrono::DateTime<chrono::Utc> = at.into();
-    let event = json!({
+    Some(json!({
         "event": event,
         "uuid": uuid_v7(),
-        "distinct_id": install_id(),
+        "distinct_id": distinct_id,
         "timestamp": time.to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
         "properties": properties,
-    });
-    append(&event);
+    }))
 }
 
 /// A new UUIDv7, also used for MCP session IDs.
@@ -297,6 +354,10 @@ fn send(batch: &[Value], timeout: Duration) -> bool {
 struct Settings {
     enabled: Option<bool>,
     install_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    install_ref: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    install_source: Option<String>,
 }
 
 /// `analytics.json` in the state folder: the switch and the install ID.
@@ -329,23 +390,49 @@ fn save(s: &Settings) -> std::io::Result<()> {
     std::fs::rename(&tmp, &path)
 }
 
-/// A random ID, made the first time an event is recorded on this Mac.
-fn install_id() -> String {
-    if let Some(id) = process().install_id.clone() {
-        return id;
+fn detect_install_source(exe: Option<&std::path::Path>) -> Option<&'static str> {
+    let path = exe?.to_string_lossy();
+    if path.contains("/Cellar/") {
+        Some("brew")
+    } else if path.contains(".app/Contents/MacOS/") {
+        Some("dmg")
+    } else {
+        None
+    }
+}
+
+/// The random install ID, optional campaign ref, and install source for this Mac.
+fn install_identity() -> (String, Option<String>, Option<String>) {
+    {
+        let p = process();
+        if let Some(id) = p.install_id.clone() {
+            return (id, p.install_ref.clone(), p.install_source.clone());
+        }
     }
     let mut s = settings();
+    let mut dirty = false;
     let id = match &s.install_id {
         Some(id) => id.clone(),
         None => {
             let id = uuid::Uuid::new_v4().to_string();
             s.install_id = Some(id.clone());
-            let _ = save(&s);
+            if s.install_source.is_none() {
+                s.install_source = detect_install_source(std::env::current_exe().ok().as_deref()).map(String::from);
+            }
+            dirty = true;
             id
         }
     };
-    process().install_id = Some(id.clone());
-    id
+    let install_ref = s.install_ref.as_deref().and_then(parse_ref).map(String::from);
+    let install_source = s.install_source.clone();
+    if dirty {
+        let _ = save(&s);
+    }
+    let mut p = process();
+    p.install_id = Some(id.clone());
+    p.install_ref = install_ref.clone();
+    p.install_source = install_source.clone();
+    (id, install_ref, install_source)
 }
 
 /// Appends one event as one line, in a single write in append mode, so
@@ -381,6 +468,16 @@ fn os_version() -> String {
 mod tests {
     use super::*;
 
+    static TEST_LOCK: Mutex<()> = Mutex::new(());
+
+    fn reset_process_cache() {
+        let mut p = process();
+        p.install_id = None;
+        p.install_ref = None;
+        p.install_source = None;
+        p.suspended = false;
+    }
+
     #[test]
     fn uuid_v7_is_version_7() {
         let id = uuid_v7();
@@ -396,15 +493,110 @@ mod tests {
     }
 
     #[test]
+    fn parse_ref_validates_strictly() {
+        assert_eq!(parse_ref("x-fastios-1229"), Some("x-fastios-1229"));
+        assert_eq!(parse_ref("li-fastios-1229-2"), Some("li-fastios-1229-2"));
+        assert_eq!(parse_ref("a"), Some("a"));
+        let max = "a".repeat(40);
+        assert_eq!(parse_ref(&max), Some(max.as_str()));
+
+        for bad in
+            ["", "X-fastios-1229", "x_fastios", "-lead", "trail-", "a--b", "x-fastios' | sh", "a b", &"a".repeat(41)]
+        {
+            assert_eq!(parse_ref(bad), None, "expected {bad:?} to be rejected");
+        }
+    }
+
+    #[test]
+    fn detect_install_source_from_exe_path() {
+        use std::path::Path;
+        assert_eq!(
+            detect_install_source(Some(Path::new("/opt/homebrew/Cellar/fast-ios/1.1.0/bin/fast-ios"))),
+            Some("brew")
+        );
+        assert_eq!(
+            detect_install_source(Some(Path::new("/Applications/fast-ios.app/Contents/MacOS/fast-ios"))),
+            Some("dmg")
+        );
+        assert_eq!(detect_install_source(Some(Path::new("/tmp/target/debug/fast-ios"))), None);
+        assert_eq!(detect_install_source(None), None);
+    }
+
+    #[test]
     fn switch_round_trip_in_a_temp_state_folder() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let dir = tempfile::tempdir().unwrap();
         fios_host::paths::override_state_dir(Some(dir.path().to_path_buf()));
+        reset_process_cache();
         assert_eq!(saved_choice(), None);
         set_enabled(false).unwrap();
         assert_eq!(saved_choice(), Some(false));
         assert!(!status().is_on());
         set_enabled(true).unwrap();
         assert_eq!(saved_choice(), Some(true));
+        fios_host::paths::override_state_dir(None);
+    }
+
+    #[test]
+    fn install_identity_reads_installer_analytics_json_and_ignores_invalid_ref() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempfile::tempdir().unwrap();
+        fios_host::paths::override_state_dir(Some(dir.path().to_path_buf()));
+
+        // Valid analytics.json written by packaging/install.sh
+        std::fs::write(
+            dir.path().join("analytics.json"),
+            r#"{
+  "installId": "11111111-2222-4333-8444-555555555555",
+  "installRef": "x-fastios-1229",
+  "installSource": "curl"
+}
+"#,
+        )
+        .unwrap();
+        reset_process_cache();
+        let (id, r, src) = install_identity();
+        assert_eq!(id, "11111111-2222-4333-8444-555555555555");
+        assert_eq!(r.as_deref(), Some("x-fastios-1229"));
+        assert_eq!(src.as_deref(), Some("curl"));
+
+        // Turning analytics off clears installRef on disk and in cache.
+        set_enabled(false).unwrap();
+        assert_eq!(settings().install_ref, None);
+        assert_eq!(process().install_ref, None);
+
+        // Invalid installRef in analytics.json is ignored.
+        std::fs::write(
+            dir.path().join("analytics.json"),
+            r#"{"installId": "11111111-2222-4333-8444-555555555555", "installRef": "BAD!REF"}"#,
+        )
+        .unwrap();
+        reset_process_cache();
+        let (_, bad_ref, _) = install_identity();
+        assert_eq!(bad_ref, None);
+
+        fios_host::paths::override_state_dir(None);
+    }
+
+    #[test]
+    fn build_event_attaches_install_ref_source_and_distinct_id() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempfile::tempdir().unwrap();
+        fios_host::paths::override_state_dir(Some(dir.path().to_path_buf()));
+        std::fs::write(
+            dir.path().join("analytics.json"),
+            r#"{"installId":"11111111-2222-4333-8444-555555555555","installRef":"li-fastios-1229","installSource":"curl"}"#,
+        )
+        .unwrap();
+        reset_process_cache();
+
+        let payload = build_event("cli_command", Map::new(), SystemTime::now(), None).unwrap();
+        assert_eq!(payload["distinct_id"], "11111111-2222-4333-8444-555555555555");
+        assert_eq!(payload["properties"]["install_ref"], "li-fastios-1229");
+        assert_eq!(payload["properties"]["install_source"], "curl");
+        assert_eq!(payload["properties"]["$process_person_profile"], false);
+        assert_eq!(payload["properties"]["$geoip_disable"], true);
+
         fios_host::paths::override_state_dir(None);
     }
 }
