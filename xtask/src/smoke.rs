@@ -8,7 +8,8 @@
 //!
 //! It runs on canned data with a home and state folder of its own, so it
 //! changes nothing on this Mac and sends no analytics. It does need the
-//! screen for about 15 seconds: windows open in front of what you are doing.
+//! screen for about 15 seconds: windows open in front of what you are doing,
+//! and the screen must stay unlocked.
 
 use std::fs;
 use std::io::{BufRead as _, BufReader};
@@ -44,7 +45,7 @@ pub fn run(args: &[String]) -> Result {
     let mut app = App::start(&bin, &["--self-test"], &home.0)?;
     let status = app.wait(SELF_TEST_LIMIT)?;
     let lines = app.output();
-    verdict(status, &lines).map_err(|e| fail(format!("{e}\n{}", tail(&lines))))?;
+    verdict(status, &lines).map_err(|e| fail(format!("{e}{}\n{}", locked_screen_note(), tail(&lines))))?;
 
     println!("smoke: a plain first launch stays up for {}s", PLAIN_LAUNCH.as_secs());
     let mut app = App::start(&bin, &[], &home.0)?;
@@ -72,6 +73,23 @@ fn verdict(status: Option<ExitStatus>, lines: &[String]) -> std::result::Result<
         return Err(format!("the app quit at \"{last}\", before the self test ended"));
     }
     Ok(())
+}
+
+/// macOS draws no windows behind the lock screen, so every step then times out.
+fn locked_screen_note() -> &'static str {
+    if !cfg!(target_os = "macos") {
+        return "";
+    }
+    let out = Command::new("/usr/sbin/ioreg").args(["-n", "Root", "-d1"]).output();
+    if out.is_ok_and(|o| says_locked(&String::from_utf8_lossy(&o.stdout))) {
+        "\nThe screen is locked, and windows are not drawn then. Unlock it and run this again."
+    } else {
+        ""
+    }
+}
+
+fn says_locked(ioreg: &str) -> bool {
+    ioreg.lines().any(|l| l.contains("\"IOConsoleLocked\" = Yes"))
 }
 
 fn tail(lines: &[String]) -> String {
@@ -191,6 +209,13 @@ mod tests {
         // Also when it crashes while quitting.
         assert!(verdict(abort, &lines(&["fastiosbar self-test passed"])).is_err());
         assert!(verdict(None, &l).unwrap_err().contains("hung"));
+    }
+
+    #[test]
+    fn reads_the_lock_state() {
+        assert!(says_locked("    |   \"IOConsoleLocked\" = Yes\n"));
+        assert!(!says_locked("    |   \"IOConsoleLocked\" = No\n"));
+        assert!(!says_locked(""));
     }
 
     #[test]
