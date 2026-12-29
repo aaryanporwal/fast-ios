@@ -81,8 +81,13 @@ pub fn init(cx: &mut App) {
         subscriptions.push(cx.observe(&bar.model, |this, _, cx| this.update_label(cx)));
         subscriptions.push(cx.observe(&bar.prefs, |this, _, cx| this.update_label(cx)));
         if let Some(popup) = &popup {
-            subscriptions.push(cx.subscribe(popup, |_, _, event: &PopupEvent, cx| match event {
-                PopupEvent::Opened => panel_opening(cx),
+            subscriptions.push(cx.subscribe(popup, |_, popup, event: &PopupEvent, cx| match event {
+                PopupEvent::Opened => {
+                    // This runs while the controller is being updated, so
+                    // nothing here may read it: `hide_hint(cx)` would abort.
+                    popup.read(cx).status_item().hide_hint();
+                    panel_opening(cx);
+                }
                 PopupEvent::Closed => {
                     let bar = Bar::get(cx);
                     bar.model.update(cx, |m, cx| {
@@ -153,9 +158,9 @@ impl StatusController {
 }
 
 /// The panel is about to show: follow the system appearance and accent and
-/// read Claude Code's state again, as the Swift app did on every open.
+/// read Claude Code's state again, as the Swift app did on every open. Must
+/// not read the controller: the popup's Opened event calls it mid-update.
 fn panel_opening(cx: &mut App) {
-    hide_hint(cx);
     let bar = Bar::get(cx);
     if bar.options.appearance.is_none() {
         theme::apply(cx, cx.window_appearance(), Some(theme::Accent::read_system()));
@@ -213,6 +218,7 @@ pub fn open_anywhere(cx: &mut App) {
 pub fn show_window(cx: &mut App) {
     let Some(controller) = controller(cx) else { return };
     close_popup(cx);
+    hide_hint(cx);
     panel_opening(cx);
     if let Some(handle) = controller.read(cx).window
         && handle.update(cx, |_, window, _| window.activate_window()).is_ok()
@@ -319,5 +325,37 @@ fn write_labels(cx: &App, dir: &std::path::Path) {
                 Err(e) => tracing::warn!("could not write {}: {e}", path.display()),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use gpui::TestAppContext;
+
+    use super::*;
+    use crate::options::LaunchOptions;
+    use crate::source::fixture::{Fixture, FixtureSource};
+
+    /// The popup's Opened event runs `panel_opening` while the controller is
+    /// being updated. In 1.1.0 it read the controller there, which aborted
+    /// the app every time the panel opened.
+    #[gpui::test]
+    fn panel_opening_works_while_the_controller_is_updated(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            let options = LaunchOptions { fixture: Some(Fixture::Sample), ..LaunchOptions::default() };
+            let bar = Bar::for_tests(options, Arc::new(FixtureSource::new(Fixture::Sample)), cx);
+            cx.set_global(bar);
+            let controller = cx.new(|_| StatusController {
+                popup: None,
+                window: None,
+                last_label: None,
+                _subscriptions: Vec::new(),
+            });
+            cx.set_global(StatusGlobal(controller.clone()));
+            controller.update(cx, |_, cx| panel_opening(cx));
+        });
     }
 }
