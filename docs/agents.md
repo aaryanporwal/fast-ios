@@ -433,7 +433,9 @@ fast-ios shot --app MyApp.app --udid "$UDID" --no-relaunch --tap "Continue" --wa
    installed app and its data first (Keychain items stay on the simulator),
    `--clean-status-bar` shows 9:41 with full battery and signal for this shot
    and then clears every status bar override, and `--jpeg` saves a JPEG
-   instead of a PNG.
+   instead of a PNG. A permission prompt left open by an earlier run stays
+   on screen even when its app is removed; answer it with
+   `--tap "Don’t Allow"` (iOS writes it with a curly apostrophe).
 3. **Wait.** `--wait <seconds>` is the timeout (default 6 s) for the screen
    to settle: 3 screenshots 0.4 s apart that are the same, or that differ in
    under 1% of the screen (a spinner, a blinking caret), which is ignored.

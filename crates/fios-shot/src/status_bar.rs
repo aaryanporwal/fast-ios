@@ -4,7 +4,8 @@
 use fios_core::FiosError;
 use fios_sim::simctl;
 
-/// 9:41, full signal, full battery (charged shows no bolt).
+/// 9:41, full signal, full battery (iOS 27 draws a bolt for `charged`,
+/// none for `discharging`).
 const CLEAN: [&str; 16] = [
     "--time",
     "9:41",
@@ -19,7 +20,7 @@ const CLEAN: [&str; 16] = [
     "--cellularBars",
     "4",
     "--batteryState",
-    "charged",
+    "discharging",
     "--batteryLevel",
     "100",
 ];
