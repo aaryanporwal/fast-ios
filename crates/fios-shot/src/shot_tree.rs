@@ -88,6 +88,23 @@ pub struct AXRunnerOutput {
     pub wait_seconds: Option<f64>,
     #[serde(default)]
     pub open_prompt_accepted: Option<bool>,
+    #[serde(default)]
+    pub taps: Vec<Tap>,
+}
+
+/// One `--tap`: what was asked for and how it went.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Tap {
+    /// The label or identifier asked for.
+    pub target: String,
+    pub tapped: bool,
+    /// "app", or "system" for a button of a system alert. None when not tapped.
+    #[serde(default)]
+    pub place: Option<String>,
+    /// Why it was not tapped.
+    #[serde(default)]
+    pub note: Option<String>,
 }
 
 /// One line per element: `Type "label" id=… value="…" [x,y,w,h]`, indented

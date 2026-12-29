@@ -175,7 +175,7 @@ fn option_args(name: &str, c: &CommandSpec) -> Vec<Arg> {
     let tool = tools::named(name);
     let repeatable = |flag: &str| {
         tool.and_then(|t| t.arg(&tools::camel_case(&flag[2..]))) == Some(tools::ArgType::Array)
-            || matches!(flag, "--keep" | "--grant")
+            || matches!(flag, "--keep" | "--grant" | "--tap")
     };
     let mut out: Vec<Arg> = Vec::new();
     let mut seen: Vec<String> = GLOBAL.iter().map(|g| g.to_string()).collect();

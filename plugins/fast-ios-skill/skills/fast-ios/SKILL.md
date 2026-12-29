@@ -174,6 +174,14 @@ about a second. The tree needs a simulator in the normal set (no `--set`);
 with `--set` you get the screenshot and `treeStatus: "unavailable"`.
 `--no-tree` skips it.
 
+To move on in an app that is already open, add `--no-relaunch` and one
+`--tap <label or id>` per step; a system alert's button such as "Allow" works
+too. Check `taps` in the result: after a tap that failed, the rest are skipped.
+
+```bash
+fast-ios shot --app path/to/.app --udid "$UDID" --no-relaunch --tap Continue --wait "Welcome" --max-width 400 --json
+```
+
 `--grant` (also on `run`) answers these prompts in advance: photos,
 photos-add, contacts, contacts-limited, calendar, reminders, location,
 location-always, microphone, media-library, motion, siri, or all.

@@ -13,6 +13,7 @@ use fios_core::{Date, JsonValue, SCHEMA_VERSION};
 use serde::Serialize;
 
 use crate::settle::Stability;
+use crate::shot_tree::Tap;
 use crate::tree_diff::TreeDiff;
 
 /// The simulator used; `state` is its state when the shot was taken
@@ -70,6 +71,10 @@ pub struct ShotResult<C = JsonValue> {
     /// appeared and was accepted. null when the runner did not look.
     pub open_prompt_accepted: Option<bool>,
     pub url_note: Option<String>,
+    /// One per --tap, in order. Not part of the Swift output: left out of
+    /// the JSON when nothing was to be tapped.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub taps: Vec<Tap>,
     pub screenshot: String,
     /// Size of the PNG as written, after any --max-width or --scale.
     pub screenshot_bytes: u64,
@@ -127,6 +132,7 @@ impl<C> Default for ShotResult<C> {
             url: None,
             open_prompt_accepted: None,
             url_note: None,
+            taps: Vec::new(),
             screenshot: String::new(),
             screenshot_bytes: 0,
             screenshot_width: 0,

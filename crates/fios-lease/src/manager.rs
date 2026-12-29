@@ -137,6 +137,9 @@ pub struct LeaseResult {
     pub runtime: String,
     pub device_type: String,
     pub profile: String,
+    /// True when the profile turns services off, whatever its name:
+    /// "full" is every optional service off, not a full simulator.
+    pub light: bool,
     pub source: Source,
     pub owner: String,
     pub owner_pid: Option<i32>,
@@ -1142,6 +1145,7 @@ async fn prepare_inner(
         runtime: runtime.to_string(),
         device_type: device_type.to_string(),
         profile: req.profile.name.clone(),
+        light: !req.profile.disable_set().is_empty(),
         source,
         owner: owner.to_string(),
         owner_pid,

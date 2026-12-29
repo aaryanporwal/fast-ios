@@ -22,6 +22,7 @@ use fios_host::clock;
 use fios_sim::{Log, disabled_store, learned, privacy, simctl, slimmer};
 
 use crate::output::{self, ShotResult, SimulatorRef, Timing, ms};
+use crate::shot_tree::Tap;
 use crate::{settle, shot_image, shot_runner, shot_session, shot_tree, tree_diff};
 
 /// What one shot does.
@@ -52,6 +53,12 @@ pub struct Options {
     /// Fill `treeDiff` with what changed since this simulator's previous
     /// shot of the app (not in the Swift version; off by default).
     pub tree_diff: bool,
+    /// Leave a running app as it is instead of restarting it (one that is
+    /// not running is still launched).
+    pub no_relaunch: bool,
+    /// Labels or identifiers to tap, in order, before the wait and the
+    /// screenshot.
+    pub taps: Vec<String>,
 }
 
 impl Options {
@@ -70,6 +77,8 @@ impl Options {
             grant: Vec::new(),
             cache: AppCacheRequest::default(),
             tree_diff: false,
+            no_relaunch: false,
+            taps: Vec::new(),
         }
     }
 
@@ -103,6 +112,8 @@ pub struct ShotInput {
     pub grant: Vec<String>,
     pub cache: CacheInput,
     pub tree_diff: bool,
+    pub no_relaunch: bool,
+    pub tap: Vec<String>,
 }
 
 /// Builds the options, checking every argument before anything runs (a
@@ -115,6 +126,9 @@ pub fn options(a: &ShotInput) -> Result<Options, FiosError> {
     o.tree = !a.no_tree;
     o.session = !a.no_session;
     o.tree_diff = a.tree_diff;
+    o.no_relaunch = a.no_relaunch;
+    o.taps = a.tap.clone();
+    check_taps(&o)?;
     if let Some(w) = a.max_width {
         if w <= 0 {
             return Err(FiosError::invalid("maxWidth must be a positive number of pixels."));
@@ -139,6 +153,19 @@ pub fn options(a: &ShotInput) -> Result<Options, FiosError> {
         o.timeout = Duration::from_secs(t as u64);
     }
     Ok(o)
+}
+
+/// Taps go through the XCTest runner that also reads the tree.
+pub fn check_taps(o: &Options) -> Result<(), FiosError> {
+    if o.taps.iter().any(|t| t.trim().is_empty()) {
+        return Err(FiosError::invalid("tap needs the label or identifier of an element."));
+    }
+    if !o.taps.is_empty() && !o.tree {
+        return Err(FiosError::invalid(
+            "tap uses the runner that reads the accessibility tree, so it cannot go with noTree (--no-tree).",
+        ));
+    }
+    Ok(())
 }
 
 /// A shot error (Swift's `ShotError`): code `internal`.
@@ -169,6 +196,14 @@ macro_rules! timed {
 pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<AppCacheSummary>, FiosError> {
     let start = Instant::now();
     let mut result: ShotResult<AppCacheSummary> = ShotResult::default();
+    check_taps(options)?;
+    if !options.taps.is_empty()
+        && let Some(set) = simctl::device_set()
+    {
+        return Err(FiosError::invalid(format!(
+            "tap cannot reach the custom device set {set}: xcodebuild, which taps, only sees the default set. Nothing was changed."
+        )));
+    }
 
     // A project folder may use the app cache (same rules as `run`).
     let mut app_path = options.app_path.clone();
@@ -216,7 +251,17 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
     timed!(
         result,
         "launch",
-        simctl::simctl(["launch", "--terminate-running-process", udid.as_str(), bundle_id.as_str()]).await
+        async {
+            // Without --terminate-running-process, `simctl launch` brings a
+            // running app to the front as it is, and starts one that is not.
+            let mut args = vec!["launch"];
+            if !options.no_relaunch {
+                args.push("--terminate-running-process");
+            }
+            args.extend([udid.as_str(), bundle_id.as_str()]);
+            simctl::simctl(args).await
+        }
+        .await
     )?;
     if let Some(url) = &options.url {
         timed!(result, "openurl", simctl::simctl(["openurl", udid.as_str(), url.as_str()]).await)?;
@@ -250,8 +295,8 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
     if options.url.is_some() && xctestrun.is_none() {
         result.url_note = Some(output::URL_NOTE_NO_RUNNER.into());
     }
-    if xctestrun.is_some() && (options.wait_text.is_some() || options.url.is_some()) {
-        // The runner accepts the link prompt and waits for the text, then
+    if xctestrun.is_some() && (options.wait_text.is_some() || options.url.is_some() || !options.taps.is_empty()) {
+        // The runner accepts the link prompt, taps and waits for the text, then
         // reads the tree; the screenshot follows once the screen settles.
         tree.read(&mut result, &mut root_width, options.wait_text.as_deref(), options.url.is_some()).await;
         let s = timed!(
@@ -273,6 +318,10 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
         result.apply(&s);
         tree.read(&mut result, &mut root_width, None, false).await;
     }
+    // A tap that never ran (no runner, or it failed) is reported, not lost.
+    if result.taps.is_empty() {
+        result.taps = options.taps.iter().map(|t| not_run(t)).collect();
+    }
     let image = timed!(result, "resize", shot_image::finish(&png, options.max_width, options.scale))?;
     result.screenshot_width = image.width;
     result.screenshot_height = image.height;
@@ -280,6 +329,15 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
     result.set_pixels_per_point(image.width, root_width);
     result.total_ms = ms(start.elapsed());
     Ok(result)
+}
+
+fn not_run(target: &str) -> Tap {
+    Tap {
+        target: target.to_string(),
+        tapped: false,
+        place: None,
+        note: Some("the runner did not finish, so it is not known to have been tapped; see treeNote".into()),
+    }
 }
 
 /// Reading the tree, once the runner is prepared.
@@ -301,6 +359,7 @@ impl TreeRead<'_> {
     ) {
         let Some(xctestrun) = self.xctestrun else { return };
         let (udid, bundle, timeout) = (self.udid, self.bundle_id, self.options.timeout);
+        let taps = &self.options.taps;
         let out = if self.options.session {
             let started = timed!(result, "treeSession", shot_session::ensure(udid, xctestrun, self.log).await);
             match started {
@@ -309,7 +368,7 @@ impl TreeRead<'_> {
                     timed!(
                         result,
                         "tree",
-                        shot_session::read(udid, bundle, wait_text, accept_open_prompt, timeout).await
+                        shot_session::read(udid, bundle, wait_text, accept_open_prompt, taps, timeout).await
                     )
                 }
                 Err(e) => Err(e),
@@ -319,7 +378,7 @@ impl TreeRead<'_> {
             timed!(
                 result,
                 "tree",
-                shot_runner::read(udid, bundle, wait_text, accept_open_prompt, timeout, xctestrun).await
+                shot_runner::read(udid, bundle, wait_text, accept_open_prompt, taps, timeout, xctestrun).await
             )
         };
         match out {
@@ -337,6 +396,7 @@ impl TreeRead<'_> {
                     result.wait_text_found = out.wait_text_found;
                 }
                 result.open_prompt_accepted = out.open_prompt_accepted;
+                result.taps = out.taps;
                 if self.options.tree_diff {
                     result.tree_diff = tree_diff::diff_with_previous(udid, bundle, &out.root);
                 }

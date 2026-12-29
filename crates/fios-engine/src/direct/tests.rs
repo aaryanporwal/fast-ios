@@ -298,6 +298,7 @@ async fn lease_leases_then_leases_lists_it_like_swift() {
     assert_eq!(out["source"], "created");
     assert_eq!(out["deviceSet"], json!(set));
     assert_eq!(out["profile"], "full");
+    assert_eq!(out["light"], true, "\"full\" names the light set, not a full simulator");
     let said = messages(&seen);
     assert!(said.iter().any(|m| m == Phase::Booting.message()), "{said:?}");
     let udid = out["udid"].as_str().unwrap().to_string();

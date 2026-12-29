@@ -15,7 +15,7 @@
 //! - `heartbeat`: rewritten by the runner every loop (its existence means
 //!   ready);
 //! - `req-<id>.json`: one request `{"bundleId", "out", "waitText",
-//!   "timeout", "acceptOpen"}`, written as `tmp-<id>` and renamed;
+//!   "timeout", "acceptOpen", "taps"}` (`taps` only when asked), written as `tmp-<id>` and renamed;
 //! - `out-<id>.json`: the answer (the runner writes `.partial`, then
 //!   renames), or `{"error": "…"}`;
 //! - `stop`: asks the runner to end after the current read;
@@ -251,6 +251,9 @@ pub struct Request {
     pub wait_text: String,
     pub timeout: f64,
     pub accept_open: bool,
+    /// Labels or identifiers to tap, in order, before the wait.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub taps: Vec<String>,
 }
 
 /// Removes a cancelled or finished request's files.
@@ -272,6 +275,7 @@ pub async fn read(
     bundle_id: &str,
     wait_text: Option<&str>,
     accept_open_prompt: bool,
+    taps: &[String],
     timeout: Duration,
 ) -> Result<Output, FiosError> {
     let dir = folder(udid);
@@ -286,6 +290,7 @@ pub async fn read(
         wait_text: wait_text.unwrap_or("").to_string(),
         timeout: timeout.as_secs() as f64,
         accept_open: accept_open_prompt,
+        taps: taps.to_vec(),
     };
     // Written under another name, then renamed: the runner only picks up req-*.json.
     let temp = dir.join(format!("tmp-{id}"));
@@ -297,7 +302,7 @@ pub async fn read(
     }
     let _files = RequestFiles { request: queued, out: out.clone() };
 
-    let deadline = Instant::now() + timeout + Duration::from_secs(30);
+    let deadline = Instant::now() + shot_runner::steps_time(timeout, taps) + Duration::from_secs(30);
     loop {
         if let Ok(answer) = std::fs::read(&out) {
             if let Ok(serde_json::Value::Object(obj)) = serde_json::from_slice::<serde_json::Value>(&answer)

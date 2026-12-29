@@ -65,6 +65,12 @@ fn arguments_are_checked_before_anything_runs() {
     let e = bad(ShotInput { cache: CacheInput { configuration: Some(String::new()), ..Default::default() }, ..base() });
     assert_eq!(e.to_string(), "configuration must not be empty, such as Debug.");
 
+    let tap = |t: &str, no_tree| ShotInput { tap: vec![t.into()], no_tree, ..base() };
+    assert!(bad(tap(" ", false)).to_string().starts_with("tap needs the label"));
+    assert!(bad(tap("Continue", true)).to_string().contains("--no-tree"));
+    let o = options(&ShotInput { no_relaunch: true, ..tap("Continue", false) }).unwrap();
+    assert_eq!((o.no_relaunch, o.taps), (true, vec!["Continue".to_string()]));
+
     let o = options(&ShotInput {
         wait: Some("Welcome".into()),
         grant: vec!["Photos".into(), "photos".into()],
@@ -152,6 +158,27 @@ async fn a_shot_installs_launches_and_photographs_the_app() {
     assert!(!r.installed);
     assert!(!sim2.subcommands().contains(&"install".to_string()));
     assert!(r.log.is_empty());
+
+    // --no-relaunch: a running app is brought to the front, not ended.
+    let sim3 = fake(Some(app.clone()));
+    sim3.add(sim.device(&udid).unwrap());
+    o.no_relaunch = true;
+    sim3.run(run(&o)).await.unwrap();
+    let launch = sim3.calls().into_iter().find(|c| c.first().is_some_and(|a| a == "launch")).unwrap();
+    assert_eq!(launch, ["launch", udid.as_str(), "dev.fastios.sample"]);
+}
+
+#[tokio::test]
+async fn taps_in_a_custom_device_set_are_refused_before_anything_runs() {
+    let _g = SERIAL.lock().await;
+    ready();
+    let sim = fake(None);
+    let mut o = Options::new(fixture().to_string_lossy(), PathBuf::from("/nope"));
+    o.taps = vec!["Continue".into()];
+    let e = simctl::with_device_set(Some("/tmp/set".into()), sim.run(run(&o))).await.unwrap_err();
+    assert_eq!(e.code(), "invalid_arguments");
+    assert!(e.to_string().contains("custom device set"), "{e}");
+    assert!(sim.calls().is_empty());
 }
 
 #[tokio::test]
