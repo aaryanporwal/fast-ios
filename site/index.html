@@ -111,6 +111,7 @@ h2 { font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem); line-height: 1; letter-spa
 
 /* App checker (src/checker) */
 .lead { margin: -12px 0 24px; max-width: 40rem; color: var(--muted); }
+.sample { margin: 0 0 16px; }
 .drop { border: 2px dashed var(--fg); border-radius: 16px; padding: 36px 20px; text-align: center; }
 .drop.over { border-color: var(--orange); background: var(--tint); }
 .drop p { margin: 0; color: var(--muted); font-size: 15px; }
@@ -132,6 +133,8 @@ h2 { font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem); line-height: 1; letter-spa
 .group summary::-webkit-details-marker { display: none; }
 .group summary:hover { color: var(--ink-orange); }
 .group .count { font-variant-numeric: tabular-nums; }
+.group .count::after { content: "+"; display: inline-block; width: 1em; margin-left: 6px; text-align: center; color: var(--orange); }
+.group[open] .count::after { content: "\2212"; }
 .group .why { flex-basis: 100%; display: block; font-weight: 400; font-size: 13.5px; color: var(--ink-orange); overflow-wrap: anywhere; }
 .group ul { margin: 0; padding: 0 0 12px; list-style: none; }
 .group li { padding: 6px 0; color: var(--muted); font-size: 14px; }
@@ -218,8 +221,9 @@ footer p { margin: 4px 0; }
     <div class="wrap">
       <h2 id="check-h">Try it on your app.</h2>
       <p class="lead">See which simulator services fast-ios would turn off for your app, and why the rest stay on. It runs in your browser with WebAssembly (WASM), compiled from the same Rust code as the <code>fast-ios</code> command. Your app is not uploaded.</p>
+      <!-- Linked, not hosted: Expo's archive has no license file. The result shown by the button is src/checker/expo-go.json, from this same build. -->
+      <p class="fine sample">No app at hand? <a href="https://github.com/expo/expo-go-releases/releases/download/Expo-Go-59.0.3/Expo-Go-59.0.3.tar.gz">Download Expo Go 59.0.3 for the simulator</a> (194 MB, from Expo) and drop the file below as it is.</p>
       <div id="checker"><noscript>The checker needs JavaScript.</noscript></div>
-      <p class="fine">SAMPLE</p>
     </div>
   </section>
 

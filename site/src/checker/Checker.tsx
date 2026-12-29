@@ -80,7 +80,7 @@ export function Checker() {
         <input
           ref={picker}
           type="file"
-          accept=".app,.zip,.ipa,.gz,.tgz"
+          accept=".app,.zip,.ipa,.gz,.tgz,.tar"
           aria-label="Your app: a .zip or .ipa"
           hidden
           onChange={(e) => {
@@ -124,7 +124,8 @@ function Result({ report }: { report: Report }) {
         </div>
       </div>
       <p class="fine">
-        If the app turns out to need a service that is off, fast-ios turns it back on. The same list in Terminal:{' '}
+        When the app calls a service that is off, fast-ios can turn it back on within seconds. The same list in
+        Terminal:{' '}
         <code>fast-ios profile {/^[\w.-]+$/.test(report.app) ? report.app : `"${report.app}"`}</code>
       </p>
     </div>

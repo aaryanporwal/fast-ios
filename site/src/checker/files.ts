@@ -44,10 +44,11 @@ export function pickApp(files: Files, source: string): App {
     throw new CheckError(`${source} has ${roots.size} apps in it (${names}). Drop one .app.`)
   }
   if (mac) throw new CheckError(`${source} is a Mac app. Drop an iOS app.`)
-  // An archive of the app's contents, without the .app folder around them.
-  if (files.has('Info.plist')) {
-    return { name: `${source.replace(/\.(zip|ipa|tgz|tar\.gz|tar)$/i, '')}.app`, files }
-  }
+  // The app's contents without a .app folder around them, which is how Expo
+  // Go's archive comes, or that archive unpacked.
+  const name = `${source.replace(/\.(zip|ipa|tgz|tar\.gz|tar)$/i, '')}.app`
+  if (files.has('Info.plist')) return { name, files }
+  if (files.has(`${source}/Info.plist`)) return { name, files: inside(`${source}/`) }
   throw new CheckError(`No iOS .app in ${source}. Drop the built .app, or a .zip or .ipa of it.`)
 }
 
@@ -61,7 +62,7 @@ function worthReading(path: string): boolean {
   const name = path.split('/').pop()!
   const app = /(?:^|\/)[^/]+\.app\/(.+)$/.exec(path)
   if (app) return /^(Contents|(Frameworks|PlugIns)(\/[^/]+)?)$/.test(app[1])
-  return !name.startsWith('.') && !SKIPPED.has(name) && !/\.(framework|bundle|dSYM|xcodeproj|xcworkspace)$/.test(name)
+  return !name.startsWith('.') && !SKIPPED.has(name) && !/\.(bundle|dSYM|xcodeproj|xcworkspace)$/.test(name)
 }
 
 async function walk(entry: FileSystemEntry, path: string, out: Files): Promise<void> {
@@ -103,7 +104,7 @@ export function appFromDrop(data: DataTransfer): Promise<App> {
 
 export async function appFromFile(file: File): Promise<App> {
   const head = await file
-    .slice(0, 4)
+    .slice(0, 512)
     .arrayBuffer()
     .then((b) => new Uint8Array(b))
     .catch(() => null)
@@ -113,9 +114,12 @@ export async function appFromFile(file: File): Promise<App> {
     const tar = await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).blob()
     return pickApp(await untar(tar), file.name)
   }
+  // Safari unpacks a downloaded .tar.gz to a .tar.
+  if (isTar(head)) return pickApp(await untar(file), file.name)
   throw new CheckError(`${file.name} is not an app. Drop the built .app, or a .zip or .ipa of it.`)
 }
 
+const isTar = (header: Uint8Array) => new TextDecoder().decode(header.subarray(257, 262)) === 'ustar'
 const view = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength)
 
 export async function unzip(zip: Blob): Promise<Files> {
@@ -177,8 +181,7 @@ export async function untar(tar: Blob): Promise<Files> {
       longName = text(await bytes(data))
       continue
     }
-    const ustar = text(header.subarray(257, 262)) === 'ustar'
-    const folder = ustar && header[262] === 0 ? text(header.subarray(345, 500)) : ''
+    const folder = isTar(header) && header[262] === 0 ? text(header.subarray(345, 500)) : ''
     const path = (longName || (folder ? `${folder}/` : '') + text(header.subarray(0, 100))).replace(/^(\.\/)+/, '')
     longName = ''
     if (type === '0' || type === '\0') files.set(path, () => bytes(data))

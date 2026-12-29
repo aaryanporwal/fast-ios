@@ -23,13 +23,14 @@ function archives() {
   run('.', 'zip', '-qr', join(dir, 'a.zip'), 'Payload')
   run('.', 'zip', '-qr0', join(dir, 'stored.ipa'), 'Payload')
   run('Payload/Sample.app', 'tar', '-czf', join(dir, 'Sample.tar.gz'), '.')
+  run('Payload/Sample.app', 'tar', '-cf', join(dir, 'Sample.tar'), '.')
   return dir
 }
 
 describe('the app checker', () => {
-  it('reads an app from a zip, an ipa and a tar.gz of its contents', async () => {
+  it('reads an app from a zip, an ipa and a tar of its contents', async () => {
     const dir = archives()
-    for (const name of ['a.zip', 'stored.ipa', 'Sample.tar.gz']) {
+    for (const name of ['a.zip', 'stored.ipa', 'Sample.tar.gz', 'Sample.tar']) {
       const app = await appFromFile(file(join(dir, name), name))
       assert.equal(app.name, 'Sample.app', name)
       const { report, facts } = await checker.check(app)
@@ -45,10 +46,22 @@ describe('the app checker', () => {
   it('picks the outer app, and says what is wrong otherwise', async () => {
     const nested = listing('Payload/A.app/Info.plist', 'Payload/A.app/Watch/B.app/Info.plist', '__MACOSX/A.app/Info.plist')
     assert.equal(pickApp(nested, 'a.ipa').name, 'A.app')
+    assert.equal(pickApp(listing('Expo-Go/Info.plist'), 'Expo-Go').name, 'Expo-Go.app')
     assert.throws(() => pickApp(listing('A.app/Info.plist', 'B.app/Info.plist'), 'x.zip'), /2 apps in it \(A\.app, B\.app\)/)
     assert.throws(() => pickApp(listing('M.app/Contents/Info.plist'), 'M.app'), /is a Mac app/)
     assert.throws(() => pickApp(listing('readme.txt'), 'x.zip'), /No iOS \.app/)
     await assert.rejects(appFromFile(new File(['hello'], 'notes.txt')), /is not an app/)
     await assert.rejects(checker.check(pickApp(listing('Bad.app/Info.plist'), 'x')), /Bad\.app has no readable Info\.plist/)
+  })
+})
+
+describe("the page's Expo Go example", () => {
+  it('is the build the page links to, and gives what `fast-ios profile` gives for it', () => {
+    const facts = JSON.parse(readFileSync(new URL('./expo-go.json', import.meta.url), 'utf8'))
+    const page = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
+    assert.ok(page.includes(`/${facts.appPath.replace(/\.app$/, '')}.tar.gz"`))
+    const report = checker.checkFacts(facts)
+    // Counted by fast-ios 1.1.1 on the app itself, on a Mac. Update it when the rules change.
+    assert.deepEqual([report.off, report.total], [141, 173])
   })
 })
