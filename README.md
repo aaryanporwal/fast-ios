@@ -59,7 +59,7 @@ Codex, `AGENTS.md`, leases and lanes: [docs/agents.md](docs/agents.md).
 
 ## Free and open source
 
-fast-ios is free and open source under [PolyForm Noncommercial 1.0.0](LICENSE); commercial use needs a license from [Aaryan Porwal](https://github.com/aaryanporwal). The DMG isn't notarized yet (that costs money and will come with more users), so macOS says **“fast-ios” Not Opened** the first time ([what to click](docs/install.md)). The one-line install shows no warning.
+fast-ios is free and open source under [PolyForm Noncommercial 1.0.0](LICENSE); commercial use needs a license from [Aaryan Porwal](https://github.com/aaryanporwal). The app is signed and notarized by Apple, so it opens with no “Not Opened” warning, from the DMG or the one-line install.
 
 If fast-ios saves you time, ⭐ star the repo or [sponsor Aaryan on GitHub](https://github.com/sponsors/aaryanporwal).
 
