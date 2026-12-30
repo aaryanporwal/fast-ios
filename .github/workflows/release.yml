@@ -9,7 +9,8 @@
 # replace notarized files with unsigned ones:
 #   MACOS_CERTIFICATE (base64 .p12), MACOS_CERTIFICATE_PASSWORD,
 #   SIGN_IDENTITY ("Developer ID Application: ..."),
-#   APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD (notarytool).
+#   APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD (notarytool),
+#   SPARKLE_KEY (the private key that signs updates).
 name: Release
 
 on:
@@ -37,11 +38,12 @@ jobs:
       CARGO_TERM_COLOR: always
       CARGO_INCREMENTAL: "0"
       HAS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE != '' }}
+      HAS_SPARKLE_KEY: ${{ secrets.SPARKLE_KEY != '' }}
       HAS_NOTARY: ${{ secrets.APPLE_ID != '' && secrets.APPLE_TEAM_ID != '' && secrets.APPLE_APP_PASSWORD != '' }}
     steps:
       - name: Signing and notarization secrets are set
         run: |
-          [ "$HAS_CERTIFICATE" = true ] && [ "$HAS_NOTARY" = true ] || { echo "Set the secrets listed at the top of release.yml first."; exit 1; }
+          [ "$HAS_CERTIFICATE" = true ] && [ "$HAS_NOTARY" = true ] && [ "$HAS_SPARKLE_KEY" = true ] || { echo "Set the secrets listed at the top of release.yml first."; exit 1; }
 
       - uses: actions/checkout@v4
         with:
@@ -96,11 +98,19 @@ jobs:
           cargo xtask dmg
 
       # Opens the app that is about to ship and clicks through onboarding
-      # and the panel. A crash or a hang stops the release here, before
-      # anything is attached. 1.1.0 crashed whenever its panel opened.
-      - name: The built app opens, works and quits
-        timeout-minutes: 6
-        run: cargo xtask smoke
+      # and the panel, then updates an older copy of it. A crash, a hang or a
+      # failed update stops the release here, before anything is attached.
+      # 1.1.0 crashed whenever its panel opened; 1.2.0's Update did nothing.
+      - name: The built app opens, works, quits and updates
+        timeout-minutes: 10
+        env:
+          SPARKLE_KEY: ${{ secrets.SPARKLE_KEY }}
+        run: |
+          export SPARKLE_KEY_FILE="$RUNNER_TEMP/sparkle-key"
+          (umask 077; printf '%s' "$SPARKLE_KEY" > "$SPARKLE_KEY_FILE")
+          cargo xtask smoke
+          cargo xtask appcast
+          rm "$SPARKLE_KEY_FILE"
 
       - name: Attach to the release
         run: |
@@ -110,4 +120,4 @@ jobs:
           else
             gh release create "$TAG" --title "fast-ios $VERSION" --notes-file "$notes"
           fi
-          gh release upload "$TAG" "dist/fast-ios-$VERSION.zip" "dist/fast-ios-$VERSION.dmg" --clobber
+          gh release upload "$TAG" "dist/fast-ios-$VERSION.zip" "dist/fast-ios-$VERSION.dmg" dist/appcast.xml --clobber

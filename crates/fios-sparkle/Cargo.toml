@@ -1,0 +1,44 @@
+[package]
+name = "fios-sparkle"
+description = "Updates the menu bar app with Sparkle (https://sparkle-project.org), when the app bundle has it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.3"
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "NSArray",
+    "NSBundle",
+    "NSError",
+    "NSObject",
+    "NSString",
+] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "NSApplication",
+    "NSButton",
+    "NSButtonCell",
+    "NSActionCell",
+    "NSCell",
+    "NSControl",
+    "NSResponder",
+    "NSView",
+    "NSWindow",
+] }
+
+[lints.rust]
+# Sparkle is reached through objc2, which needs `unsafe` for message sends.
+# Every block carries a SAFETY comment.
+unsafe_code = "allow"
+unsafe_op_in_unsafe_fn = "deny"
+rust_2018_idioms = { level = "warn", priority = -1 }
+missing_docs = "warn"
+
+[lints.clippy]
+print_stdout = "deny"
+dbg_macro = "deny"
+undocumented_unsafe_blocks = "warn"

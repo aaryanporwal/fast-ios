@@ -86,7 +86,7 @@ pub async fn run(ctx: &mut Ctx) -> Result<i32> {
         return Ok(exit::OK);
     }
     // Only a person at a terminal is welcomed; never the helper (its stderr is the log).
-    if ctx.is_person && !matches!(name.as_deref(), Some("mcp" | "completions" | "_agent")) {
+    if ctx.is_person && !matches!(name.as_deref(), Some("mcp" | "completions" | "_agent" | "_after-update")) {
         commands::simple::welcome_once();
     }
     // `fast-ios` alone is the product: a short status and the one next step.
@@ -121,6 +121,7 @@ pub async fn run(ctx: &mut Ctx) -> Result<i32> {
         "on" => return commands::simple::on(ctx, verbose).await,
         "off" if positional.is_empty() => return commands::simple::off_all(ctx, verbose).await,
         "_agent" => return commands::simple::agent(ctx).await,
+        "_after-update" => return commands::update::after(ctx).await,
         "update" => return commands::update::run(ctx, p.has("--check")).await,
         "uninstall" if !ctx.json => return commands::simple::uninstall(ctx, p.has("--dry-run")).await,
         "uninstall" => {

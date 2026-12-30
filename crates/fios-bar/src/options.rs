@@ -18,6 +18,8 @@
 //! - `--show-window`: the menu in a normal window, as when the icon is hidden.
 //! - `--self-test`: click through onboarding and the panel, then quit; exit
 //!   code 0 when everything worked (see [`crate::self_test`]).
+//! - `--self-test-update`: click Update and Sparkle's buttons; the app is
+//!   replaced and quit when everything works.
 //! - `--claude-working`: the Connect Claude Code progress row.
 //!
 //! Lines the hooks print go to stderr; scripts read them with `2>&1`.
@@ -60,6 +62,8 @@ pub struct LaunchOptions {
     pub no_intro: bool,
     /// `--self-test`.
     pub self_test: bool,
+    /// `--self-test-update`: canned data, but the real Sparkle.
+    pub self_test_update: bool,
 }
 
 impl LaunchOptions {
@@ -88,12 +92,17 @@ impl LaunchOptions {
             _ => None,
         });
         let self_test = has("--self-test");
+        let self_test_update = has("--self-test-update");
         LaunchOptions {
             // Canned data, so a self test never changes this Mac.
-            fixture: if self_test { Some(Fixture::FirstLaunch) } else { fixture },
+            fixture: match (self_test, self_test_update) {
+                (true, _) => Some(Fixture::FirstLaunch),
+                (_, true) => Some(Fixture::Sample),
+                _ => fixture,
+            },
             appearance,
             open_menu: has("--open-menu"),
-            keep_open: self_test || has("--keep-open"),
+            keep_open: self_test || self_test_update || has("--keep-open"),
             label_dir: value("--label-snapshots").or_else(|| value("--label-dir")).map(PathBuf::from),
             show_onboarding: has("--onboarding"),
             show_window: has("--show-window"),
@@ -101,6 +110,7 @@ impl LaunchOptions {
             claude_working: has("--claude-working"),
             no_intro: has("--no-intro"),
             self_test,
+            self_test_update,
         }
     }
 

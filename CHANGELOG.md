@@ -6,6 +6,8 @@ from the menu bar or with `fast-ios update`.
 ## Unreleased
 
 - Fixed: clicking Update in the menu bar installed the new version but kept the old app running. This also fixes the button in the versions you already have.
+- The menu bar app now updates with [Sparkle](https://sparkle-project.org), which many Mac apps use. It shows the progress, and says so if an update fails.
+- Fixed: the same Update problem for Homebrew installs.
 
 ## 1.2.0 (2026-12-30)
 
