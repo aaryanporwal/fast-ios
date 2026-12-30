@@ -4,7 +4,8 @@
 //!   `lipo`, assembled into `fast-ios.app`, signed, optionally notarized,
 //!   and zipped as `dist/fast-ios-<version>.zip`.
 //! - `dmg`: `dist/fast-ios-<version>.dmg` from the bundled app.
-//! - `smoke`: open the bundled app and click through it.
+//! - `appcast`: `dist/appcast.xml`, the signed feed Sparkle updates from.
+//! - `smoke`: open the bundled app, click through it, and update an older copy.
 //! - `check`: every check that runs before a push.
 //! - `wasm`: the website's app checker, `site/src/checker/fios.wasm`.
 //! - `version`: print the workspace version.
@@ -14,6 +15,8 @@ mod bundle;
 mod check;
 mod dmg;
 mod smoke;
+mod smoke_update;
+mod sparkle;
 mod util;
 mod wasm;
 
@@ -30,10 +33,15 @@ TASKS
       Build dist/fast-ios-<version>.dmg from target/bundle/fast-ios.app,
       with the window layout from packaging/dmg/DS_Store. --build runs
       `bundle` first.
-  smoke [--bin <path>]
+  appcast
+      Write dist/appcast.xml for the bundled app and its zip. Attach it to
+      the GitHub release: the app finds updates through it.
+  smoke [--bin <path>] [--no-update]
       Open the bundled app, click through onboarding and the panel, and quit;
-      fails when it crashes or hangs. Takes the screen for about 15 seconds.
-      --bin tests another FastIOSBar.
+      then update an older copy of it with its own Update button. Fails when
+      it crashes, hangs, or the old copy keeps running. Takes the screen for
+      about a minute. --bin tests another FastIOSBar. --no-update leaves the
+      update out: it needs the Sparkle key.
   check [--conformance]
       Plugin hook test, plugin versions, directory skill, cargo fmt, clippy
       with warnings as errors, cargo test, and the conformance suite when
@@ -49,6 +57,8 @@ ENVIRONMENT
   FASTIOS_BUILD        build number, the app's CFBundleVersion (default:
                        the git commit count)
   SIGN_IDENTITY        codesign identity (default: ad hoc, \"-\")
+  SPARKLE_KEY_FILE     the private key that signs updates (default:
+                       ~/.fast-ios-signing/sparkle-ed25519-key)
   NOTARY_PROFILE       notarytool keychain profile, or all three of:
   APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD
                        notarize the app and the DMG with these credentials
@@ -63,6 +73,7 @@ fn main() -> ExitCode {
     let result = match task.as_str() {
         "bundle" => bundle::run(rest),
         "dmg" => dmg::run(rest),
+        "appcast" => sparkle::run(rest),
         "smoke" => smoke::run(rest),
         "check" => check::run(rest),
         "wasm" => wasm::run(rest),

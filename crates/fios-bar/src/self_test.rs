@@ -34,6 +34,9 @@ const TIMEOUT: Duration = Duration::from_secs(20);
 /// may have been disabled, or the window still moving.
 const CLICK_AGAIN: Duration = Duration::from_secs(2);
 
+/// How long Sparkle may take to download, install and quit this app.
+const UPDATE_TIMEOUT: Duration = Duration::from_secs(90);
+
 type Places = HashMap<SharedString, (AnyWindowHandle, Bounds<Pixels>)>;
 
 thread_local! {
@@ -61,6 +64,15 @@ pub fn mark(id: impl Into<SharedString>, element: impl IntoElement) -> AnyElemen
 /// Runs the script in the app and exits with 1 when a step fails. When all
 /// pass, the script's last step has quit the app.
 pub fn run(cx: &mut App) {
+    play(cx, async |cx| script(cx).await);
+}
+
+/// Runs [`update_script`]; when all goes well Sparkle ends the app.
+pub fn run_update(cx: &mut App) {
+    play(cx, async |cx| update_script(cx).await);
+}
+
+fn play(cx: &mut App, script: impl AsyncFnOnce(&AsyncApp) -> Step + 'static) {
     PLACES.with_borrow_mut(|places| *places = Some(Places::new()));
     cx.spawn(async move |cx| {
         if let Err(e) = script(cx).await {
@@ -154,6 +166,29 @@ async fn script(cx: &AsyncApp) -> Step {
     click(cx, "quit", "the question", |_| shows("quit-keep")).await?;
     status::hook("self-test passed");
     click(cx, "quit-keep", "the app to quit", |cx| Bar::get(cx).has_quit()).await
+}
+
+/// A real update, as a person does it: Update in the panel, then Sparkle's
+/// Install Update and Install and Relaunch. Ends only when it fails; up to
+/// 1.2.0 the old app stayed up and this would have said so.
+async fn update_script(cx: &AsyncApp) -> Step {
+    if !cx.update(|cx| Bar::get(cx).has_sparkle()) {
+        return Err("Sparkle did not start".into());
+    }
+    step("the panel offers the update");
+    until(cx, "the tiger in the menu bar", |cx| status::item_is_placed(cx)).await?;
+    click_tiger(cx, "Update beside Quit", |cx| status::panel_is_open(cx) && shows("update")).await?;
+    step("Update opens Sparkle's window");
+    click(cx, "update", "Sparkle's window", |_| fios_sparkle::has_default_button()).await?;
+    step("Sparkle installs it and quits this app");
+    let mut waited = Duration::ZERO;
+    while waited < UPDATE_TIMEOUT {
+        // Outside any GPUI update, as a real click is.
+        fios_sparkle::click_default_button();
+        cx.background_executor().timer(CLICK_AGAIN).await;
+        waited += CLICK_AGAIN;
+    }
+    Err(format!("the old app still runs after {}s", UPDATE_TIMEOUT.as_secs()))
 }
 
 /// The element with this id was drawn in the last frame.

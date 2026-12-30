@@ -92,16 +92,18 @@ The release zip and the DMG come from `cargo xtask bundle` and
 
 ## Update
 
-The menu-bar app checks GitHub for a newer release each time you open its panel,
+The menu-bar app looks for a newer release each time you open its panel,
 and every 5 minutes in the background. When one is out, **Update to x.y.z**
-appears next to Quit (and in Options > Updates). One click runs
-`fast-ios update`: the app closes, the new version installs, and the app
-opens again. The output goes to
-`~/Library/Application Support/fast-ios/update.log`. Options > Updates >
-Check for Updates checks now; untick **Check Automatically** to stop both
-kinds of check. A copy built from a checkout says a release is out but
-cannot install it. The new app is downloaded with curl, so macOS shows no
-"Not Opened" warning.
+appears next to Quit (and in Options > Updates). It opens the update window
+of [Sparkle](https://sparkle-project.org), which many Mac apps use: it
+downloads the new version, checks its signature, replaces the app and opens
+it again, and tells you if something goes wrong. Options > Updates > Check
+for Updates checks now; untick **Check Automatically** to stop both kinds of
+check.
+
+A Homebrew copy has the same button and runs `fast-ios update`, with its output in
+`~/Library/Application Support/fast-ios/update.log`. A copy built from a
+checkout says a release is out but cannot install it.
 
 ```bash
 fast-ios update --check   # is a newer release out? Changes nothing.

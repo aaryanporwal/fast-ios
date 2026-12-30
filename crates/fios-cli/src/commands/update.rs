@@ -23,6 +23,45 @@ fn next_step(method: &UpdateMethod) -> String {
     }
 }
 
+/// Moves the Claude Code plugin, when installed, and says how that went.
+async fn plugin_line() -> Option<String> {
+    match engine::update_claude_plugin().await? {
+        Ok(()) => {
+            Some("Updated the fast-ios plugin for Claude Code; it loads in your next Claude Code session.".into())
+        }
+        Err(e) => Some(format!(
+            "{} {e}. Run `claude plugin update fast-ios@fast-ios` to try again.",
+            style::out().bad("Could not update the Claude Code plugin:")
+        )),
+    }
+}
+
+/// `fast-ios _after-update`: Sparkle replaced the app and opened it; do what
+/// the install script does besides. The helper still runs the old version.
+pub async fn after(ctx: &Ctx) -> Result<i32> {
+    let config = engine::auto_config(ctx);
+    if helper_runs(&config.plist_path, &config.executable_path) {
+        let target = format!("gui/{}/{}", fios_host::sys::getuid(), config.label);
+        let args = ["kickstart".to_string(), "-k".into(), target];
+        let status = engine::run_visible("/bin/launchctl", &args, &BTreeMap::new(), ctx.json).await?;
+        if status != 0 {
+            output::line("The background helper still runs the old version. Run `fast-ios on` to move it.");
+        }
+    }
+    if let Some(line) = plugin_line().await {
+        output::line(line);
+    }
+    Ok(exit::OK)
+}
+
+/// The helper installed at `plist` starts this copy of the command.
+fn helper_runs(plist: &str, executable: &str) -> bool {
+    let program = plist::Value::from_file(plist).ok().and_then(|v| {
+        v.as_dictionary()?.get("ProgramArguments")?.as_array()?.first()?.as_string().map(std::path::PathBuf::from)
+    });
+    program.is_some_and(|p| p.canonicalize().unwrap_or(p) == std::path::Path::new(executable))
+}
+
 pub async fn run(ctx: &Ctx, check_only: bool) -> Result<i32> {
     let config = engine::auto_config(ctx);
     let method = UpdateMethod::of(&config.executable_path);
@@ -124,16 +163,8 @@ pub async fn run(ctx: &Ctx, check_only: bool) -> Result<i32> {
     match engine::installed_version(&new_command).await {
         Some(now) if !engine::is_newer(&latest, &now) => {
             // The Claude Code plugin ships in the same release; keep it in step.
-            match engine::update_claude_plugin().await {
-                Some(Ok(())) => {
-                    say("Updated the fast-ios plugin for Claude Code; it loads in your next Claude Code session."
-                        .into())
-                }
-                Some(Err(e)) => say(format!(
-                    "{} {e}. Run `claude plugin update fast-ios@fast-ios` to try again.",
-                    st.bad("Could not update the Claude Code plugin:")
-                )),
-                None => {}
+            if let Some(line) = plugin_line().await {
+                say(line);
             }
             say(format!(
                 "{} What changed: https://github.com/{REPO}/releases/tag/v{now}",
@@ -146,5 +177,28 @@ pub async fn run(ctx: &Ctx, check_only: bool) -> Result<i32> {
             "The update finished, but {new_command} reports {} instead of {latest}. Check with `fast-ios --version` in a new Terminal window.",
             now.as_deref().unwrap_or("no version")
         ))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_helper_of_this_copy_is_restarted() {
+        let dir = tempfile::tempdir().unwrap();
+        let cli = dir.path().canonicalize().unwrap().join("fast-ios");
+        std::fs::write(&cli, "").unwrap();
+        let link = dir.path().join("link");
+        std::os::unix::fs::symlink(&cli, &link).unwrap();
+        let plist = dir.path().join("a.plist");
+        let mut job = plist::Dictionary::new();
+        let program = plist::Value::Array(vec![link.to_string_lossy().into_owned().into(), "daemon".into()]);
+        job.insert("ProgramArguments".into(), program);
+        plist::Value::Dictionary(job).to_file_xml(&plist).unwrap();
+        let plist = plist.to_string_lossy();
+        assert!(helper_runs(&plist, &cli.to_string_lossy()), "through its link");
+        assert!(!helper_runs(&plist, "/opt/homebrew/Cellar/fast-ios/1.0.0/bin/fast-ios"));
+        assert!(!helper_runs("/nope.plist", &cli.to_string_lossy()));
     }
 }

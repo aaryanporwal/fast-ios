@@ -12,6 +12,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::sparkle;
 use crate::util::{self, Result, fail, usage};
 
 pub const APP_NAME: &str = "fast-ios.app";
@@ -121,7 +122,10 @@ fn bundle(targets: &[&str]) -> Result {
         let name = src.file_name().map(PathBuf::from).unwrap_or_default();
         copy(&src, &resources.join(name))?;
     }
-    write(&app.join("Contents/Info.plist"), &info_plist(&version, &build))?;
+    // Homebrew's copy is built by its formula, without Sparkle: brew updates it.
+    sparkle::add_to(&app)?;
+    let plist = info_plist(&version, &build).replace("</dict>\n", &format!("{}</dict>\n", sparkle::plist_keys()));
+    write(&app.join("Contents/Info.plist"), &plist)?;
 
     sign(&app, &identity)?;
 
@@ -140,9 +144,9 @@ fn bundle(targets: &[&str]) -> Result {
     Ok(())
 }
 
-/// Inside out: the tool, then the app. A Developer ID build needs the
+/// Inside out: Sparkle and the tool, then the app. A Developer ID build needs the
 /// hardened runtime and a secure timestamp for notarization.
-fn sign(app: &Path, identity: &str) -> Result {
+pub fn sign(app: &Path, identity: &str) -> Result {
     let codesign = |target: &Path| {
         let mut c = util::cmd("codesign");
         c.arg("--force");
@@ -152,9 +156,12 @@ fn sign(app: &Path, identity: &str) -> Result {
         c.args(["--sign", identity]).arg(target);
         util::run(&mut c)
     };
+    for part in sparkle::code_in(app) {
+        codesign(&part)?;
+    }
     codesign(&app.join("Contents/MacOS/fast-ios"))?;
     codesign(app)?;
-    util::run(util::cmd("codesign").args(["--verify", "--strict"]).arg(app))
+    util::run(util::cmd("codesign").args(["--verify", "--deep", "--strict"]).arg(app))
 }
 
 /// The zip packaging/install.sh downloads: fast-ios.app at its top level.

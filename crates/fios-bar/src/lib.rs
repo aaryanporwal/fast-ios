@@ -40,6 +40,8 @@ pub mod settings;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub mod sim_row;
 pub mod source;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub mod sparkle;
 pub mod state;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub mod status;

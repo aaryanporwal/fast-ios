@@ -19,6 +19,7 @@ members = [
     "crates/fios-mcp",
     "crates/fios-cli",
     "crates/fios-bar",
+    "crates/fios-sparkle",
     "crates/gpui-status-item",
     "tests/conformance",
     "xtask",
@@ -71,6 +72,7 @@ fios-engine = { path = "crates/fios-engine" }
 fios-fake = { path = "crates/fios-fake" }
 fios-daemon = { path = "crates/fios-daemon" }
 fios-mcp = { path = "crates/fios-mcp" }
+fios-sparkle = { path = "crates/fios-sparkle" }
 fios-analytics = { path = "crates/fios-analytics" }
 gpui-status-item = { path = "crates/gpui-status-item" }
 

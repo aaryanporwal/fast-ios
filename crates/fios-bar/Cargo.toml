@@ -42,6 +42,8 @@ gpui-kit-assets = { version = "=0.12.0" }
 # The menu bar item. Off macOS its constructors return `Unsupported` and the
 # app shows its panel in a normal window, so the same code builds on Linux.
 gpui-status-item = { workspace = true, features = ["gpui", "login-item"] }
+# Loads Sparkle.framework from the app bundle, when it has one.
+fios-sparkle.workspace = true
 png.workspace = true
 
 [dev-dependencies]

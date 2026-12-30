@@ -24,6 +24,15 @@ pub fn commands() -> &'static [CommandSpec] {
                 positional: None,
             },
             CommandSpec {
+                name: "_after-update",
+                synopsis: "fast-ios _after-update",
+                summary: "What the menu bar app runs once after Sparkle updated it.",
+                details: "Restarts the background helper when it runs this copy of the command, and moves the Claude Code plugin to the same release. `fast-ios update` and the install script do the same.".into(),
+                options: vec![],
+                examples: vec!["fast-ios update"],
+                positional: None,
+            },
+            CommandSpec {
                 name: "daemon",
                 synopsis: "fast-ios daemon [--socket <path>]",
                 summary: "Run fiosd, the daemon that owns every simulator, in the foreground.",

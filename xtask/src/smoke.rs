@@ -3,12 +3,13 @@
 //! Starts the menu bar app from target/bundle/fast-ios.app with
 //! `--self-test`, which clicks the tiger, goes through onboarding, uses the
 //! panel and quits (crates/fios-bar/src/self_test.rs), then starts it once
-//! more as on a new Mac and checks it stays up. A crash, a step that never
+//! more as on a new Mac and checks it stays up. Last, an older copy updates
+//! itself to the built zip (smoke_update.rs). A crash, a step that never
 //! finishes, or a hang fails the task, and with it the release.
 //!
 //! It runs on canned data with a home and state folder of its own, so it
 //! changes nothing on this Mac and sends no analytics. It does need the
-//! screen for about 15 seconds: windows open in front of what you are doing,
+//! screen for about a minute: windows open in front of what you are doing,
 //! and the screen must stay unlocked.
 
 use std::fs;
@@ -19,8 +20,8 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::bundle;
 use crate::util::{Result, fail, usage};
+use crate::{bundle, smoke_update};
 
 /// The whole click-through; each step has a shorter limit of its own.
 const SELF_TEST_LIMIT: Duration = Duration::from_secs(180);
@@ -29,9 +30,11 @@ const PLAIN_LAUNCH: Duration = Duration::from_secs(8);
 
 pub fn run(args: &[String]) -> Result {
     let mut bin = bundle::app_path().join("Contents/MacOS/FastIOSBar");
+    let mut update = true;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
+            "--no-update" => update = false,
             "--bin" => bin = PathBuf::from(it.next().ok_or_else(|| usage("--bin needs a path"))?),
             other => return Err(usage(format!("smoke has no option `{other}`"))),
         }
@@ -51,6 +54,10 @@ pub fn run(args: &[String]) -> Result {
     let mut app = App::start(&bin, &[], &home.0)?;
     if let Some(status) = app.wait(PLAIN_LAUNCH)? {
         return Err(fail(format!("the app quit by itself ({status})\n{}", tail(&app.output()))));
+    }
+    drop(app);
+    if update {
+        smoke_update::run(&home)?;
     }
     println!("smoke: passed");
     Ok(())
@@ -92,13 +99,13 @@ fn says_locked(ioreg: &str) -> bool {
     ioreg.lines().any(|l| l.contains("\"IOConsoleLocked\" = Yes"))
 }
 
-fn tail(lines: &[String]) -> String {
+pub fn tail(lines: &[String]) -> String {
     let from = lines.len().saturating_sub(40);
     lines[from..].iter().map(|l| format!("  {l}")).collect::<Vec<_>>().join("\n")
 }
 
 /// An empty home folder, removed at the end.
-struct Home(PathBuf);
+pub struct Home(pub PathBuf);
 
 impl Home {
     fn new() -> Result<Self> {
@@ -115,14 +122,14 @@ impl Drop for Home {
 }
 
 /// The running app; killed when dropped.
-struct App {
+pub struct App {
     child: Child,
     lines: Arc<Mutex<Vec<String>>>,
     reader: Option<thread::JoinHandle<()>>,
 }
 
 impl App {
-    fn start(bin: &Path, args: &[&str], home: &Path) -> Result<Self> {
+    pub fn start(bin: &Path, args: &[&str], home: &Path) -> Result<Self> {
         let mut child = Command::new(bin)
             .args(args)
             .env("HOME", home)
@@ -151,7 +158,7 @@ impl App {
     }
 
     /// Waits for the app to end; `None` when it is still up after `limit`.
-    fn wait(&mut self, limit: Duration) -> Result<Option<ExitStatus>> {
+    pub fn wait(&mut self, limit: Duration) -> Result<Option<ExitStatus>> {
         let start = Instant::now();
         while start.elapsed() < limit {
             match self.child.try_wait() {
@@ -169,7 +176,11 @@ impl App {
         Ok(None)
     }
 
-    fn output(&self) -> Vec<String> {
+    pub fn id(&self) -> u32 {
+        self.child.id()
+    }
+
+    pub fn output(&self) -> Vec<String> {
         self.lines.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 }

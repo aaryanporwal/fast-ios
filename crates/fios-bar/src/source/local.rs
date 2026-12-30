@@ -490,6 +490,7 @@ pub async fn check_for_updates() -> Result<UpdateInfo, ActionError> {
         return Err(cli_error(&result));
     }
     UpdateInfo::from_json(&result.stdout)
+        .map(|info| info.for_running(env!("CARGO_PKG_VERSION")))
         .ok_or_else(|| ActionError::new("`fast-ios update --check --json` printed something unexpected."))
 }
 
@@ -504,6 +505,36 @@ pub fn homebrew_app(cli: &Path) -> Option<PathBuf> {
     let text = cli.to_string_lossy();
     let at = text.find("/Cellar/")?;
     Some(PathBuf::from(&text[..at]).join("opt/fast-ios/fast-ios.app"))
+}
+
+/// The app an update leaves behind for the command at `cli` (links
+/// resolved): Homebrew's stable path, else the bundle the command is in.
+pub fn updated_app(cli: &Path) -> Option<PathBuf> {
+    homebrew_app(cli).or_else(|| {
+        let app = cli.parent()?.parent()?.parent()?;
+        (app.extension()? == "app").then(|| app.to_path_buf())
+    })
+}
+
+/// What `<app>/Contents/MacOS/fast-ios --version` says.
+async fn app_version(app: &Path) -> Option<String> {
+    let cli = app.join("Contents/MacOS/fast-ios");
+    let cmd = Cmd::new(cli.to_string_lossy()).arg("--version").timeout(Duration::from_secs(20)).unchecked();
+    let r = shell::run(cmd).await.ok().filter(ShellResult::ok)?;
+    r.text().trim().strip_prefix("fast-ios ").map(str::to_string)
+}
+
+/// What to do once `fast-ios update` ended well while this app still runs:
+/// open the installed copy when it is newer, else say what is wrong. Never
+/// nothing: up to 1.2.0 the button came back without a word.
+fn after_update(app: Option<PathBuf>, installed: Option<&str>, running: &str) -> Result<PathBuf, ActionError> {
+    match (app, installed) {
+        (Some(app), Some(v)) if crate::model::is_newer(v, running) => Ok(app),
+        (_, v) => Err(ActionError {
+            message: format!("The update ended, but the installed fast-ios is {}.", v.unwrap_or("missing")),
+            next_step: Some("Run `fast-ios update` in Terminal.".into()),
+        }),
+    }
 }
 
 /// The line of the update log that says why it stopped: the last `error:`
@@ -530,6 +561,8 @@ async fn install_update(sink: &EventSink, id: ActionId) -> Result<(), ActionErro
     let Some(cli) = cli() else {
         return Err(ActionError::new("The fast-ios command line tool was not found."));
     };
+    // Now, not after: Homebrew deletes the folder this copy is in.
+    let app = updated_app(&cli.canonicalize().unwrap_or_else(|_| cli.clone()));
     let log = update_log();
     if let Some(dir) = log.parent() {
         let _ = std::fs::create_dir_all(dir);
@@ -552,10 +585,15 @@ async fn install_update(sink: &EventSink, id: ActionId) -> Result<(), ActionErro
             next_step: Some(format!("The full output is in {}.", log.display())),
         });
     }
-    // The install script opens the new app itself. Homebrew does not.
-    if let Some(app) = homebrew_app(&cli) {
-        sink.send(BarEvent::Relaunch(app));
-    }
+    // The install script has normally quit this app by now and opened the new
+    // one. Homebrew does neither, and there may have been nothing to install
+    // because the new version was already on disk.
+    let installed = match &app {
+        Some(app) => app_version(app).await,
+        None => None,
+    };
+    let app = after_update(app, installed.as_deref(), env!("CARGO_PKG_VERSION"))?;
+    sink.send(BarEvent::Relaunch(app));
     Ok(())
 }
 
@@ -658,6 +696,14 @@ mod tests {
             Some(PathBuf::from("/opt/homebrew/opt/fast-ios/fast-ios.app"))
         );
         assert_eq!(homebrew_app(Path::new("/Applications/fast-ios.app/Contents/MacOS/fast-ios")), None);
+        let app = PathBuf::from("/Applications/fast-ios.app");
+        assert_eq!(updated_app(&app.join("Contents/MacOS/fast-ios")), Some(app.clone()));
+        assert_eq!(updated_app(Path::new("/src/fast-ios/target/release/fast-ios")), None);
+        assert_eq!(after_update(Some(app.clone()), Some("1.2.0"), "1.1.1"), Ok(app.clone()));
+        // Success that changed nothing is reported, not swallowed.
+        assert!(after_update(Some(app.clone()), Some("1.1.1"), "1.1.1").is_err());
+        assert!(after_update(Some(app), None, "1.1.1").is_err());
+        assert!(after_update(None, None, "1.1.1").is_err());
         let log = "fast-ios: downloading x\n\u{1b}[31merror:\u{1b}[0m The install script stopped (exit 1)\nhint\n";
         assert_eq!(update_failure(log), "The install script stopped (exit 1)");
         assert_eq!(update_failure("one\nlast line\n"), "last line");

@@ -82,3 +82,11 @@ catalog. See `THIRD_PARTY_SIMSLIM_LICENSE` in the repository root.
 `fast-ios shot --jpeg` uses the Rust crate `jpeg-encoder` (MIT or Apache-2.0,
 and IJG), <https://github.com/vstroebel/jpeg-encoder>. This software is based
 in part on the work of the Independent JPEG Group.
+
+## Sparkle (updates)
+
+The menu-bar app from the DMG and the one-line install contains
+Sparkle.framework, unchanged but for unused parts left out,
+<https://github.com/sparkle-project/Sparkle>. Its licence (MIT, with the
+licences of the code it uses) is in the app at
+`Contents/Resources/SPARKLE_LICENSE`.

@@ -1384,6 +1384,12 @@ mod tests {
         assert!(info.installable());
         assert!(UpdateInfo::from_json(b"nope").is_none());
 
+        // 1.2.0 on disk, 1.1.1 still running: the button stays until it is gone.
+        let on_disk = UpdateInfo { current: "1.2.0".into(), latest: "1.2.0".into(), available: false, ..info.clone() };
+        assert!(on_disk.clone().for_running("1.1.1").installable());
+        assert!(!on_disk.for_running("1.2.0").installable());
+        assert!(crate::model::is_newer("1.10.0", "1.9.9") && !crate::model::is_newer("nope", "1.0.0"));
+
         let mut u = Updates::default();
         assert!(!u.begin_install(ActionId(1)), "nothing to install before a check");
         assert!(u.begin_check(ActionId(2), true));

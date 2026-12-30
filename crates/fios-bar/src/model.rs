@@ -462,6 +462,12 @@ impl InstallMethod {
     }
 }
 
+/// True when version `a` ("1.10.0") is later than `b`.
+pub fn is_newer(a: &str, b: &str) -> bool {
+    let parts = |v: &str| v.split('.').map(|p| p.parse::<u64>().ok()).collect::<Option<Vec<_>>>();
+    matches!((parts(a), parts(b)), (Some(a), Some(b)) if a > b)
+}
+
 /// What `fast-ios update --check --json` found.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct UpdateInfo {
@@ -486,6 +492,13 @@ impl UpdateInfo {
             available: v.get("updateAvailable").and_then(|x| x.as_bool())?,
             installed_with: InstallMethod::from_id(&text("installedWith").unwrap_or_default()),
         })
+    }
+
+    /// The same answer for the version that is running. The command answers
+    /// for the version on disk, which is newer when an update replaced the
+    /// app but this copy still runs; then there is something to update to.
+    pub fn for_running(self, running: &str) -> UpdateInfo {
+        UpdateInfo { available: is_newer(&self.latest, running), current: running.to_string(), ..self }
     }
 
     /// An update is out and this copy can install it from the menu bar.

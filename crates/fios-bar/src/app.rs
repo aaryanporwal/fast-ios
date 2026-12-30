@@ -21,6 +21,7 @@ use crate::settings::{self, Settings};
 use crate::source::auto::AutoSource;
 use crate::source::fixture::FixtureSource;
 use crate::source::{ActionId, BarAction, BarEvent, BarSource, ProfileChoice, channel};
+use crate::sparkle::{self, Sparkle};
 use crate::state::{Banner, BarModel, ClaudeConnect, KeepLight, Prefs, Updates};
 use crate::{assets, onboarding, self_test, status, theme};
 
@@ -47,6 +48,8 @@ pub struct Bar {
     /// Launch flags.
     pub options: Rc<LaunchOptions>,
     source: Arc<dyn BarSource>,
+    /// Sparkle, when this copy of the app has it.
+    sparkle: Option<Rc<Sparkle>>,
     next_id: Rc<Cell<u64>>,
     quitting: Rc<Cell<bool>>,
 }
@@ -261,7 +264,7 @@ impl Bar {
         }
     }
 
-    /// Asks GitHub whether a newer release is out. `manual` is the menu's
+    /// Asks whether a newer release is out. `manual` is the menu's
     /// Check for Updates, which shows a failure; the timer's checks only log it.
     pub fn check_for_updates(&self, cx: &mut App, manual: bool) {
         let id = self.next_id();
@@ -271,7 +274,10 @@ impl Bar {
             ok
         });
         if started {
-            self.perform(id, BarAction::CheckForUpdates);
+            match &self.sparkle {
+                Some(sparkle) => sparkle.look(id, cx),
+                None => self.perform(id, BarAction::CheckForUpdates),
+            }
         }
     }
 
@@ -292,7 +298,10 @@ impl Bar {
             ok
         });
         if started {
-            self.perform(id, BarAction::InstallUpdate);
+            match &self.sparkle {
+                Some(sparkle) => sparkle.update(id, cx),
+                None => self.perform(id, BarAction::InstallUpdate),
+            }
         }
     }
 
@@ -304,6 +313,11 @@ impl Bar {
     /// Reads everything again ("Try Again", and after the switch changes).
     pub fn refresh(&self) {
         self.perform(self.next_id(), BarAction::Refresh);
+    }
+
+    /// Updates go through Sparkle.
+    pub fn has_sparkle(&self) -> bool {
+        self.sparkle.is_some()
     }
 
     /// Dismisses the failed-action banner.
@@ -390,11 +404,12 @@ fn dispatch(bar: &Bar, event: BarEvent, cx: &mut App) {
     }
 }
 
-/// Opens the copy of the app an update installed, once this one has quit.
+/// Opens the copy of the app an update installed, once this one has quit:
+/// while it runs, macOS would only bring it to the front.
 fn relaunch(bar: &Bar, app: &std::path::Path, cx: &mut App) {
     tracing::info!(app = %app.display(), "opening the updated app");
     let spawned = std::process::Command::new("/bin/sh")
-        .args(["-c", "sleep 1; exec /usr/bin/open \"$0\"", &app.to_string_lossy()])
+        .args(["-c", OPEN_AFTER_EXIT, &app.to_string_lossy(), &std::process::id().to_string()])
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -404,6 +419,10 @@ fn relaunch(bar: &Bar, app: &std::path::Path, cx: &mut App) {
         Err(e) => tracing::warn!("could not open {}: {e}", app.display()),
     }
 }
+
+/// Waits up to 30 s for process $1 to end, then opens $0.
+const OPEN_AFTER_EXIT: &str =
+    r#"i=0; while kill -0 "$1" 2>/dev/null && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done; exec /usr/bin/open "$0""#;
 
 /// How often the bar looks for a low-memory notice.
 const NOTICE_EVERY: Duration = Duration::from_secs(2);
@@ -478,10 +497,12 @@ fn start(options: LaunchOptions, cx: &mut App) {
         // always direct), switching to the daemon when it appears.
         None => Arc::new(AutoSource::new()),
     };
-    let self_test = options.self_test;
+    let (self_test, self_test_update) = (options.self_test, options.self_test_update);
     start_with(options, source, cx);
     if self_test {
         self_test::run(cx);
+    } else if self_test_update {
+        self_test::run_update(cx);
     }
 }
 
@@ -520,6 +541,12 @@ pub(crate) fn start_with(options: LaunchOptions, source: Arc<dyn BarSource>, cx:
     if options.claude_working {
         claude.show_working_fixture();
     }
+    // Canned data has canned updates.
+    let sparkle =
+        if options.fixture.is_none() || options.self_test_update { Sparkle::start(sink.clone()) } else { None };
+    if options.fixture.is_none() {
+        sparkle::finish_update();
+    }
     let bar = Bar {
         model: cx.new(|_| model),
         keep_light: cx.new(|_| KeepLight::default()),
@@ -529,6 +556,7 @@ pub(crate) fn start_with(options: LaunchOptions, source: Arc<dyn BarSource>, cx:
         checks: cx.new(|_| Checks::default()),
         options: Rc::new(options.clone()),
         source: source.clone(),
+        sparkle,
         next_id: Rc::new(Cell::new(0)),
         quitting: Rc::default(),
     };

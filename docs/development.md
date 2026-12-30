@@ -55,6 +55,10 @@ app; run it before every release, and attach nothing until it passes. When you a
 button to a main path, wrap it in `mark("id", …)` and add a `click` to the
 script.
 
+`smoke` then does a real update: an older copy of the app clicks its own
+Update button and must be replaced by the zip that is about to ship. Up to
+1.2.0 the button left the old app running, and no test noticed.
+
 GPUI aborts the app when code reads an entity that is being updated (the
 1.1.0 crash). So follow entities with `crate::events`, which runs the
 callback after the update; `clippy.toml` refuses `cx.observe`,
@@ -145,7 +149,8 @@ pre-push hook) is the check that counts.
 cargo build --release               # target/release/fast-ios, the command alone (no menu bar app)
 cargo xtask bundle                  # target/bundle/fast-ios.app and dist/fast-ios-<version>.zip (universal)
 cargo xtask bundle --arch native    # this Mac's architecture only, faster
-cargo xtask smoke                   # open the bundled app, click through it, quit (takes the screen ~15 s)
+cargo xtask smoke                   # open the bundled app, click through it, then update an older copy (takes the screen ~1 min)
+cargo xtask appcast                 # dist/appcast.xml, the signed feed the app finds updates through
 cargo xtask dmg                     # dist/fast-ios-<version>.dmg from the bundled app
 cargo xtask version                 # the version, from Cargo.toml [workspace.package]
 ```
@@ -164,6 +169,7 @@ which is what `packaging/install.sh` downloads.
 | `SIGN_IDENTITY` | The codesign identity, such as `Developer ID Application: ...`. Default: ad hoc (`-`), which runs on this Mac only. |
 | `NOTARY_PROFILE` | A `notarytool` keychain profile. With it (or the next three), `bundle` notarizes and staples the app, and `dmg` the DMG. Needs `SIGN_IDENTITY`. |
 | `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` | Notarization credentials, instead of a keychain profile. |
+| `SPARKLE_KEY_FILE` | The private key that signs updates, for `smoke` and `appcast`. Default: `~/.fast-ios-signing/sparkle-ed25519-key`. The app holds the public half (`xtask/src/sparkle.rs`). |
 | `ARCHS` | Old name for `--arch`, such as `arm64`. |
 
 The menu bar app is `crates/fios-bar` (GPUI);
@@ -185,12 +191,12 @@ a Mac with the Developer ID certificate, and the `notarytool` login saved as `fa
 ```bash
 export SIGN_IDENTITY="Developer ID Application: Aaryan Porwal (6CSQCJ5RT4)"
 export NOTARY_PROFILE=fast-ios FASTIOS_BUILD=$(date -u +%Y%m%d%H%M)
-cargo xtask bundle && cargo xtask smoke && cargo xtask dmg
+cargo xtask bundle && cargo xtask smoke && cargo xtask dmg && cargo xtask appcast
 ```
 
 Apple's check can take from under a minute to most of an hour. Then merge,
-push the tag `v<version>` and attach the zip and the DMG from `dist/` to its
-GitHub release; `scripts/release-notes.sh <version>` prints its text.
+push the tag `v<version>` and attach the zip, the DMG and `appcast.xml` from
+`dist/` to its GitHub release (without `appcast.xml` the app finds no update); `scripts/release-notes.sh <version>` prints its text.
 `.github/workflows/release.yml` does the same on GitHub, started by hand, once the repository secrets listed at the top of that file are set.
 
 `packaging/homebrew/fast-ios.rb` is the draft formula for the tap
