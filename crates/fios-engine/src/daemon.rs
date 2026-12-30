@@ -778,6 +778,7 @@ impl Engine for FiosEngine {
             tree_diff: false,
             no_relaunch: p.no_relaunch,
             tap: p.tap.clone(),
+            steps: p.steps.clone(),
             fresh: p.fresh,
             clean_status_bar: p.clean_status_bar,
             jpeg: p.jpeg,

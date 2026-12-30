@@ -668,6 +668,19 @@ pub fn shot() -> Value {
                     "Only on a simulator that folds (iPhone Duo): the screen photographed, outer (closed) or inner (open).",
                 ),
             ),
+            (
+                "steps",
+                array(object(
+                    &[
+                        ("step", string()),
+                        ("done", boolean()),
+                        ("place", nullable_d("string", "app, or system for a system alert's button.")),
+                        ("note", nullable_d("string", "Why it was not done, or has no picture.")),
+                        ("screenshot", string_d("For a hold: the picture taken while the finger was down.")),
+                    ],
+                    &["step", "done"],
+                )),
+            ),
             ("screenshot", string_d("Path of the PNG, or of the JPEG with jpeg.")),
             ("screenshotBytes", integer()),
             ("screenshotWidth", integer()),

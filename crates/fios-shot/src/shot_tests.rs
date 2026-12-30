@@ -69,7 +69,10 @@ fn arguments_are_checked_before_anything_runs() {
     assert!(bad(tap(" ", false)).to_string().starts_with("tap needs the label"));
     assert!(bad(tap("Continue", true)).to_string().contains("--no-tree"));
     let o = options(&ShotInput { no_relaunch: true, ..tap("Continue", false) }).unwrap();
-    assert_eq!((o.no_relaunch, o.taps), (true, vec!["Continue".to_string()]));
+    assert_eq!((o.no_relaunch, o.steps), (true, vec![Step::parse("tap Continue").unwrap()]));
+    let o = options(&ShotInput { steps: vec!["swipe up".into(), "tap B".into()], ..tap("A", false) }).unwrap();
+    assert_eq!(o.steps.iter().map(Step::to_string).collect::<Vec<_>>(), ["tap A", "swipe up", "tap B"]);
+    assert!(bad(ShotInput { steps: vec!["swipe".into()], ..base() }).to_string().starts_with("swipe needs"));
 
     let o = options(&ShotInput {
         wait: Some("Welcome".into()),
@@ -223,7 +226,7 @@ async fn taps_in_a_custom_device_set_are_refused_before_anything_runs() {
     ready();
     let sim = fake(None);
     let mut o = Options::new(fixture().to_string_lossy(), PathBuf::from("/nope"));
-    o.taps = vec!["Continue".into()];
+    o.steps = vec![Step::parse("swipe up").unwrap()];
     let e = simctl::with_device_set(Some("/tmp/set".into()), sim.run(run(&o))).await.unwrap_err();
     assert_eq!(e.code(), "invalid_arguments");
     assert!(e.to_string().contains("custom device set"), "{e}");
@@ -327,4 +330,45 @@ async fn a_foldable_is_photographed_on_its_lit_screen() {
         let last = sim.calls().into_iter().rfind(|c| c[0] == "io").unwrap();
         assert!(last.iter().any(|a| a == flag), "{last:?}");
     }
+}
+
+#[test]
+fn steps_are_reported_in_order_and_taps_stay_in_taps() {
+    let steps = ["tap Go", "hold Brake for 2", "swipe up"].map(|s| Step::parse(s).unwrap());
+    let mut r = ShotResult::default();
+    record_steps(&mut r, &steps[..1], vec![RunnerStep { done: true, place: Some("app".into()), ..Default::default() }]);
+    assert!(r.taps[0].tapped && r.steps.is_empty(), "only taps: as before");
+
+    let outcomes = vec![
+        RunnerStep { done: true, place: Some("app".into()), ..Default::default() },
+        RunnerStep { note: Some("no element".into()), ..Default::default() },
+    ];
+    record_steps(&mut r, &steps, outcomes);
+    assert_eq!((r.taps.len(), r.taps[0].target.as_str()), (1, "Go"));
+    let said: Vec<_> = r.steps.iter().map(|s| (s.step.as_str(), s.done)).collect();
+    assert_eq!(said, [("tap Go", true), ("hold Brake for 2", false), ("swipe up", false)]);
+    assert!(r.steps[2].note.as_deref().unwrap().contains("did not finish"));
+}
+
+#[test]
+fn hold_pictures_land_next_to_the_screenshot() {
+    let dir = tempfile::tempdir().unwrap();
+    let from = dir.path().join("0.png");
+    let bitmap = crate::png_io::Bitmap { width: 8, height: 4, channels: 4, data: vec![200; 128] };
+    std::fs::write(&from, crate::png_io::encode(&bitmap).unwrap()).unwrap();
+    let hold = StepResult {
+        step: "hold A for 1".into(),
+        done: true,
+        place: None,
+        note: None,
+        screenshot: Some(from.to_string_lossy().into_owned()),
+    };
+    let mut steps = vec![StepResult { screenshot: None, ..hold.clone() }, hold];
+    let mut o = Options::new("a", dir.path().to_path_buf());
+    o.max_width = Some(4);
+    hold_pictures(&mut steps, &dir.path().join("app.png"), &o).unwrap();
+    assert_eq!(steps[0].screenshot, None);
+    let to = dir.path().join("app-hold-2.png");
+    assert_eq!(steps[1].screenshot.as_deref(), to.to_str());
+    assert_eq!(crate::png_io::dimensions(&std::fs::read(to).unwrap()), Some((4, 2)));
 }

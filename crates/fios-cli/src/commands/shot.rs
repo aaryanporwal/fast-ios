@@ -5,6 +5,7 @@
 use serde_json::Value;
 
 use fios_core::{FiosError, Result};
+use fios_shot::steps::Step;
 
 use super::{arr, boolean, int, num, opt_int, opt_s, s, strs};
 use crate::context::Ctx;
@@ -46,7 +47,7 @@ pub async fn run(ctx: &Ctx, p: &args::Parsed) -> Result<i32> {
         tree: !p.has("--no-tree"),
         session: !p.has("--no-session"),
         no_relaunch: p.has("--no-relaunch"),
-        taps: p.values("--tap"),
+        steps: p.shot_steps().iter().map(|(flag, v)| Step::parse(&args::step_text(flag, v))).collect::<Result<_>>()?,
         fresh: p.has("--fresh"),
         clean_status_bar: p.has("--clean-status-bar"),
         jpeg: p.has("--jpeg"),
@@ -117,7 +118,19 @@ pub fn result_lines(r: &Value, custom_set: bool) -> Vec<String> {
     };
     let installed = if boolean(r, "installed") == Some(true) { ", installed" } else { "" };
     out.push(format!("App: {} on {sim}{installed}", s(r, "bundleId")));
-    for tap in arr(r, "taps") {
+    let steps = arr(r, "steps");
+    for step in steps {
+        out.push(match (boolean(step, "done"), opt_s(step, "screenshot")) {
+            (Some(true), Some(picture)) => format!("Did \"{}\"; while held: {picture}", s(step, "step")),
+            (Some(true), None) => {
+                let note = opt_s(step, "note").map(|n| format!(" ({n})")).unwrap_or_default();
+                format!("Did \"{}\"{note}", s(step, "step"))
+            }
+            _ => format!("Did not \"{}\": {}", s(step, "step"), s(step, "note")),
+        });
+    }
+    // `steps` has the taps too.
+    for tap in arr(r, "taps").iter().filter(|_| steps.is_empty()) {
         out.push(match (boolean(tap, "tapped"), s(tap, "place")) {
             (Some(true), "system") => format!("Tapped \"{}\" in a system alert", s(tap, "target")),
             (Some(true), _) => format!("Tapped \"{}\"", s(tap, "target")),
@@ -184,5 +197,13 @@ mod tests {
         assert!(lines.contains(&"Tapped \"Allow\" in a system alert".to_string()));
         assert!(lines.contains(&"Tapped \"Continue\"".to_string()));
         assert!(lines.contains(&"Did not tap \"Done\": nothing appeared".to_string()));
+        r["steps"] = serde_json::json!([
+            {"step": "hold Brake for 2", "done": true, "place": "app", "screenshot": "/tmp/a-hold-1.png"},
+            {"step": "swipe up", "done": false, "note": "nothing appeared"}
+        ]);
+        let lines = result_lines(&r, false);
+        assert!(lines.contains(&"Did \"hold Brake for 2\"; while held: /tmp/a-hold-1.png".to_string()));
+        assert!(lines.contains(&"Did not \"swipe up\": nothing appeared".to_string()));
+        assert!(!lines.iter().any(|l| l.starts_with("Tapped")), "steps already lists the taps");
     }
 }

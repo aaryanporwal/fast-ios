@@ -89,7 +89,20 @@ pub struct AXRunnerOutput {
     #[serde(default)]
     pub open_prompt_accepted: Option<bool>,
     #[serde(default)]
-    pub taps: Vec<Tap>,
+    pub steps: Vec<RunnerStep>,
+}
+
+/// How a tap, swipe or hold went, as the runner writes it: one per step.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RunnerStep {
+    pub done: bool,
+    /// "app", or "system" for a button of a system alert.
+    pub place: Option<String>,
+    /// Why it was not done, or why a hold has no picture.
+    pub note: Option<String>,
+    /// The picture of a hold.
+    pub screenshot: Option<String>,
 }
 
 /// One `--tap`: what was asked for and how it went.

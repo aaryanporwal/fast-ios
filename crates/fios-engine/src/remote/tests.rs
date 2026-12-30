@@ -572,7 +572,7 @@ async fn arguments_become_requests() {
     send(
         &b,
         "shot",
-        json!({"app": "/tmp/MyApp.app", "wait": "Welcome", "noSession": true, "scale": 0.5, "buildTimeout": "2m", "noRelaunch": true, "tap": ["Continue"]}),
+        json!({"app": "/tmp/MyApp.app", "wait": "Welcome", "noSession": true, "scale": 0.5, "buildTimeout": "2m", "noRelaunch": true, "tap": ["Continue"], "steps": ["swipe up"]}),
     )
     .await
     .unwrap();
@@ -580,7 +580,7 @@ async fn arguments_become_requests() {
     assert_eq!(p.wait_for.as_deref(), Some("Welcome"));
     assert_eq!(p.settle_seconds, None);
     assert!(p.no_session && p.no_relaunch);
-    assert_eq!(p.tap, ["Continue"]);
+    assert_eq!((p.tap, p.steps), (vec!["Continue".to_string()], vec!["swipe up".to_string()]));
     assert_eq!(p.scale, Some(0.5));
     assert_eq!(p.cache.build_timeout_seconds, Some(120));
     send(&b, "shot", json!({"app": "/tmp/MyApp.app", "wait": "2.5"})).await.unwrap();

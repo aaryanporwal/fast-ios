@@ -14,6 +14,7 @@ use serde::Serialize;
 
 use crate::settle::Stability;
 use crate::shot_tree::Tap;
+use crate::steps::StepResult;
 use crate::tree_diff::TreeDiff;
 
 /// The simulator used; `state` is its state when the shot was taken
@@ -75,6 +76,10 @@ pub struct ShotResult<C = JsonValue> {
     /// the JSON when nothing was to be tapped.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub taps: Vec<Tap>,
+    /// One per tap, swipe and hold, in order. Left out of the JSON when
+    /// there were only taps, or nothing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<StepResult>,
     /// On a simulator that folds, the screen photographed: "outer" (closed)
     /// or "inner" (open). Left out of the JSON on any other simulator.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -142,6 +147,7 @@ impl<C> Default for ShotResult<C> {
             open_prompt_accepted: None,
             url_note: None,
             taps: Vec::new(),
+            steps: Vec::new(),
             screen: None,
             screenshot: String::new(),
             screenshot_bytes: 0,

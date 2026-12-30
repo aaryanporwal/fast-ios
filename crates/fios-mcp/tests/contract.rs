@@ -87,6 +87,7 @@ const CONTRACT: &[(&str, &[&str], &[&str])] = &[
             "noTree",
             "out",
             "scale",
+            "steps",
             "tap",
             "timeout",
             "udid",

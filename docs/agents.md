@@ -369,7 +369,7 @@ Use `run` or `lease` instead when the task needs:
 - app extensions and widgets
 - the software keyboard (`lane type` does not need it)
 - Metal or video content (not captured in a lane screenshot)
-- gestures beyond a tap (swipes, long presses, pinches)
+- swipes and holds (`shot --swipe`, `--hold`), pinches
 - a separate Keychain or data container per copy (lanes share them)
 - app kinds not tested in a lane: Flutter, React Native, Unity, games
 
@@ -403,6 +403,7 @@ commands. For a Flutter, React Native or Unity app, the result carries a
 fast-ios shot --app <app|folder> [--udid <simulator>] [--url <deep link>] \
               [--wait <seconds|text>] [--timeout <seconds>] [--out <dir>] [--no-tree] \
               [--no-relaunch] [--tap <label|id>]... \
+              [--swipe <direction>]... [--hold <label|id|x,y>]... \
               [--fresh] [--clean-status-bar] [--jpeg] [--frame] --json
 ```
 
@@ -429,6 +430,24 @@ fast-ios shot --app MyApp.app --udid "$UDID" --no-relaunch --tap "Continue" --wa
    screenshot shows where it stopped. Pair `--tap` with `--wait <text>` when
    the next screen loads something. Taps need the default device set and
    cannot go with `--no-tree`.
+   **Swipe and hold.** They run in the order written, mixed with `--tap`:
+
+   ```bash
+   fast-ios shot --app MyApp.app --udid "$UDID" --no-relaunch \
+                 --swipe "left on Photos" --hold "Brake for 2" --json
+   ```
+
+   - `--swipe up` (or `down`, `left`, `right`) swipes the whole app, `"left
+     on Photos"` one element, `"200,700 to 200,200"` from point to point.
+   - `--hold Brake` keeps a finger down for 1 s, `"Brake for 3"` for 3 s (at
+     most 60), `"200,700"` on a point. Games often have no elements: use
+     points, in the same units as the tree's frames, and stay off the very
+     bottom edge, where iOS delays touches.
+   - `steps` in the result has one entry per tap, swipe and hold, with `done`.
+     A hold's `screenshot` was taken while the finger was down; the main
+     `screenshot` comes after it is lifted.
+   - A game never holds still, so each shot waits its full 5 s for a stable
+     screen. `--wait 1` makes that 1 s.
    **Clean screenshots.** For a store page or a README: `--fresh` removes the
    installed app and its data first (Keychain items stay on the simulator),
    `--clean-status-bar` shows 9:41 with full battery and signal for this shot
@@ -463,8 +482,9 @@ fast-ios shot --app MyApp.app --udid "$UDID" --no-relaunch --tap "Continue" --wa
 
 The same command is the MCP tool `shot`; its arguments are the options in
 camelCase (`app`, `udid`, `url`, `wait`, `timeout`, `out`, `noTree`,
-`noRelaunch`, `tap`, `fresh`, `cleanStatusBar`,
-`jpeg`, `frame`, `deviceSet`) and it returns the same JSON.
+`noRelaunch`, `tap`, `steps`, `fresh`, `cleanStatusBar`,
+`jpeg`, `frame`, `deviceSet`) and it returns the same JSON. Swipes and holds go in
+`steps`, in order: `["swipe up", "tap Continue", "hold Brake for 2"]`.
 
 Real output of `fast-ios shot --app … --udid … --url myapp:// --wait "Enter
 URL manually" --json` (an Expo development build, iPhone 18 Pro booted by

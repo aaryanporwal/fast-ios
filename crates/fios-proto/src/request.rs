@@ -420,6 +420,9 @@ pub struct ShotParams {
     /// Labels or identifiers to tap, in order, before the screenshot.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tap: Vec<String>,
+    /// Taps, swipes and holds after `tap`, in order, such as "swipe up".
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<String>,
     /// Remove the installed app and its data first.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub fresh: bool,

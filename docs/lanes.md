@@ -53,7 +53,7 @@ the task needs:
 - app extensions and widgets
 - the software keyboard (`lane type` does not need it)
 - Metal or video content (not captured in a lane screenshot)
-- gestures beyond a tap (swipes, long presses, pinches)
+- swipes and holds (`fast-ios shot --swipe`, `--hold`), pinches
 - a separate Keychain or data container per copy (lanes share them)
 - app kinds not tested in a lane: Flutter, React Native, Unity, games
 
@@ -195,7 +195,8 @@ Read these before you rely on lanes.
   `Library/Application Support` written by path from the container rather
   than `HOME`) is still shared between lanes and with launched copies.
   Keychain items and the app group container are shared too.
-- **Gestures.** `tap` is a tap. There is no swipe, scroll or long press yet.
+- **Gestures.** `tap` is a tap. There is no swipe, scroll or long press in a lane
+  yet; `fast-ios shot --swipe` and `--hold` do them on a whole simulator.
 
 - **Each lane keeps a `simctl spawn` process on the Mac** (8.7–8.9 MB
   each, measured). Killing it kills the lane (tested). Starting the app in
