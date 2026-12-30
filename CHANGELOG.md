@@ -3,7 +3,7 @@
 What changed for you, newest first. fast-ios is free and open source; update it
 from the menu bar or with `fast-ios update`.
 
-## Unreleased
+## 1.3.0 (2026-12-30)
 
 - Fixed: clicking Update in the menu bar installed the new version but kept the old app running. This also fixes the button in the versions you already have.
 - The menu bar app now updates with [Sparkle](https://sparkle-project.org), which many Mac apps use. It shows the progress, and says so if an update fails.
