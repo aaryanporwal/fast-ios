@@ -16,6 +16,8 @@
 //! - `--onboarding-page <n>`: open it at page n.
 //! - `--no-intro`: open the first-launch window without the tiger intro.
 //! - `--show-window`: the menu in a normal window, as when the icon is hidden.
+//! - `--self-test`: click through onboarding and the panel, then quit; exit
+//!   code 0 when everything worked (see [`crate::self_test`]).
 //! - `--claude-working`: the Connect Claude Code progress row.
 //!
 //! Lines the hooks print go to stderr; scripts read them with `2>&1`.
@@ -56,6 +58,8 @@ pub struct LaunchOptions {
     pub claude_working: bool,
     /// `--no-intro`.
     pub no_intro: bool,
+    /// `--self-test`.
+    pub self_test: bool,
 }
 
 impl LaunchOptions {
@@ -83,17 +87,20 @@ impl LaunchOptions {
             "light" => Some(Appearance::Light),
             _ => None,
         });
+        let self_test = has("--self-test");
         LaunchOptions {
-            fixture,
+            // Canned data, so a self test never changes this Mac.
+            fixture: if self_test { Some(Fixture::FirstLaunch) } else { fixture },
             appearance,
             open_menu: has("--open-menu"),
-            keep_open: has("--keep-open"),
+            keep_open: self_test || has("--keep-open"),
             label_dir: value("--label-snapshots").or_else(|| value("--label-dir")).map(PathBuf::from),
             show_onboarding: has("--onboarding"),
             show_window: has("--show-window"),
             onboarding_page: value("--onboarding-page").and_then(|v| v.parse().ok()).unwrap_or(0),
             claude_working: has("--claude-working"),
             no_intro: has("--no-intro"),
+            self_test,
         }
     }
 
@@ -133,6 +140,15 @@ mod tests {
         assert_eq!(o.label_dir, Some(PathBuf::from("/tmp/labels")));
         assert_eq!(o.onboarding_page, 2);
         assert!(o.is_debug_launch());
+    }
+
+    #[test]
+    fn self_test_uses_canned_data() {
+        let o = LaunchOptions::parse(["FastIOSBar", "--self-test"]);
+        assert!(o.self_test && o.keep_open && o.is_debug_launch());
+        assert_eq!(o.fixture, Some(Fixture::FirstLaunch));
+        let o = LaunchOptions::parse(["FastIOSBar", "--self-test", "--fixture", "sample"]);
+        assert_eq!(o.fixture, Some(Fixture::FirstLaunch));
     }
 
     #[test]

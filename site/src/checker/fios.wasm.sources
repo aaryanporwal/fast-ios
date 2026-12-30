@@ -1,0 +1,11 @@
+34b7db5fec9f9cc5f693febaa960160845519b10  crates/fios-core/src/capability_map.rs
+ae2d4284a77b0f0cc47993d1f53d8d46806db3b6  crates/fios-core/src/catalog.rs
+8008d3cfad1fe388ed4aa9f1108ff980bd84ff7d  crates/fios-core/src/never_disable.rs
+a93dca40f9f81b70e632262c752c6bc9f1cafd33  crates/fios-core/src/profile.rs
+dbb973a4d2beca20187c0f09dfd25140c91694e5  crates/fios-inspect/src/app.rs
+e4589e548f79ad4385882b11738161d57c0a3e6a  crates/fios-inspect/src/macho.rs
+0be79b3763e957c55ae0cd7daa825b7f0dc13467  crates/fios-wasm/src/files.rs
+0a35fcb140c0b59a4fde183130926220e447ca6a  crates/fios-wasm/src/lib.rs
+42c46d79e23f2acfb7b6325eb253ca662af7dbe2  crates/fios-wasm/src/report.rs
+1e6f21140b5fb211181f299a55d4bf558394fbfb  data/capabilities.toml
+97100b7ce1ac8e86611f2c4959907274f39f72ac  data/catalog.toml

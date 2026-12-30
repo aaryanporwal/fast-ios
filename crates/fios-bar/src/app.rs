@@ -22,7 +22,7 @@ use crate::source::auto::AutoSource;
 use crate::source::fixture::FixtureSource;
 use crate::source::{ActionId, BarAction, BarEvent, BarSource, ProfileChoice, channel};
 use crate::state::{Banner, BarModel, ClaudeConnect, KeepLight, Prefs, Updates};
-use crate::{assets, onboarding, status, theme};
+use crate::{assets, onboarding, self_test, status, theme};
 
 /// The Mac check's rows, for the onboarding.
 #[derive(Debug, Clone, Default)]
@@ -48,6 +48,7 @@ pub struct Bar {
     pub options: Rc<LaunchOptions>,
     source: Arc<dyn BarSource>,
     next_id: Rc<Cell<u64>>,
+    quitting: Rc<Cell<bool>>,
 }
 
 impl Global for Bar {}
@@ -56,22 +57,6 @@ impl Bar {
     /// The app's handle.
     pub fn get(cx: &App) -> Bar {
         cx.global::<Bar>().clone()
-    }
-
-    /// A handle with default state, for view tests.
-    #[cfg(test)]
-    pub(crate) fn for_tests(options: LaunchOptions, source: Arc<dyn BarSource>, cx: &mut App) -> Bar {
-        Bar {
-            model: cx.new(|_| BarModel::default()),
-            keep_light: cx.new(|_| KeepLight::default()),
-            claude: cx.new(|_| ClaudeConnect::default()),
-            updates: cx.new(|_| Updates::default()),
-            prefs: cx.new(|_| Prefs { settings: Settings::default(), path: None }),
-            checks: cx.new(|_| Checks::default()),
-            options: Rc::new(options),
-            source,
-            next_id: Rc::new(Cell::new(0)),
-        }
     }
 
     fn next_id(&self) -> ActionId {
@@ -323,9 +308,15 @@ impl Bar {
 
     /// Quits, stopping the source first.
     pub fn quit(&self, cx: &mut App) {
+        self.quitting.set(true);
         self.source.stop();
         fios_analytics::flush(std::time::Duration::from_secs(2));
         cx.quit();
+    }
+
+    /// [`Bar::quit`] was called; the process ends a moment later.
+    pub fn has_quit(&self) -> bool {
+        self.quitting.get()
     }
 }
 
@@ -475,6 +466,21 @@ pub fn run(options: LaunchOptions) {
 }
 
 fn start(options: LaunchOptions, cx: &mut App) {
+    let source: Arc<dyn BarSource> = match options.fixture {
+        Some(fixture) => Arc::new(FixtureSource::new(fixture)),
+        // The daemon when it answers, else direct mode (FASTIOS_DAEMON=off:
+        // always direct), switching to the daemon when it appears.
+        None => Arc::new(AutoSource::new()),
+    };
+    let self_test = options.self_test;
+    start_with(options, source, cx);
+    if self_test {
+        self_test::run(cx);
+    }
+}
+
+/// Starts the app on `source`; tests call it with one that answers at once.
+pub(crate) fn start_with(options: LaunchOptions, source: Arc<dyn BarSource>, cx: &mut App) {
     gpui_component::init(cx);
     fios_analytics::configure("app", env!("CARGO_PKG_VERSION"));
     if options.fixture.is_some() || options.is_debug_launch() || options.show_onboarding || options.label_dir.is_some()
@@ -491,12 +497,6 @@ fn start(options: LaunchOptions, cx: &mut App) {
     }
 
     let (sink, mut events) = channel();
-    let source: Arc<dyn BarSource> = match options.fixture {
-        Some(fixture) => Arc::new(FixtureSource::new(fixture)),
-        // The daemon when it answers, else direct mode (FASTIOS_DAEMON=off:
-        // always direct), switching to the daemon when it appears.
-        None => Arc::new(AutoSource::new()),
-    };
     tracing::info!(source = source.name(), "data source");
 
     let prefs = if options.fixture.is_some() {
@@ -524,6 +524,7 @@ fn start(options: LaunchOptions, cx: &mut App) {
         options: Rc::new(options.clone()),
         source: source.clone(),
         next_id: Rc::new(Cell::new(0)),
+        quitting: Rc::default(),
     };
     cx.set_global(bar.clone());
 

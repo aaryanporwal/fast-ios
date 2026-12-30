@@ -22,6 +22,9 @@ adds one, and the behaviour menu bar apps expect around it:
   on it, to show someone where the item is, for example at the end of
   onboarding. It stays until `hide_hint`.
 
+For tests, the `test-support` feature has `fake::install()`: status items
+with no menu bar behind them, on any platform.
+
 Off macOS every constructor returns `Error::Unsupported`, so an app can show
 the same view in a normal window with one code path.
 

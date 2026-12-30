@@ -45,6 +45,8 @@
 
 #![warn(missing_docs)]
 
+#[cfg(feature = "test-support")]
+pub mod fake;
 pub mod geometry;
 #[cfg(feature = "login-item")]
 pub mod login_item;
@@ -138,10 +140,40 @@ pub struct Label {
 /// A status item in the system menu bar. Removed from the menu bar when
 /// dropped.
 pub struct StatusItem {
+    inner: Inner,
+}
+
+/// The real item on macOS, a fake one in tests. Off macOS without
+/// `test-support` there is none, and [`StatusItem::new`] always fails.
+enum Inner {
     #[cfg(target_os = "macos")]
-    inner: macos::StatusItem,
-    #[cfg(not(target_os = "macos"))]
-    _never: std::convert::Infallible,
+    AppKit(macos::StatusItem),
+    #[cfg(feature = "test-support")]
+    Fake(fake::StatusItem),
+    #[cfg(not(any(target_os = "macos", feature = "test-support")))]
+    #[expect(dead_code, reason = "no item can be made here")]
+    Never(std::convert::Infallible),
+}
+
+/// Runs `$real` on the AppKit item or `$fake` on the fake one. The
+/// arguments in the list are the ones only a real item uses.
+macro_rules! on_item {
+    ($self:ident, [$($unused:ident),*], $item:ident => $real:expr, $fake_item:ident => $fake:expr) => {
+        match &$self.inner {
+            #[cfg(target_os = "macos")]
+            Inner::AppKit($item) => $real,
+            #[cfg(feature = "test-support")]
+            Inner::Fake($fake_item) => {
+                $(let _ = &$unused;)*
+                $fake
+            }
+            #[cfg(not(any(target_os = "macos", feature = "test-support")))]
+            Inner::Never(never) => {
+                $(let _ = &$unused;)*
+                match *never {}
+            }
+        }
+    };
 }
 
 impl StatusItem {
@@ -153,9 +185,13 @@ impl StatusItem {
     /// handling. Forwarding to a channel, as `StatusItemPopup` does, is the
     /// pattern for GPUI apps.
     pub fn new(on_click: impl Fn() + 'static) -> Result<Self, Error> {
+        #[cfg(feature = "test-support")]
+        if fake::is_installed() {
+            return Ok(Self { inner: Inner::Fake(fake::StatusItem::new(Box::new(on_click))?) });
+        }
         #[cfg(target_os = "macos")]
         {
-            Ok(Self { inner: macos::StatusItem::new(Box::new(on_click))? })
+            Ok(Self { inner: Inner::AppKit(macos::StatusItem::new(Box::new(on_click))?) })
         }
         #[cfg(not(target_os = "macos"))]
         {
@@ -166,19 +202,13 @@ impl StatusItem {
 
     /// Replaces the icon, the text and the tooltip.
     pub fn set_label(&self, label: &Label) {
-        #[cfg(target_os = "macos")]
-        self.inner.set_label(label);
-        #[cfg(not(target_os = "macos"))]
-        let _ = label;
+        on_item!(self, [label], item => item.set_label(label), fake => fake.set_label(label));
     }
 
     /// Draws the button pressed, as the system does while an item's menu is
     /// open.
     pub fn set_highlighted(&self, highlighted: bool) {
-        #[cfg(target_os = "macos")]
-        self.inner.set_highlighted(highlighted);
-        #[cfg(not(target_os = "macos"))]
-        let _ = highlighted;
+        on_item!(self, [highlighted], item => item.set_highlighted(highlighted), _fake => ());
     }
 
     /// Shows a small bubble under the item with its arrow pointing at it:
@@ -186,38 +216,24 @@ impl StatusItem {
     /// item is. It stays until [`StatusItem::hide_hint`] or the next hint.
     /// Does nothing when the item has no window yet.
     pub fn show_hint(&self, title: &str, text: &str) {
-        #[cfg(target_os = "macos")]
-        self.inner.show_hint(title, text);
-        #[cfg(not(target_os = "macos"))]
-        let _ = (title, text);
+        on_item!(self, [title, text], item => item.show_hint(title, text), fake => fake.show_hint());
     }
 
     /// Closes the bubble of [`StatusItem::show_hint`], if it is open.
     pub fn hide_hint(&self) {
-        #[cfg(target_os = "macos")]
-        self.inner.hide_hint();
+        on_item!(self, [], item => item.hide_hint(), fake => fake.hide_hint());
     }
 
     /// Shows or hides the item without removing it.
     pub fn set_visible(&self, visible: bool) {
-        #[cfg(target_os = "macos")]
-        self.inner.set_visible(visible);
-        #[cfg(not(target_os = "macos"))]
-        let _ = visible;
+        on_item!(self, [visible], item => item.set_visible(visible), _fake => ());
     }
 
     /// Where the item is: its display, the display's visible frame, the
     /// button's frame and the notch, in display-local top-left points.
     /// `None` while the menu bar has not placed the item yet.
     pub fn anchor(&self) -> Option<Anchor> {
-        #[cfg(target_os = "macos")]
-        {
-            self.inner.anchor()
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            None
-        }
+        on_item!(self, [], item => item.anchor(), fake => fake.anchor())
     }
 
     /// The item can be seen: it is on a display, not under the camera
@@ -225,52 +241,46 @@ impl StatusItem {
     /// notched Mac puts new items under the notch, and menu bar managers move
     /// hidden items off screen; an app can then show its UI another way.
     pub fn is_visible(&self) -> bool {
-        #[cfg(target_os = "macos")]
-        {
-            self.inner.is_visible()
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            false
-        }
+        on_item!(self, [], item => item.is_visible(), _fake => true)
     }
 
     /// The button's frame in global top-left points (from the top-left of
     /// the primary display), the space `screencapture -R` takes.
     pub fn rect_in_global_top_left(&self) -> Option<Rect> {
-        #[cfg(target_os = "macos")]
-        {
-            self.inner.rect_in_global_top_left()
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            None
-        }
+        on_item!(self, [], item => item.rect_in_global_top_left(), fake => fake.rect_in_global_top_left())
     }
 
     /// Calls `handler` on every mouse down in *other* apps, or stops when
     /// `None`. Popups use it to close on a click elsewhere even when their
     /// window never became key.
     pub fn set_outside_click_handler(&self, handler: Option<Box<dyn Fn()>>) {
-        #[cfg(target_os = "macos")]
-        self.inner.set_outside_click_handler(handler);
-        #[cfg(not(target_os = "macos"))]
-        let _ = handler;
+        on_item!(self, [handler], item => item.set_outside_click_handler(handler), _fake => ());
     }
 
     /// `label` drawn as this item would draw it, on a 24 pt strip in the
     /// light or dark menu bar colour, as PNG data. For documentation
     /// screenshots: the real item may be hidden under the notch.
     pub fn render_label_png(&self, label: &Label, dark: bool) -> Option<Vec<u8>> {
-        #[cfg(target_os = "macos")]
-        {
-            self.inner.render_label_png(label, dark)
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            let _ = (label, dark);
-            None
-        }
+        on_item!(self, [label, dark], item => item.render_label_png(label, dark), _fake => None)
+    }
+
+    /// A function that clicks the item as the mouse does, through its button
+    /// and `on_click`, for self tests. Run it outside any GPUI update, as
+    /// AppKit runs a real click.
+    pub fn clicker(&self) -> Box<dyn Fn()> {
+        on_item!(self, [], item => item.clicker(), fake => fake.clicker())
+    }
+
+    /// What a fake item shows, for tests.
+    #[cfg(feature = "test-support")]
+    pub fn fake_label(&self) -> Option<Label> {
+        on_item!(self, [], _item => None, fake => Some(fake.label()))
+    }
+
+    /// The hint bubble of a fake item is open, for tests.
+    #[cfg(feature = "test-support")]
+    pub fn fake_hint_is_shown(&self) -> bool {
+        on_item!(self, [], _item => false, fake => fake.hint_is_shown())
     }
 }
 

@@ -1,0 +1,29 @@
+# GPUI aborts the app when an entity is read or updated while it is already
+# being updated. The methods below hand a callback `&mut Self`, so the entity
+# is "being updated" for as long as the callback runs, and anything it calls
+# that reads the same entity (through a global, say) aborts. That took down
+# fast-ios 1.1.0 whenever its panel opened.
+#
+# Use the forms that hold nothing instead: `crate::events` in fios-bar
+# (`on_change`, `on_event`, `redraw_on_change`), or `App::observe(cx, ..)`,
+# `App::subscribe(cx, ..)` and `Window::observe_window_appearance(..)`. They
+# run once the current update has finished. Inside, update a weak handle for
+# just the lines that need it.
+disallowed-methods = [
+    { path = "gpui::Context::observe", reason = "holds the entity while the callback runs; use events::on_change or App::observe" },
+    { path = "gpui::Context::observe_in", reason = "holds the entity while the callback runs; use events::on_change or App::observe" },
+    { path = "gpui::Context::observe_self", reason = "holds the entity while the callback runs; use App::observe" },
+    { path = "gpui::Context::subscribe", reason = "holds the entity while the callback runs; use events::on_event or App::subscribe" },
+    { path = "gpui::Context::subscribe_in", reason = "holds the entity while the callback runs; use events::on_event or App::subscribe" },
+    { path = "gpui::Context::subscribe_self", reason = "holds the entity while the callback runs; use App::subscribe" },
+    { path = "gpui::Context::observe_global", reason = "holds the entity while the callback runs; use App::observe_global" },
+    { path = "gpui::Context::observe_global_in", reason = "holds the entity while the callback runs; use App::observe_global" },
+    { path = "gpui::Context::observe_keystrokes", reason = "holds the entity while the callback runs; use App::observe_keystrokes" },
+    { path = "gpui::Context::observe_window_activation", reason = "holds the entity while the callback runs" },
+    { path = "gpui::Context::observe_window_appearance", reason = "holds the entity while the callback runs; use Window::observe_window_appearance" },
+    { path = "gpui::Context::observe_window_bounds", reason = "holds the entity while the callback runs" },
+    { path = "gpui::Context::on_focus", reason = "holds the entity while the callback runs" },
+    { path = "gpui::Context::on_focus_in", reason = "holds the entity while the callback runs" },
+    { path = "gpui::Context::on_focus_out", reason = "holds the entity while the callback runs" },
+    { path = "gpui::Context::on_blur", reason = "holds the entity while the callback runs" },
+]
