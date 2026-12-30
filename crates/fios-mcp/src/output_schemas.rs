@@ -606,7 +606,12 @@ pub fn fold() -> Value {
                 string_d("How the device is held: portrait, landscape-left, landscape-right or upside-down."),
             ),
             ("screen", string_d("The screen that shows the app: outer or inner.")),
-            ("screenWidth", integer_d("That screen's pixels, held upright.")),
+            (
+                "screenWidth",
+                integer_d(
+                    "That screen's own size in pixels. A screenshot can be turned: open and held portrait, it is wide.",
+                ),
+            ),
             ("screenHeight", integer()),
         ],
         &["schemaVersion", "udid", "name", "position", "angle", "orientation", "screen", "screenWidth", "screenHeight"],

@@ -3050,7 +3050,7 @@
             "type": "integer"
           },
           "screenWidth": {
-            "description": "That screen's pixels, held upright.",
+            "description": "That screen's own size in pixels. A screenshot can be turned: open and held portrait, it is wide.",
             "type": "integer"
           },
           "udid": {

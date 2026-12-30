@@ -70,7 +70,7 @@
 //! //   else:    tree_session = "off"
 //! //            out = shot_runner::read(udid, bundle, wait_text, accept_open, timeout, &xctestrun)
 //! //   result.tree = shot_tree::compact(&out.root); tree_elements = out.root.count();
-//! //   root_width = out.root.width(); tree_status "ok";
+//! //   root_size = out.root.size(); tree_status "ok";
 //! //   tree_note = output::tree_note_session(shot_session::idle_seconds())
 //! //               or output::TREE_NOTE_ONE_RUN;
 //! //   errors: tree_status "failed", tree_note = error message.
@@ -89,7 +89,7 @@
 //! }
 //! let size = shot_image::finish(&png, max_width, scale)?;          // "resize"
 //! result.screenshot_{width,height,bytes} = size.{width,height,bytes};
-//! result.set_pixels_per_point(size.width, root_width);
+//! result.set_pixels_per_point((size.width, size.height), root_size);
 //! ```
 //!
 //! `--wait` parses with [`output::parse_wait`]; the default out folder is

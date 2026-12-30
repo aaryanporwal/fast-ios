@@ -315,7 +315,7 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
     let png = output::screenshot_path(&options.out_dir, &bundle_id, clock::now());
     result.screenshot = png.to_string_lossy().into_owned();
 
-    let mut root_width: Option<f64> = None;
+    let mut root_size: Option<(f64, f64)> = None;
     let tree = TreeRead { options, udid: &udid, bundle_id: &bundle_id, xctestrun: xctestrun.as_deref(), log };
 
     if options.url.is_some() && xctestrun.is_none() {
@@ -332,7 +332,7 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
         if xctestrun.is_some() && (options.wait_text.is_some() || options.url.is_some() || !options.taps.is_empty()) {
             // The runner accepts the link prompt, taps and waits for the text, then
             // reads the tree; the screenshot follows once the screen settles.
-            tree.read(&mut result, &mut root_width, options.wait_text.as_deref(), options.url.is_some()).await;
+            tree.read(&mut result, &mut root_size, options.wait_text.as_deref(), options.url.is_some()).await;
             let screen = screen().await?;
             result.screen = screen.as_ref().map(|d| d.side().into());
             let display = screen.as_ref().map(|d| d.name.as_str());
@@ -356,7 +356,7 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
                 settle::stable_screenshot(&udid, &png, options.timeout, 3, device_set.as_deref(), display).await
             )?;
             result.apply(&s);
-            tree.read(&mut result, &mut root_width, None, false).await;
+            tree.read(&mut result, &mut root_size, None, false).await;
         }
         Ok(())
     }
@@ -381,7 +381,7 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
     result.screenshot_width = image.width;
     result.screenshot_height = image.height;
     result.screenshot_bytes = image.bytes;
-    result.set_pixels_per_point(image.width, root_width);
+    result.set_pixels_per_point((image.width, image.height), root_size);
     result.total_ms = ms(start.elapsed());
     Ok(result)
 }
@@ -408,7 +408,7 @@ impl TreeRead<'_> {
     async fn read(
         &self,
         result: &mut ShotResult<AppCacheSummary>,
-        root_width: &mut Option<f64>,
+        root_size: &mut Option<(f64, f64)>,
         wait_text: Option<&str>,
         accept_open_prompt: bool,
     ) {
@@ -440,7 +440,7 @@ impl TreeRead<'_> {
             Ok(out) => {
                 result.tree = Some(shot_tree::compact(&out.root));
                 result.tree_elements = Some(out.root.count());
-                *root_width = out.root.width();
+                *root_size = out.root.size();
                 result.tree_status = "ok".into();
                 result.tree_note = Some(if self.options.session {
                     output::tree_note_session(shot_session::idle_seconds())

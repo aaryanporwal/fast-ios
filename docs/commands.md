@@ -224,6 +224,7 @@ fast-ios shot --app MyApp.app --udid "$UDID" --no-relaunch
 It returns once the right screen is lit: the outer one while closed, the
 inner one while open. `--json` has `position`, `angle`, `orientation` and
 `screen`. `shot` photographs the lit screen and names it in `screen`.
+Open and held portrait, an app gets a wide screen; sideways, a tall one.
 
 A Duo from the pool is always handed out closed and upright, however the
 last user left it. A simulator you made yourself keeps its fold.

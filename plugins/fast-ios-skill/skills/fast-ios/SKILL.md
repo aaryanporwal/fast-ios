@@ -197,8 +197,9 @@ fast-ios shot --app path/to/.app --udid "$UDID" --no-relaunch --json
 ```
 
 `fold` returns when the right screen is lit. `screen` in both results says
-which one that is: `outer` (closed) or `inner` (open). A leased Duo starts
-closed and upright.
+which one that is: `outer` (closed) or `inner` (open). Open and held
+portrait, the app gets a wide screen; sideways, a tall one. A leased Duo
+starts closed and upright.
 
 `--grant` (also on `run`) answers these prompts in advance: photos,
 photos-add, contacts, contacts-limited, calendar, reminders, location,

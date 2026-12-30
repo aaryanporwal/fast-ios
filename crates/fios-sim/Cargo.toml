@@ -23,6 +23,7 @@ hex.workspace = true
 schemars.workspace = true
 
 [dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
 fios-fake.workspace = true
 tempfile.workspace = true
 

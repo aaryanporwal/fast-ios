@@ -23,6 +23,9 @@ pub const HELPER_SOURCE: &str = include_str!("../helpers/fold.m");
 const HELPER_TIMEOUT: Duration = Duration::from_secs(20);
 /// Closed and open each have their own screen: how long it may take to light.
 const SCREEN_TIMEOUT: Duration = Duration::from_secs(30);
+/// A close that works takes about 2 s; after this long it is stuck (see
+/// [`close_again`]).
+const STUCK_AFTER: Duration = Duration::from_secs(6);
 /// At an angle in between, either screen may be right, so this only gives a
 /// change of screen time to start.
 const BETWEEN_TIMEOUT: Duration = Duration::from_secs(4);
@@ -103,7 +106,7 @@ pub struct FoldState {
     pub orientation: String,
     /// The screen that shows the app: "outer" or "inner".
     pub screen: String,
-    /// That screen's pixels, held upright.
+    /// That screen's own size in pixels, whichever way the device is held.
     pub screen_width: u32,
     pub screen_height: u32,
 }
@@ -163,7 +166,10 @@ pub async fn fold(selector: &str, change: &Change, log: Log<'_>) -> Result<FoldS
 /// Closes a Duo and holds it upright, if it is not already: how fast-ios
 /// hands out a pool simulator.
 pub async fn reset(udid: &str) -> Result<(), FiosError> {
-    if read_angle(udid).await? > 0.5 {
+    // A stuck close leaves the hinge at 0° with the inner screen in use.
+    let screens = displays::read(udid).await?;
+    let inner = screens.iter().any(|d| d.active && !d.primary);
+    if inner || read_angle(udid).await? > 0.5 {
         set_angle(udid, 0.0).await?;
     }
     if read_orientation(udid).await? != "portrait" {
@@ -173,34 +179,65 @@ pub async fn reset(udid: &str) -> Result<(), FiosError> {
 }
 
 async fn set_angle(udid: &str, angle: f64) -> Result<(), FiosError> {
-    let before = displays::read(udid).await?;
+    let before = lit_side(udid).await?;
     helper(udid, &["set", &angle.to_string()]).await?;
     // 0° belongs to the outer screen and 180° to the inner one.
-    let wanted = match position_of(angle) {
-        "closed" => Some("outer"),
-        "open" => Some("inner"),
-        _ => None,
-    };
-    let side = |d: &[Display]| displays::settled(d).map(Display::side);
-    let limit = if wanted.is_some() { SCREEN_TIMEOUT } else { BETWEEN_TIMEOUT };
-    let deadline = tokio::time::Instant::now() + limit;
-    loop {
-        let now = side(&displays::read(udid).await?);
-        let done = match wanted {
-            Some(_) => now == wanted,
-            None => now.is_some() && now != side(&before),
-        };
-        if done {
+    let screen = match position_of(angle) {
+        "closed" => "outer",
+        "open" => "inner",
+        _ => {
+            wait_for_screen(udid, BETWEEN_TIMEOUT, |now| now.is_some() && now != before).await?;
             return Ok(());
         }
+    };
+    let there = |now: Option<&'static str>| now == Some(screen);
+    let lit = if screen == "outer" {
+        wait_for_screen(udid, STUCK_AFTER, there).await? || {
+            close_again(udid).await?;
+            wait_for_screen(udid, SCREEN_TIMEOUT, there).await?
+        }
+    } else {
+        wait_for_screen(udid, SCREEN_TIMEOUT, there).await?
+    };
+    if lit {
+        return Ok(());
+    }
+    Err(FiosError::simulator(format!(
+        "The hinge is at {angle}°, but the {screen} screen did not light. Open an app and try again: the simulator can ignore a fold on the Home Screen."
+    )))
+}
+
+/// On the Home Screen the simulator can close the hinge and keep the inner
+/// screen lit. Opening it, turning it sideways and back, and closing it again
+/// gets it out of that (found by trying, Xcode 27.3 and iOS 27.1).
+async fn close_again(udid: &str) -> Result<(), FiosError> {
+    let held = read_orientation(udid).await?;
+    let sideways = if held == "landscape-left" { "portrait" } else { "landscape-left" };
+    helper(udid, &["set", "180"]).await?;
+    wait_for_screen(udid, STUCK_AFTER, |now| now == Some("inner")).await?;
+    set_orientation(udid, sideways).await?;
+    set_orientation(udid, &held).await?;
+    helper(udid, &["set", "0"]).await?;
+    Ok(())
+}
+
+async fn lit_side(udid: &str) -> Result<Option<&'static str>, FiosError> {
+    Ok(displays::settled(&displays::read(udid).await?).map(Display::side))
+}
+
+/// Whether `accept` took the lit screen before `limit` passed.
+async fn wait_for_screen(
+    udid: &str,
+    limit: Duration,
+    accept: impl Fn(Option<&'static str>) -> bool,
+) -> Result<bool, FiosError> {
+    let deadline = tokio::time::Instant::now() + limit;
+    loop {
+        if accept(lit_side(udid).await?) {
+            return Ok(true);
+        }
         if tokio::time::Instant::now() >= deadline {
-            return match wanted {
-                None => Ok(()),
-                Some(screen) => Err(FiosError::simulator(format!(
-                    "The hinge is at {angle}°, but the {screen} screen did not light within {} s. Open an app and try again: right after a start, the simulator can ignore a fold on the Home Screen.",
-                    limit.as_secs()
-                ))),
-            };
+            return Ok(false);
         }
         tokio::time::sleep(POLL).await;
     }
@@ -352,6 +389,40 @@ mod tests {
         assert_eq!((open.orientation.as_str(), open.screen_width, open.screen_height), ("landscape-left", 2007, 2853));
         sim.run(reset(&udid)).await.unwrap();
         assert_eq!(*state.lock().unwrap(), (0.0, "portrait".to_string()));
+    }
+
+    /// The Home Screen case: the hinge is at 0°, the inner screen stays lit
+    /// until the device was turned while open.
+    #[tokio::test(start_paused = true)]
+    async fn a_close_that_gets_stuck_is_done_again() {
+        let sim = FakeSim::new();
+        // (angle, orientation, turned while open)
+        let state = Arc::new(Mutex::new((0.0, "portrait".to_string(), false)));
+        let hinge = state.clone();
+        sim.on(&["spawn"], move |args| {
+            let mut now = hinge.lock().unwrap();
+            match (args[3].as_str(), args.get(4)) {
+                ("set", Some(v)) => now.0 = v.parse().unwrap(),
+                ("orient", Some(v)) => {
+                    now.1 = ORIENTATIONS.iter().find(|o| o.1 == v).unwrap().2.to_string();
+                    now.2 |= now.0 > 90.0;
+                }
+                _ => {}
+            }
+            (0, format!("{:.1}\n", now.0))
+        });
+        let seen = state.clone();
+        sim.on_program("/usr/bin/xcrun", move |args| {
+            let now = seen.lock().unwrap();
+            if args.iter().any(|a| a == "displays") {
+                let outer = now.0 < 45.0 && now.2;
+                return (0, duo(outer, !outer));
+            }
+            (0, serde_json::json!({"result": {"deviceOrientationNonFlat": now.1}}).to_string())
+        });
+        // The hinge already reads 0°, so only the lit screen gives it away.
+        sim.run(reset("U1")).await.unwrap();
+        assert_eq!(*state.lock().unwrap(), (0.0, "portrait".to_string(), true));
     }
 
     #[tokio::test]
