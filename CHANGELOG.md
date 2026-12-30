@@ -3,6 +3,10 @@
 What changed for you, newest first. fast-ios is free and open source; update it
 from the menu bar or with `fast-ios update`.
 
+## Unreleased
+
+- Fixed: clicking Update in the menu bar installed the new version but kept the old app running. This also fixes the button in the versions you already have.
+
 ## 1.2.0 (2026-12-30)
 
 - `shot --swipe up` swipes and `shot --hold "Brake for 2"` holds a finger down, on an element or a point. A hold also saves a picture taken while the finger is down.
