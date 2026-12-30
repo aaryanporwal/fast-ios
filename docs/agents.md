@@ -148,7 +148,7 @@ files are in [`plugins/fast-ios`](../plugins/fast-ios).
 The MCP server offers the lane tools (`lane_start`, `lane_shot`,
 `lane_tree`, `lane_tap`, `lane_type`, `lane_list`, `lane_stop`) first, then
 the same commands as tools: `run`, `doctor`, `lease`,
-`release`, `leases`, `heal`, `repairs`, `status`, `profile`, `slim`, `off`,
+`release`, `leases`, `fold`, `heal`, `repairs`, `status`, `profile`, `slim`, `off`,
 `measure`, `catalog`, `shot`, `apps` and `pool`, each with a JSON Schema for
 input and output (`structuredContent`). It speaks MCP over stdio (JSON-RPC
 2.0, one message per line). It also offers resources an agent can read or
@@ -447,7 +447,8 @@ fast-ios shot --app MyApp.app --udid "$UDID" --no-relaunch --tap "Continue" --wa
    to 20 s (or `--timeout`) for an element whose label contains the text, or
    whose identifier is the text.
    **iPhone Duo.** `shot` photographs the screen that is lit and says which
-   in `screen`: `outer` (closed) or `inner` (open).
+   in `screen`: `outer` (closed) or `inner` (open). Fold it first with
+   [`fast-ios fold`](commands.md#fold-an-iphone-duo).
 4. **Return.** A PNG, the accessibility tree as text (one element per line:
    type, label, identifier, value, flags, frame in points), the bundle id,
    the UDID and the time of each step. Progress lines go to stderr.

@@ -41,6 +41,7 @@ impl ToolBackend for NotReady {
     type Lease = Value;
     type Release = Value;
     type Leases = Value;
+    type Fold = Value;
     type Heal = Value;
     type Repairs = Value;
     type Shot = Value;
@@ -59,7 +60,8 @@ impl ToolBackend for NotReady {
         lease: LeaseArgs,
         release: ReleaseArgs,
         leases: LeasesArgs,
-        heal: HealArgs,
+        fold: FoldArgs,
+            heal: HealArgs,
         repairs: RepairsArgs,
         shot: ShotArgs,
         run: RunArgs,

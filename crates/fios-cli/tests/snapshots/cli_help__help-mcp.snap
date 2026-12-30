@@ -24,8 +24,8 @@ Global options:
           Plain text, no colour (also NO_COLOR=1).
 
 Details:
-Tools: status, profile, slim, off, measure, catalog, lease, release, leases, heal, repairs, shot,
-run, apps, pool, doctor. Add to .mcp.json: {"mcpServers": {"fast-ios": {"command": "fast-ios",
+Tools: status, profile, slim, off, measure, catalog, lease, release, leases, fold, heal, repairs,
+shot, run, apps, pool, doctor. Add to .mcp.json: {"mcpServers": {"fast-ios": {"command": "fast-ios",
 "args": ["mcp"]}}}
 
 Examples:

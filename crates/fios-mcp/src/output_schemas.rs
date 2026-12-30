@@ -593,6 +593,26 @@ fn leases_without_savings() -> Value {
     )
 }
 
+pub fn fold() -> Value {
+    object(
+        &[
+            ("schemaVersion", integer()),
+            ("udid", string()),
+            ("name", string()),
+            ("position", string_d("closed, half-open or open.")),
+            ("angle", number_d("The hinge, from 0 (closed) to 180 (open).")),
+            (
+                "orientation",
+                string_d("How the device is held: portrait, landscape-left, landscape-right or upside-down."),
+            ),
+            ("screen", string_d("The screen that shows the app: outer or inner.")),
+            ("screenWidth", integer_d("That screen's pixels, held upright.")),
+            ("screenHeight", integer()),
+        ],
+        &["schemaVersion", "udid", "name", "position", "angle", "orientation", "screen", "screenWidth", "screenHeight"],
+    )
+}
+
 pub fn heal() -> Value {
     object(
         &[

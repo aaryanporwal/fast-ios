@@ -176,6 +176,11 @@ const CONTRACT: &[(&str, &[&str], &[&str])] = &[
         &["app", "deviceSet", "deviceType", "full", "idle", "maxPressure", "runtime", "size", "timeout"],
         &["booted", "free", "log", "memory", "schemaVersion", "shortBecause", "size"],
     ),
+    (
+        "fold",
+        &["angle", "deviceSet", "orientation", "position", "simulator"],
+        &["angle", "name", "orientation", "position", "schemaVersion", "screen", "screenHeight", "screenWidth", "udid"],
+    ),
     ("doctor", &[], &["checks", "ok", "schemaVersion"]),
 ];
 

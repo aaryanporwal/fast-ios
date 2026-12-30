@@ -60,6 +60,7 @@ use fios_ops::healer::{HealOutput, RepairsOutput};
 use fios_ops::run::{RunInput, RunOutput};
 use fios_shot::ShotResult;
 use fios_shot::shot::ShotInput;
+use fios_sim::fold::{self, Change, FoldState};
 use fios_sim::{commands, simctl};
 use tokio::sync::broadcast;
 
@@ -204,6 +205,7 @@ impl ToolBackend for DirectBackend {
     type Lease = LeaseToolOutput;
     type Release = ReleaseToolOutput;
     type Leases = LeasesToolOutput;
+    type Fold = FoldState;
     type Heal = HealOutput;
     type Repairs = RepairsOutput;
     type Shot = ShotResult<AppCacheSummary>;
@@ -282,6 +284,12 @@ impl ToolBackend for DirectBackend {
 
     async fn leases(&self, _args: LeasesArgs, cx: ToolContext) -> ToolResult<LeasesToolOutput> {
         scoped(&cx, fios_lease::commands::leases()).await
+    }
+
+    async fn fold(&self, args: FoldArgs, cx: ToolContext) -> ToolResult<FoldState> {
+        let change = Change::parse(args.position.as_deref(), args.angle, args.orientation.as_deref())?;
+        let reporter = self.reporter(&cx);
+        scoped(&cx, async { fold::fold(&args.simulator, &change, &|l: &str| reporter.line(l)).await }).await
     }
 
     async fn heal(&self, args: HealArgs, cx: ToolContext) -> ToolResult<HealOutput> {

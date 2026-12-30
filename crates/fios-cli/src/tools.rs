@@ -144,6 +144,12 @@ fn build() -> Vec<ToolSpec> {
         t("release", &[("udid", Str), ("shutdown", Boolean), ds], &["udid"], &["udid"]),
         t("leases", &[ds], &[], &[]),
         t(
+            "fold",
+            &[("simulator", Str), ("position", Str), ("angle", Number), ("orientation", Str), ds],
+            &["simulator"],
+            &["simulator", "position"],
+        ),
+        t(
             "heal",
             &[
                 ("simulator", Str),
@@ -371,8 +377,8 @@ mod tests {
     }
 
     #[test]
-    fn sixteen_tools() {
-        assert_eq!(all().len(), 16);
+    fn seventeen_tools() {
+        assert_eq!(all().len(), 17);
         assert_eq!(kebab("maxRepairs"), "max-repairs");
         assert_eq!(camel_case("device-set"), "deviceSet");
     }

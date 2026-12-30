@@ -370,6 +370,7 @@ impl<L: DaemonLink> ToolBackend for DaemonBackend<L> {
     type Lease = Value;
     type Release = Value;
     type Leases = Value;
+    type Fold = <DirectBackend as ToolBackend>::Fold;
     type Heal = Value;
     type Repairs = Value;
     type Shot = Value;
@@ -421,6 +422,12 @@ impl<L: DaemonLink> ToolBackend for DaemonBackend<L> {
     async fn leases(&self, _args: LeasesArgs, cx: ToolContext) -> ToolResult<Value> {
         let set = self.device_set(&cx)?;
         self.call(&cx, params::leases(set), "leases").await
+    }
+
+    /// In this process: the daemon keeps nothing about folds.
+    async fn fold(&self, args: FoldArgs, cx: ToolContext) -> ToolResult<Self::Fold> {
+        let set = self.device_set(&cx)?;
+        self.direct.fold(args, cx.with_device_set(set)).await
     }
 
     async fn heal(&self, args: HealArgs, cx: ToolContext) -> ToolResult<Value> {

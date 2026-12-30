@@ -2989,6 +2989,95 @@
       "title": "List leases"
     },
     {
+      "name": "fold",
+      "title": "Fold an iPhone Duo simulator",
+      "description": "Fold, unfold or turn a booted iPhone Duo simulator, with no window: position closed, half-open or open (or angle in degrees), and orientation for a device held sideways. Returns once the right screen is lit, with position, angle, orientation and screen (outer while closed, inner while open); with only simulator it changes nothing and returns the same. An app can lay itself out differently in each, so check it closed, half-open, open, and open with orientation landscape-left; shot photographs the lit screen. Lease one with deviceType \"iPhone Duo\": a leased Duo starts closed and upright. Fold only a simulator you hold.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "angle": {
+            "description": "The hinge in degrees instead of a position: 0 (closed) to 180 (open).",
+            "type": "number"
+          },
+          "deviceSet": {
+            "description": "Path of a custom CoreSimulator device set (simctl --set). Omit for the default set.",
+            "type": "string"
+          },
+          "orientation": {
+            "description": "How the device is held: portrait, landscape-left, landscape-right or upside-down.",
+            "type": "string"
+          },
+          "position": {
+            "description": "closed, half-open or open. Leave out position and angle to keep the fold as it is.",
+            "type": "string"
+          },
+          "simulator": {
+            "description": "A simulator UDID, a unique simulator name, or \"booted\" (exactly one booted simulator).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "simulator"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "angle": {
+            "description": "The hinge, from 0 (closed) to 180 (open).",
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "orientation": {
+            "description": "How the device is held: portrait, landscape-left, landscape-right or upside-down.",
+            "type": "string"
+          },
+          "position": {
+            "description": "closed, half-open or open.",
+            "type": "string"
+          },
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "screen": {
+            "description": "The screen that shows the app: outer or inner.",
+            "type": "string"
+          },
+          "screenHeight": {
+            "type": "integer"
+          },
+          "screenWidth": {
+            "description": "That screen's pixels, held upright.",
+            "type": "integer"
+          },
+          "udid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "udid",
+          "name",
+          "position",
+          "angle",
+          "orientation",
+          "screen",
+          "screenWidth",
+          "screenHeight"
+        ],
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "annotations": {
         "destructiveHint": false,
         "idempotentHint": false,
@@ -3394,6 +3483,10 @@
           "screenStable": {
             "description": "The screen settled before the timeout (see screenStability).",
             "type": "boolean"
+          },
+          "screen": {
+            "description": "Only on a simulator that folds (iPhone Duo): the screen photographed, outer (closed) or inner (open).",
+            "type": "string"
           },
           "screenshot": {
             "description": "Path of the PNG, or of the JPEG with jpeg.",

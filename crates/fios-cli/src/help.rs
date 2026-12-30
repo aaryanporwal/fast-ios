@@ -10,7 +10,9 @@ const SHOT_USAGE: &str = r#"  fast-ios shot --app <app|folder> [--udid <simulato
       Install (if changed), launch and screenshot the app, with its
       accessibility tree. One call, for agents checking a UI change.
       The first tree on a simulator takes 10 to 25 s; the runner then
-      stays up for 5 min (FASTIOS_SHOT_IDLE) and later trees take about 1 s."#;
+      stays up for 5 min (FASTIOS_SHOT_IDLE) and later trees take about 1 s.
+  fast-ios fold <simulator> [closed|half-open|open] [--angle <0-180>] [--orientation <orientation>]
+      Fold, unfold or turn an iPhone Duo simulator; alone, say how it is folded."#;
 
 const USAGE_HEAD: &str = r#"fast-ios: lighter iOS simulators, with the services your app needs and nothing else.
 

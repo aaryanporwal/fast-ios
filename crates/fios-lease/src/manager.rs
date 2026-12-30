@@ -18,7 +18,7 @@ use fios_core::units::{duration, tenths};
 use fios_core::{Date, FiosError};
 use fios_host::{clock, process};
 use fios_sim::sim_health::{BootFailureContext, PoolExhausted};
-use fios_sim::{Log, disabled_store, memory_advice, sim_health, simctl, slimmer, state_store};
+use fios_sim::{Log, disabled_store, displays, fold, memory_advice, sim_health, simctl, slimmer, state_store};
 use serde::{Deserialize, Serialize};
 
 use crate::trim::{self, Decision, Reason};
@@ -1068,6 +1068,21 @@ pub fn is_adopted(udid: &str) -> bool {
     store::with_lock(|state| state.pool.get(udid).map(|d| d.adopted)).ok().flatten().unwrap_or(true)
 }
 
+/// Closes a pool simulator that folds and holds it upright: whoever had it
+/// before may have left it open, or crashed. A new one is closed already,
+/// and one fast-ios did not create is left as it is. Boxed for the
+/// same reason as in [`prepare`].
+fn close_foldable<'a>(udid: &'a str, name: &'a str, log: Log<'a>) -> fios_host::shell::BoxFuture<'a, ()> {
+    Box::pin(async move {
+        if is_adopted(udid) || simctl::device_set().is_some() {
+            return;
+        }
+        if let Err(e) = fold::reset(udid).await {
+            log(&format!("Could not close {name}, so it may still be open: {e}"));
+        }
+    })
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn prepare(
     udid: &str,
@@ -1082,8 +1097,21 @@ async fn prepare(
     log: Log<'_>,
 ) -> Result<LeaseResult, AttemptError> {
     let prep_start = clock::now();
-    let result =
-        prepare_inner(udid, source, req, owner, owner_pid, started, prep_start, set, runtime, device_type, log).await;
+    // Boxed: the futures of a lease nest deeply, and this is the largest.
+    let result = Box::pin(prepare_inner(
+        udid,
+        source,
+        req,
+        owner,
+        owner_pid,
+        started,
+        prep_start,
+        set,
+        runtime,
+        device_type,
+        log,
+    ))
+    .await;
     if result.is_err() {
         let _ = store::with_lock(|state| {
             state.leases.remove(udid);
@@ -1129,6 +1157,9 @@ async fn prepare_inner(
             return Err(AttemptError::Boot(BootFailureContext::new(udid, is_adopted(udid), failure)));
         }
         Err(e) => return Err(e.into()),
+    }
+    if source != Source::Created && displays::is_foldable_type(device_type) {
+        close_foldable(udid, &device.name, log).await;
     }
     let expires = clock::now() + chrono::Duration::milliseconds((req.ttl * 1000.0) as i64);
     store::with_lock(|state| {

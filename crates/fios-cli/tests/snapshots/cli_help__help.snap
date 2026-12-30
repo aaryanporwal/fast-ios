@@ -34,6 +34,7 @@ Commands:
   lease        Borrow a light, running simulator from the shared pool (for scripts and agents).
   release      End a lease.
   leases       List leases, the pool and the queue.
+  fold         Fold, unfold or turn an iPhone Duo simulator, or see how it is folded.
   apps         The app cache: built apps that `run` and `shot` reuse when the project's native code
                is unchanged.
   heal         Watch the app's log; when it fails to reach a service fast-ios turned off, turn that

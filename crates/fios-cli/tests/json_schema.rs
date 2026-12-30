@@ -97,6 +97,7 @@ fn contract() -> BTreeMap<&'static str, Vec<&'static str>> {
         ),
         ("apps", vec!["action", "buildSeconds", "configuration", "project", "target", "variant"]),
         ("pool", vec!["app", "deviceSet", "deviceType", "full", "idle", "maxPressure", "runtime", "size", "timeout"]),
+        ("fold", vec!["angle", "deviceSet", "orientation", "position", "simulator"]),
         ("doctor", vec![]),
     ])
 }
