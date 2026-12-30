@@ -84,8 +84,13 @@ pub struct ShotResult<C = JsonValue> {
     pub screenshot_bytes: u64,
     pub screenshot_width: u32,
     pub screenshot_height: u32,
+    /// With --frame, where the screen is in the picture, in pixels: x, y,
+    /// width and height. Left out of the JSON without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screen_rect: Option<[u32; 4]>,
     /// Screenshot pixels per tree point (multiply a tree frame by this to
-    /// find it in the PNG); null without a tree.
+    /// find it in the PNG, and with --frame add the corner of screenRect);
+    /// null without a tree.
     pub pixels_per_point: Option<f64>,
     /// "started" (this shot started the runner session), "reused" (it was
     /// running: fast), "off" (--no-session) or null (no tree).
@@ -142,6 +147,7 @@ impl<C> Default for ShotResult<C> {
             screenshot_bytes: 0,
             screenshot_width: 0,
             screenshot_height: 0,
+            screen_rect: None,
             pixels_per_point: None,
             tree_session: None,
             granted: Vec::new(),

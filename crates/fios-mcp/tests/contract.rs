@@ -77,6 +77,7 @@ const CONTRACT: &[(&str, &[&str], &[&str])] = &[
             "cleanStatusBar",
             "configuration",
             "deviceSet",
+            "frame",
             "fresh",
             "grant",
             "jpeg",

@@ -33,6 +33,10 @@ pub struct Display {
     /// Pixels, in the screen's own upright orientation.
     pub width: u32,
     pub height: u32,
+    /// How far a picture of it is turned clockwise from the way the screen
+    /// is built, in degrees. This, not how the device is held, says how the
+    /// picture lies: an app may not turn along.
+    pub turned: Option<u32>,
 }
 
 impl Display {
@@ -99,6 +103,11 @@ pub fn parse(json: &[u8]) -> Vec<Display> {
                 backlight_off: backlight == Some("off"),
                 width: pixels(0),
                 height: pixels(1),
+                // "rot90"
+                turned: d
+                    .get("currentOrientation")
+                    .and_then(Value::as_str)
+                    .and_then(|o| o.strip_prefix("rot")?.parse().ok()),
             })
         })
         .collect()
@@ -137,6 +146,7 @@ pub(crate) mod testing {
     pub fn duo(outer: bool, inner: bool) -> String {
         let screen = |name: &str, primary: bool, active: bool, size: [u32; 2]| {
             serde_json::json!({"name": name, "primary": primary, "active": active, "nativeSize": size,
+                "currentOrientation": if name == "LCD" { "rot0" } else { "rot90" },
                 "backlightState": if active { "activeOn" } else { "off" }, "type": {"integrated": {}}})
         };
         serde_json::json!({"result": {"displays": [

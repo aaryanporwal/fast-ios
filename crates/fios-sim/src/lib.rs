@@ -54,6 +54,7 @@ pub mod commands;
 pub mod disabled_store;
 pub mod displays;
 pub mod fold;
+pub mod helpers;
 pub mod learned;
 pub mod leftovers;
 pub mod light_state;

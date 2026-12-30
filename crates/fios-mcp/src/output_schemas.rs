@@ -672,7 +672,20 @@ pub fn shot() -> Value {
             ("screenshotBytes", integer()),
             ("screenshotWidth", integer()),
             ("screenshotHeight", integer()),
-            ("pixelsPerPoint", nullable_d("number", "Multiply a tree frame by this to find it in the PNG.")),
+            (
+                "screenRect",
+                array_d(
+                    integer(),
+                    "Only with frame: where the screen is in the picture, in pixels: x, y, width, height.",
+                ),
+            ),
+            (
+                "pixelsPerPoint",
+                nullable_d(
+                    "number",
+                    "Multiply a tree frame by this to find it in the PNG; with frame, then add the x and y of screenRect.",
+                ),
+            ),
             (
                 "treeSession",
                 nullable_d(

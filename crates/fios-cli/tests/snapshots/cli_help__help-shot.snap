@@ -5,7 +5,7 @@ expression: "version(run(&[command, \"--help\"]).out)"
 Install (if changed) and open the app, then save a screenshot and what is on screen (the
 accessibility tree).
 
-Usage: fast-ios shot --app <app|folder> [--udid <simulator>] [--url <url>] [--wait <seconds|text>] [--max-width <px>] [--grant <permission>]... [--no-relaunch] [--tap <label|id>]... [--fresh] [--clean-status-bar] [--jpeg]
+Usage: fast-ios shot --app <app|folder> [--udid <simulator>] [--url <url>] [--wait <seconds|text>] [--max-width <px>] [--grant <permission>]... [--no-relaunch] [--tap <label|id>]... [--fresh] [--clean-status-bar] [--jpeg] [--frame]
 
 Options:
       --app <app|folder>
@@ -57,6 +57,10 @@ Options:
 
       --jpeg
           Save a JPEG instead of a PNG.
+
+      --frame
+          Put the screen inside the device's frame, with rounded corners, on a transparent
+          background (white with --jpeg).
 
       --no-tree
           Screenshot only.

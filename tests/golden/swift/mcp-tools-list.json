@@ -3404,6 +3404,10 @@
             "description": "Show 9:41, full battery and full signal in the status bar for this shot, then clear every status bar override.",
             "type": "boolean"
           },
+          "frame": {
+            "description": "Put the picture of the screen inside the device's frame, with rounded corners, on a transparent background (white with jpeg). For a store page or a README; taps and checks read better without it.",
+            "type": "boolean"
+          },
           "fresh": {
             "description": "Remove the installed app and its data first, for a first-run screen. Keychain items stay on the simulator.",
             "type": "boolean"
@@ -3467,7 +3471,7 @@
             ]
           },
           "pixelsPerPoint": {
-            "description": "Multiply a tree frame by this to find it in the PNG.",
+            "description": "Multiply a tree frame by this to find it in the PNG; with frame, then add the x and y of screenRect.",
             "type": [
               "number",
               "null"
@@ -3649,6 +3653,13 @@
                 "tapped"
               ],
               "type": "object"
+            },
+            "type": "array"
+          },
+          "screenRect": {
+            "description": "Only with frame: where the screen is in the picture, in pixels: x, y, width, height.",
+            "items": {
+              "type": "integer"
             },
             "type": "array"
           }

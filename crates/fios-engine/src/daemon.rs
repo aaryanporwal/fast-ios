@@ -781,6 +781,7 @@ impl Engine for FiosEngine {
             fresh: p.fresh,
             clean_status_bar: p.clean_status_bar,
             jpeg: p.jpeg,
+            frame: p.frame,
         };
         let options = fios_shot::shot::options(&input)?;
         let lines = Mutex::new(Vec::<String>::new());

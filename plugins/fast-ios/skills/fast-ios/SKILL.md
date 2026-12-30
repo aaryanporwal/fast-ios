@@ -187,6 +187,7 @@ fast-ios shot --app path/to/.app --udid "$UDID" --no-relaunch --tap Continue --w
 
 For a clean picture (store page, README), add `--fresh` (removes the app and
 its data first), `--clean-status-bar` (9:41, full battery) and `--jpeg`.
+`--frame` adds the phone around the screen, for the closed and the open Duo too.
 
 ### iPhone Duo
 

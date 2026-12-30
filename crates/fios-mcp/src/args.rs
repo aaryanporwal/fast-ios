@@ -256,6 +256,9 @@ pub struct ShotArgs {
     /// Save a JPEG instead of a PNG.
     #[serde(default)]
     pub jpeg: bool,
+    /// Put the picture of the screen inside the device's frame, with rounded corners, on a transparent background (white with jpeg). For a store page or a README; taps and checks read better without it.
+    #[serde(default)]
+    pub frame: bool,
     #[schemars(description = DEVICE_SET_ARG)]
     pub device_set: Option<String>,
     #[serde(flatten)]

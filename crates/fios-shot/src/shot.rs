@@ -19,11 +19,12 @@ use fios_cache::{AppCacheRequest, AppCacheSummary};
 use fios_core::model::SimDevice;
 use fios_core::{FiosError, catalog, profile};
 use fios_host::clock;
-use fios_sim::{Log, disabled_store, displays, learned, privacy, simctl, slimmer};
+use fios_sim::displays::{self, Display};
+use fios_sim::{Log, disabled_store, learned, privacy, simctl, slimmer};
 
 use crate::output::{self, ShotResult, SimulatorRef, Timing, ms};
 use crate::shot_tree::Tap;
-use crate::{settle, shot_image, shot_runner, shot_session, shot_tree, status_bar, tree_diff};
+use crate::{frame, settle, shot_image, shot_runner, shot_session, shot_tree, status_bar, tree_diff};
 
 /// What one shot does.
 #[derive(Debug, Clone, PartialEq)]
@@ -65,6 +66,8 @@ pub struct Options {
     pub clean_status_bar: bool,
     /// Save a JPEG instead of a PNG.
     pub jpeg: bool,
+    /// Put the screen inside the device's frame (see [`crate::frame`]).
+    pub frame: bool,
 }
 
 impl Options {
@@ -88,6 +91,7 @@ impl Options {
             fresh: false,
             clean_status_bar: false,
             jpeg: false,
+            frame: false,
         }
     }
 
@@ -126,6 +130,7 @@ pub struct ShotInput {
     pub fresh: bool,
     pub clean_status_bar: bool,
     pub jpeg: bool,
+    pub frame: bool,
 }
 
 /// Builds the options, checking every argument before anything runs (a
@@ -143,6 +148,7 @@ pub fn options(a: &ShotInput) -> Result<Options, FiosError> {
     o.fresh = a.fresh;
     o.clean_status_bar = a.clean_status_bar;
     o.jpeg = a.jpeg;
+    o.frame = a.frame;
     check(&o)?;
     if let Some(w) = a.max_width {
         if w <= 0 {
@@ -328,6 +334,7 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
     // a tap or a link may have taken a while.
     let folds = displays::is_foldable(&device);
     let screen = async || if folds { displays::lit(&udid).await.map(Some) } else { Ok(None) };
+    let mut photographed: Option<Display> = None;
     let captured: Result<(), FiosError> = async {
         if xctestrun.is_some() && (options.wait_text.is_some() || options.url.is_some() || !options.taps.is_empty()) {
             // The runner accepts the link prompt, taps and waits for the text, then
@@ -339,9 +346,19 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
             let s = timed!(
                 result,
                 "stableScreen",
-                settle::stable_screenshot(&udid, &png, Duration::from_secs(5), 3, device_set.as_deref(), display).await
+                settle::stable_screenshot(
+                    &udid,
+                    &png,
+                    Duration::from_secs(5),
+                    3,
+                    device_set.as_deref(),
+                    display,
+                    options.frame
+                )
+                .await
             )?;
             result.apply(&s);
+            photographed = screen;
         } else {
             if options.wait_text.is_some() && result.tree_status != "skipped" {
                 let note = result.tree_note.take().unwrap_or_default();
@@ -353,9 +370,19 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
             let s = timed!(
                 result,
                 "stableScreen",
-                settle::stable_screenshot(&udid, &png, options.timeout, 3, device_set.as_deref(), display).await
+                settle::stable_screenshot(
+                    &udid,
+                    &png,
+                    options.timeout,
+                    3,
+                    device_set.as_deref(),
+                    display,
+                    options.frame
+                )
+                .await
             )?;
             result.apply(&s);
+            photographed = screen;
             tree.read(&mut result, &mut root_size, None, false).await;
         }
         Ok(())
@@ -372,6 +399,13 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
     if result.taps.is_empty() {
         result.taps = options.taps.iter().map(|t| not_run(t)).collect();
     }
+    let framed = if options.frame {
+        let rect =
+            timed!(result, "frame", add_frame(&png, &device, photographed.as_ref(), device_set.is_none()).await)?;
+        Some((rect, crate::png_io::dimensions(&std::fs::read(&png)?).map_or(1, |d| d.0)))
+    } else {
+        None
+    };
     let mut image = timed!(result, "resize", shot_image::finish(&png, options.max_width, options.scale))?;
     if options.jpeg {
         let (jpeg, size) = timed!(result, "jpeg", shot_image::to_jpeg(&png))?;
@@ -381,9 +415,30 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
     result.screenshot_width = image.width;
     result.screenshot_height = image.height;
     result.screenshot_bytes = image.bytes;
-    result.set_pixels_per_point((image.width, image.height), root_size);
+    let mut screen_size = (image.width, image.height);
+    if let Some((rect, full_width)) = framed {
+        let shrunk = rect.map(|v| (v as f64 * image.width as f64 / full_width as f64).round() as u32);
+        result.screen_rect = Some(shrunk);
+        screen_size = (shrunk[2], shrunk[3]);
+    }
+    result.set_pixels_per_point(screen_size, root_size);
     result.total_ms = ms(start.elapsed());
     Ok(result)
+}
+
+/// Frames the picture. Which way it lies comes from devicectl, which only
+/// sees the default device set; without it the picture's shape has to do.
+async fn add_frame(
+    png: &std::path::Path,
+    device: &SimDevice,
+    photographed: Option<&Display>,
+    ask: bool,
+) -> Result<frame::Rect, FiosError> {
+    let only = match photographed {
+        None if ask => displays::read(&device.udid).await.ok().and_then(|d| d.into_iter().find(|d| d.primary)),
+        _ => None,
+    };
+    frame::add(png, device, photographed.or(only.as_ref())).await
 }
 
 fn not_run(target: &str) -> Tap {

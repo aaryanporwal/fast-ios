@@ -198,6 +198,7 @@ pub(crate) fn shot(a: ShotArgs, device_set: Option<String>) -> Result<Request> {
         fresh: a.fresh,
         clean_status_bar: a.clean_status_bar,
         jpeg: a.jpeg,
+        frame: a.frame,
     };
     fios_shot::shot::options(&input)?;
     // A number is the settle timeout; anything else is text to wait for.
@@ -226,6 +227,7 @@ pub(crate) fn shot(a: ShotArgs, device_set: Option<String>) -> Result<Request> {
         fresh: a.fresh,
         clean_status_bar: a.clean_status_bar,
         jpeg: a.jpeg,
+        frame: a.frame,
         device_set,
         cache: cache_params(&a.cache),
     }))

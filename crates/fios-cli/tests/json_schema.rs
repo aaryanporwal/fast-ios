@@ -53,6 +53,7 @@ fn contract() -> BTreeMap<&'static str, Vec<&'static str>> {
                 "cleanStatusBar",
                 "configuration",
                 "deviceSet",
+                "frame",
                 "fresh",
                 "grant",
                 "jpeg",

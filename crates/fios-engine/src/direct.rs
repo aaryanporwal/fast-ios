@@ -336,6 +336,7 @@ impl ToolBackend for DirectBackend {
             fresh: args.fresh,
             clean_status_bar: args.clean_status_bar,
             jpeg: args.jpeg,
+            frame: args.frame,
         };
         let lines = Mutex::new(Vec::<String>::new());
         let log = |l: &str| {

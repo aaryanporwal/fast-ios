@@ -12,10 +12,9 @@ use fios_core::{FiosError, SCHEMA_VERSION};
 use fios_host::shell::{self, Cmd};
 use serde::Serialize;
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 use crate::displays::{self, Display};
-use crate::{Log, leftovers, simctl};
+use crate::{Log, helpers, simctl};
 
 /// The helper's source. Compiled once per source hash on first use.
 pub const HELPER_SOURCE: &str = include_str!("../helpers/fold.m");
@@ -309,39 +308,27 @@ async fn helper(udid: &str, args: &[&str]) -> Result<String, FiosError> {
     )))
 }
 
-/// Compiles the helper for the simulator, unless this source already was.
 async fn ensure_helper() -> Result<PathBuf, FiosError> {
-    // Under a test's fake Mac nothing compiles, and the real cache stays out of it.
-    if shell::is_faked() {
-        return Ok(PathBuf::from("fold"));
-    }
-    let hash = hex::encode(&Sha256::digest(HELPER_SOURCE.as_bytes())[..6]);
-    let dir = leftovers::cache_folder().join("fold").join(hash);
-    let binary = dir.join("fold");
-    if binary.exists() {
-        return Ok(binary);
-    }
-    std::fs::create_dir_all(&dir)?;
-    // Two agents may compile at once: each writes its own files.
-    let unique = uuid::Uuid::new_v4().simple().to_string();
-    let source = dir.join(format!("{unique}.m"));
-    let temporary = dir.join(&unique);
-    std::fs::write(&source, HELPER_SOURCE)?;
-    let (source_arg, out) = (source.to_string_lossy(), temporary.to_string_lossy());
-    let compile = Cmd::new("/usr/bin/xcrun")
-        .args(["-sdk", "iphonesimulator", "clang", "-target", "arm64-apple-ios17.0-simulator", "-fobjc-arc", "-Os"])
-        .args(["-framework", "Foundation", "-framework", "IOKit", "-framework", "CoreMotion"])
-        .args([source_arg.as_ref(), "-o", out.as_ref()])
-        .timeout(Duration::from_secs(120));
-    let built = async {
-        shell::run(compile).await?;
-        shell::run(Cmd::new("/usr/bin/codesign").args(["-f", "-s", "-", out.as_ref()])).await
-    }
-    .await;
-    let _ = std::fs::remove_file(&source);
-    built?;
-    std::fs::rename(&temporary, &binary)?;
-    Ok(binary)
+    helpers::compiled(
+        "fold",
+        HELPER_SOURCE,
+        &[
+            "-sdk",
+            "iphonesimulator",
+            "clang",
+            "-target",
+            "arm64-apple-ios17.0-simulator",
+            "-fobjc-arc",
+            "-Os",
+            "-framework",
+            "Foundation",
+            "-framework",
+            "IOKit",
+            "-framework",
+            "CoreMotion",
+        ],
+    )
+    .await
 }
 
 #[cfg(test)]

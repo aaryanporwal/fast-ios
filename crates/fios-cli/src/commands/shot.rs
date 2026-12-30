@@ -50,6 +50,7 @@ pub async fn run(ctx: &Ctx, p: &args::Parsed) -> Result<i32> {
         fresh: p.has("--fresh"),
         clean_status_bar: p.has("--clean-status-bar"),
         jpeg: p.has("--jpeg"),
+        frame: p.has("--frame"),
         app,
         ..Default::default()
     };
