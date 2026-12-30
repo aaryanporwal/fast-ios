@@ -92,14 +92,14 @@ The release zip and the DMG come from `cargo xtask bundle` and
 
 ## Update
 
-The menu-bar app checks GitHub for a newer release about 20 seconds after it
-opens and every 6 hours after that. When one is out, **Update to x.y.z**
+The menu-bar app checks GitHub for a newer release each time you open its panel,
+and every 5 minutes in the background. When one is out, **Update to x.y.z**
 appears next to Quit (and in Options > Updates). One click runs
 `fast-ios update`: the app closes, the new version installs, and the app
 opens again. The output goes to
 `~/Library/Application Support/fast-ios/update.log`. Options > Updates >
-Check for Updates checks now; untick **Check Automatically** to stop the
-background checks. A copy built from a checkout says a release is out but
+Check for Updates checks now; untick **Check Automatically** to stop both
+kinds of check. A copy built from a checkout says a release is out but
 cannot install it. The new app is downloaded with curl, so macOS shows no
 "Not Opened" warning.
 

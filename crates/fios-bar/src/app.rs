@@ -275,6 +275,14 @@ impl Bar {
         }
     }
 
+    /// A check nobody asked for (the timer, and each time the panel opens),
+    /// unless Check Automatically is off.
+    pub fn check_for_updates_automatically(&self, cx: &mut App) {
+        if !self.prefs.read(cx).settings.skip_update_checks {
+            self.check_for_updates(cx, false);
+        }
+    }
+
     /// "Update to x.y.z".
     pub fn install_update(&self, cx: &mut App) {
         let id = self.next_id();
@@ -432,10 +440,10 @@ fn schedule_memory_notice(bar: &Bar, cx: &mut App) {
 
 /// How long after launch the first update check runs, and how often after.
 const FIRST_UPDATE_CHECK: Duration = Duration::from_secs(20);
-const UPDATE_CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+const UPDATE_CHECK_EVERY: Duration = Duration::from_secs(5 * 60);
 
-/// Checks for updates soon after launch and then every few hours, unless
-/// the person turned it off.
+/// Checks for updates soon after launch and then every few minutes, unless
+/// the person turned it off. Opening the panel checks too.
 fn schedule_update_checks(bar: &Bar, cx: &mut App) {
     let bar = bar.clone();
     cx.spawn(async move |cx| {
@@ -444,9 +452,7 @@ fn schedule_update_checks(bar: &Bar, cx: &mut App) {
             cx.background_executor().timer(wait).await;
             wait = UPDATE_CHECK_EVERY;
             cx.update(|cx| {
-                if !bar.prefs.read(cx).settings.skip_update_checks {
-                    bar.check_for_updates(cx, false);
-                }
+                bar.check_for_updates_automatically(cx);
             });
         }
     })
@@ -539,10 +545,7 @@ pub(crate) fn start_with(options: LaunchOptions, source: Arc<dyn BarSource>, cx:
     .detach();
     source.start(sink);
     bar.refresh_claude(cx);
-    // Fixtures check only when asked (FASTIOS_LATEST_VERSION shows an update).
-    if options.fixture.is_none() || std::env::var_os("FASTIOS_LATEST_VERSION").is_some() {
-        schedule_update_checks(&bar, cx);
-    }
+    schedule_update_checks(&bar, cx);
     if options.fixture.is_none() {
         schedule_memory_notice(&bar, cx);
     }
