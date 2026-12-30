@@ -23,4 +23,7 @@ while read -r _ sha _ _; do
   fi
 done
 
+# rustup from Homebrew isn't on the shell's path by default.
+command -v cargo >/dev/null ||
+  PATH="$HOME/.cargo/bin:/opt/homebrew/opt/rustup/bin:/usr/local/opt/rustup/bin:$PATH"
 exec cargo xtask check
