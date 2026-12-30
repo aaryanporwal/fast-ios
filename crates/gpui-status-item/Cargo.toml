@@ -20,6 +20,8 @@ gpui = ["dep:gpui"]
 # `login_item`: "Open at login" for the running app, through
 # `SMAppService.mainApp` (macOS 13 and later).
 login-item = ["dep:objc2-service-management"]
+# `fake::install()`: status items with no menu bar behind them, for tests.
+test-support = []
 
 [dependencies]
 gpui = { package = "gpui-pre", version = "0.3.15", optional = true }

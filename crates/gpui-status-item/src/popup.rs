@@ -207,6 +207,7 @@ impl<V: Render> StatusItemPopup<V> {
         let this = cx.weak_entity();
         let keep_open = self.options.keep_open;
         // Focus leaving the popup closes it.
+        #[expect(clippy::disallowed_methods, reason = "GPUI has no form without the lease; only `V` is held, not us")]
         let activation = handle.update(cx, |_, window, cx| {
             let this = this.clone();
             cx.observe_window_activation(window, move |_, window, cx| {
@@ -225,9 +226,10 @@ impl<V: Render> StatusItemPopup<V> {
         }
         // Escape closes it.
         let target = handle.window_id();
-        self.subscriptions.push(cx.observe_keystrokes(move |popup, event, window, cx| {
+        let popup = cx.weak_entity();
+        self.subscriptions.push(App::observe_keystrokes(cx, move |event, window, cx| {
             if event.keystroke.key == "escape" && window.window_handle().window_id() == target {
-                popup.close_from_window(window, cx);
+                let _ = popup.update(cx, |popup, cx| popup.close_from_window(window, cx));
             }
         }));
         // A click in another app closes it, even if it never became key.
@@ -365,11 +367,18 @@ pub fn content_height_probe() -> impl IntoElement {
                     let id = window.window_handle().window_id();
                     PENDING_FITS.with(|fits| fits.borrow_mut().insert(id, wanted));
                     // Layout is under way; resize once it is done.
-                    window.on_next_frame(move |window, cx| {
+                    let fit = move |window: &mut Window, cx: &mut App| {
                         if let Some(height) = take_pending_fit(id) {
                             fit_window_height(window, height, cx);
                         }
-                    });
+                    };
+                    // GPUI's test windows have no next frame.
+                    #[cfg(feature = "test-support")]
+                    if crate::fake::is_installed() {
+                        window.defer(cx, fit);
+                        return;
+                    }
+                    window.on_next_frame(fit);
                 }
             },
             |_, _, _, _| {},

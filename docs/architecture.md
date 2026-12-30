@@ -134,7 +134,10 @@ Dependencies point one way, top to bottom:
 5. **tokio, current-thread.** fast-ios orchestrates processes; parallelism
    comes from `JoinSet` over child processes, not worker threads. The menu
    bar app runs GPUI on the main thread and talks to the daemon from a
-   separate thread; it never blocks GPUI.
+   separate thread; it never blocks GPUI. It follows
+   entities through `fios_bar::events`, never `cx.observe` or
+   `cx.subscribe` (clippy refuses them): GPUI aborts when a callback reads
+   the entity it runs inside.
 6. **Data, not code, for the catalog.** `data/catalog.toml` (from simslim,
    MIT, see `THIRD_PARTY_SIMSLIM_LICENSE`) and `data/capabilities.toml` are
    embedded with `include_str!`.
