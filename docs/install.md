@@ -83,7 +83,7 @@ by Apple. Releases up to 1.1.1 were not, so macOS says **“fast-ios” Not
 Opened** for those: download the latest release instead.
 
 The release zip and the DMG come from `cargo xtask bundle` and
-`cargo xtask dmg` in the release workflow.
+`cargo xtask dmg` ([how a release is made](development.md)).
 
 </details>
 

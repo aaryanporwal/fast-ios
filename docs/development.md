@@ -51,7 +51,7 @@ never start a simulator.
 `crates/fios-bar/src/self_test.rs` clicks the tiger, goes through onboarding,
 uses the panel and quits. `cargo test` plays it without a screen on every
 `cargo xtask check` (macOS), and `cargo xtask smoke` plays it in the built
-app; the release workflow attaches nothing until that passes. When you add a
+app; run it before every release, and attach nothing until it passes. When you add a
 button to a main path, wrap it in `mark("id", …)` and add a `click` to the
 script.
 
@@ -157,7 +157,7 @@ which is what `packaging/install.sh` downloads.
 
 | Variable | What it does |
 | --- | --- |
-| `FASTIOS_BUILD` | The build number (`CFBundleVersion`). Default: the git commit count. The release workflow uses a UTC time stamp. |
+| `FASTIOS_BUILD` | The build number (`CFBundleVersion`). Default: the git commit count. Releases use a UTC time stamp. |
 | `SIGN_IDENTITY` | The codesign identity, such as `Developer ID Application: ...`. Default: ad hoc (`-`), which runs on this Mac only. |
 | `NOTARY_PROFILE` | A `notarytool` keychain profile. With it (or the next three), `bundle` notarizes and staples the app, and `dmg` the DMG. Needs `SIGN_IDENTITY`. |
 | `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` | Notarization credentials, instead of a keychain profile. |
@@ -176,12 +176,19 @@ copies into the image.
 
 To release: set the version in `Cargo.toml` (`[workspace.package]`) and in
 both `plugins/*/.claude-plugin/plugin.json` (`cargo xtask check` fails until
-they match), write `docs/releases/<version>.md`, then push the tag
-`v<version>`. `.github/workflows/release.yml` checks that the tag matches
-the version and the notes exist, runs `cargo xtask bundle`, `cargo xtask
-dmg` and `cargo xtask smoke`, and attaches the zip and the DMG to the release. It signs and
-notarizes when the repository secrets listed at the top of that file are
-set.
+they match) and write `docs/releases/<version>.md`. On a Mac with the
+Developer ID certificate, and the `notarytool` login saved as `fast-ios`:
+
+```bash
+export SIGN_IDENTITY="Developer ID Application: Aaryan Porwal (6CSQCJ5RT4)"
+export NOTARY_PROFILE=fast-ios FASTIOS_BUILD=$(date -u +%Y%m%d%H%M)
+cargo xtask bundle && cargo xtask smoke && cargo xtask dmg
+```
+
+Apple's check can take from under a minute to most of an hour. Then merge,
+push the tag `v<version>` and attach the zip and the DMG from `dist/` to its
+GitHub release. `.github/workflows/release.yml` does the same on GitHub, started
+by hand, once the repository secrets listed at the top of that file are set.
 
 `packaging/homebrew/fast-ios.rb` is the draft formula for the tap
 repository. It builds `fios-cli` and `fios-bar` with cargo on the user's Mac
