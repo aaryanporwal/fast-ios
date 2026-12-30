@@ -36,6 +36,9 @@ pub fn run(args: &[String]) -> Result {
     step("the directory plugin's skill is made from the full plugin's");
     directory_skill()?;
 
+    step("the website's app checker is made from the current rules");
+    crate::wasm::check()?;
+
     step("cargo fmt");
     util::run(util::cmd("cargo").args(["fmt", "--all", "--check"]))?;
 

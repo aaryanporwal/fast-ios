@@ -14,7 +14,8 @@ cargo xtask check
 ```
 
 It runs the plugin hook test, checks that both plugins carry the app's
-version, checks the directory plugin's skill, then `cargo fmt --check`,
+version, checks the directory plugin's skill and that the website's app
+checker is current (`cargo xtask wasm` remakes it), then `cargo fmt --check`,
 `cargo clippy` with warnings as errors, and `cargo test`. On macOS it covers
 the whole workspace, including the menu bar app (GPUI); on Linux it covers
 the default members (everything but the menu bar app) and skips the steps

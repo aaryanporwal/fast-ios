@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { Mascot } from 'page-mascot'
 import directions from './assets/tiger-directions.webp'
 import reactions from './assets/tiger-reactions.webp'
+import { Checker } from './checker/Checker'
 import './sounds'
 
 const slot = document.getElementById('mascot')
@@ -26,3 +27,6 @@ if (slot) {
     seen.observe(card)
   }
 }
+
+const checker = document.getElementById('checker')
+if (checker) createRoot(checker).render(<Checker />)

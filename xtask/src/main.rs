@@ -5,6 +5,7 @@
 //!   and zipped as `dist/fast-ios-<version>.zip`.
 //! - `dmg`: `dist/fast-ios-<version>.dmg` from the bundled app.
 //! - `check`: every check that runs before a push.
+//! - `wasm`: the website's app checker, `site/src/checker/fios.wasm`.
 //! - `version`: print the workspace version.
 #![allow(clippy::print_stdout)]
 
@@ -12,6 +13,7 @@ mod bundle;
 mod check;
 mod dmg;
 mod util;
+mod wasm;
 
 use std::process::ExitCode;
 
@@ -31,6 +33,9 @@ TASKS
       with warnings as errors, cargo test, and the conformance suite when
       FASTIOS_BIN is set. --conformance builds the CLI and runs the suite
       against it.
+  wasm
+      Compile crates/fios-wasm to site/src/checker/fios.wasm, the website's
+      app checker. Run it after changing the app reading or the rules.
   version
       Print the version from Cargo.toml [workspace.package].
 
@@ -53,6 +58,7 @@ fn main() -> ExitCode {
         "bundle" => bundle::run(rest),
         "dmg" => dmg::run(rest),
         "check" => check::run(rest),
+        "wasm" => wasm::run(rest),
         "version" => util::workspace_version().map(|v| println!("{v}")),
         "help" | "--help" | "-h" => {
             print!("{USAGE}");

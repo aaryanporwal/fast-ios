@@ -2270,6 +2270,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "fios-wasm"
+version = "1.1.1"
+dependencies = [
+ "fios-core",
+ "fios-inspect",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "fixedbitset"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
