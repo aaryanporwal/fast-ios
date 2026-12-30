@@ -60,6 +60,9 @@ GPUI aborts the app when code reads an entity that is being updated (the
 callback after the update; `clippy.toml` refuses `cx.observe`,
 `cx.subscribe` and the like, which run it inside.
 
+The panel's edge cuts off anything wider. Use `.tip()` and `.panel_menu()`
+from `fit.rs`; `clippy.toml` refuses `.tooltip()` and `.dropdown_menu()`.
+
 ### The integration script
 
 `scripts/integration.sh` creates a new set of simulators and state folder,

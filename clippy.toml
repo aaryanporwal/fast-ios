@@ -26,4 +26,13 @@ disallowed-methods = [
     { path = "gpui::Context::on_focus_in", reason = "holds the entity while the callback runs" },
     { path = "gpui::Context::on_focus_out", reason = "holds the entity while the callback runs" },
     { path = "gpui::Context::on_blur", reason = "holds the entity while the callback runs" },
+    # Cut off at the panel's edge when long (1.1.2); see fios-bar's fit.rs.
+    { path = "gpui_component::button::Button::tooltip", reason = "never wraps, so the panel's edge cuts it off; use fit::Tip::tip" },
+    { path = "gpui_component::button::Button::tooltip_with_action", reason = "never wraps, so the panel's edge cuts it off; use fit::Tip::tip" },
+    { path = "gpui_component::switch::Switch::tooltip", reason = "never wraps, so the panel's edge cuts it off; use fit::Tip::tip" },
+    { path = "gpui_component::checkbox::Checkbox::tooltip", reason = "never wraps, so the panel's edge cuts it off; add it to fit::Tip" },
+    { path = "gpui_component::radio::Radio::tooltip", reason = "never wraps, so the panel's edge cuts it off; add it to fit::Tip" },
+    { path = "gpui::StatefulInteractiveElement::tooltip", reason = "never wraps, so the panel's edge cuts it off; add it to fit::Tip" },
+    { path = "gpui_component::menu::DropdownMenu::dropdown_menu", reason = "can be wider than the panel; use fit::PanelMenu::panel_menu" },
+    { path = "gpui_component::menu::DropdownMenu::dropdown_menu_with_anchor", reason = "can be wider than the panel; use fit::PanelMenu::panel_menu" },
 ]

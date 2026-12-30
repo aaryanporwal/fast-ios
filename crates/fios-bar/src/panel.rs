@@ -12,7 +12,7 @@ use gpui::{
     prelude::FluentBuilder as _, px, relative,
 };
 use gpui_component::button::{Button, ButtonVariants as _};
-use gpui_component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_component::menu::PopupMenuItem;
 use gpui_component::scroll::ScrollableElement as _;
 use gpui_component::skeleton::Skeleton;
 use gpui_component::spinner::Spinner;
@@ -23,6 +23,7 @@ use crate::app::Bar;
 use crate::assets::{IconName, symbols};
 use crate::bytes;
 use crate::events::{on_change, redraw_on_change};
+use crate::fit::{self, PanelMenu as _, Tip as _};
 use crate::label::LabelMode;
 use crate::model::{ClaudeStatus, LoadState, Savings};
 use crate::quit_flow::{self, Choice};
@@ -218,7 +219,7 @@ fn keep_light_row(p: &Palette, keep_light: &KeepLight, model: &BarModel, cx: &mu
                 .checked(on)
                 .color(p.accent)
                 .disabled(keep_light.conflict().is_some() || !keep_light.is_known())
-                .tooltip(if on { "Turn off: simulators become full" } else { "Turn on: simulators become light" })
+                .tip(if on { "Turn off: simulators become full" } else { "Turn on: simulators become light" })
                 .on_click(|&checked, _, cx| Bar::get(cx).set_helper(cx, checked)),
         )
     };
@@ -530,7 +531,7 @@ fn leftovers_line(p: &Palette, model: &BarModel, count: usize) -> AnyElement {
                     .label("Delete…")
                     .ghost()
                     .small()
-                    .tooltip("Delete the stopped simulators fast-ios made for leases that have ended.")
+                    .tip("Delete the stopped simulators fast-ios made for leases that have ended.")
                     .on_click(|_, _, cx| Bar::get(cx).ask_delete_leftovers(cx)),
             )
             .into_any_element()
@@ -682,7 +683,7 @@ fn banner_view(p: &Palette, title: &str, detail: &str) -> AnyElement {
                 .icon(IconName::X)
                 .ghost()
                 .xsmall()
-                .tooltip("Dismiss")
+                .tip("Dismiss")
                 .on_click(|_, _, cx| Bar::get(cx).dismiss_banner(cx)),
         )
         .into_any_element()
@@ -756,8 +757,8 @@ impl PanelView {
                 .child(widgets::icon(IconName::Settings, px(GEAR_ICON_SIZE), p.text))
                 .ghost()
                 .small()
-                .tooltip("Options")
-                .dropdown_menu_with_anchor(gpui::Anchor::BottomLeft, move |menu, _, _| {
+                .tip("Options")
+                .panel_menu(gpui::Anchor::BottomLeft, move |menu, _, _| {
                     let mut menu = menu.label("Menu Bar Shows");
                     for m in LabelMode::ALL {
                         menu = menu.item(PopupMenuItem::new(m.title()).checked(m == mode).on_click(move |_, _, cx| {
@@ -813,7 +814,7 @@ impl PanelView {
                         .label(format!("Update to {latest}"))
                         .primary()
                         .small()
-                        .tooltip("Install the new version of fast-ios. The app reopens when it is done.")
+                        .tip("Installs it, then reopens fast-ios.")
                         .on_click(|_, _, cx| Bar::get(cx).install_update(cx)),
                 )
             })
@@ -897,6 +898,11 @@ impl PanelView {
     }
 }
 
+/// A sentence in a menu, on as many lines as it needs.
+fn note(text: &str) -> impl Iterator<Item = PopupMenuItem> {
+    fit::lines(text).into_iter().map(|line| PopupMenuItem::new(line).disabled(true))
+}
+
 /// The Options menu's update items: the action, or what the last check found.
 fn update_menu_items(updates: &Updates) -> Vec<PopupMenuItem> {
     let mut items = Vec::new();
@@ -914,10 +920,7 @@ fn update_menu_items(updates: &Updates) -> Vec<PopupMenuItem> {
         }
         Some(info) if info.available => {
             // A build from a checkout: `git pull` and build again.
-            items.push(
-                PopupMenuItem::new(format!("fast-ios {} is out (this copy is a source build)", info.latest))
-                    .disabled(true),
-            );
+            items.extend(note(&format!("fast-ios {} is out (this copy is a source build)", info.latest)));
         }
         Some(info) if !updates.checking => {
             items.push(PopupMenuItem::new(format!("fast-ios {} is the newest", info.current)).disabled(true));
@@ -925,7 +928,7 @@ fn update_menu_items(updates: &Updates) -> Vec<PopupMenuItem> {
         _ => {}
     }
     if let Some(error) = &updates.check_error {
-        items.push(PopupMenuItem::new(format!("Could not check: {error}")).disabled(true));
+        items.extend(note(&format!("Could not check: {error}")));
     }
     items.push(if updates.checking {
         PopupMenuItem::new("Checking for Updates…").disabled(true)
