@@ -71,29 +71,19 @@ osascript -e "tell application \"Finder\" to make alias file to POSIX file \"$(b
 </details>
 
 <details>
-<summary><b>The DMG</b>, and what to click when macOS says “fast-ios” Not Opened</summary>
+<summary><b>The DMG</b>: drag fast-ios to Applications</summary>
 
 Open the DMG from the
 [latest release](https://github.com/aaryanporwal/fast-ios/releases/latest) and
-drag fast-ios to Applications.
+drag fast-ios to Applications. The first time you open it, macOS asks if you
+want to open an app downloaded from the Internet: click **Open**.
 
-fast-ios is free and open source. Notarizing an app means paying Apple for a
-developer account, and that will happen once fast-ios has enough users. Until
-then the DMG is not notarized (the source is all here to read), so the first
-time macOS shows **“fast-ios” Not Opened** with the buttons Move to Trash and
-Done:
+The app and the DMG are signed with Aaryan Porwal's Developer ID and notarized
+by Apple. Releases up to 1.1.1 were not, so macOS says **“fast-ios” Not
+Opened** for those: download the latest release instead.
 
-1. Click **Done**. Never Move to Trash: that deletes the app.
-2. Open System Settings, then Privacy & Security.
-3. Scroll down to Security. Next to "“fast-ios” was blocked to protect your
-   Mac.", click **Open Anyway**, then confirm.
-
-<!-- SCREENSHOT SLOT: site/public/open-anyway.webp (that Security row, macOS 27.0.1). -->
-
-If that is more than you want, use the one-line install instead. The release
-zip and the DMG come from `cargo xtask bundle` and `cargo xtask dmg` in the
-release workflow, which signs and notarizes them only when the project's
-signing secrets are set.
+The release zip and the DMG come from `cargo xtask bundle` and
+`cargo xtask dmg` in the release workflow.
 
 </details>
 
