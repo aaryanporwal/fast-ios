@@ -20,6 +20,8 @@ pub mod bytes;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub mod events;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
+pub mod fit;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub mod intro;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod intro_outline;

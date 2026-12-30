@@ -6,13 +6,14 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 use gpui_component::button::{Button, ButtonVariants as _};
-use gpui_component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem};
+use gpui_component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_component::spinner::Spinner;
 use gpui_component::{Disableable as _, Sizable as _, h_flex, v_flex};
 
 use crate::app::Bar;
 use crate::assets::IconName;
 use crate::bytes;
+use crate::fit::{PanelMenu as _, Tip as _};
 use crate::model::{LightStatus, Simulator};
 use crate::panel::PanelView;
 use crate::self_test::mark;
@@ -230,7 +231,7 @@ fn actions(p: &Palette, row: &Simulator, model: &BarModel, running: bool, busy: 
                 .outline()
                 .small()
                 .disabled(busy)
-                .tooltip(if running {
+                .tip(if running {
                     "Turns every service back on. The simulator restarts."
                 } else {
                     "Turns every service back on."
@@ -246,7 +247,7 @@ fn actions(p: &Palette, row: &Simulator, model: &BarModel, running: bool, busy: 
                 .primary()
                 .small()
                 .disabled(busy)
-                .tooltip(model.make_light_help(running))
+                .tip(model.make_light_help(running))
                 .on_click(move |_, _, cx| Bar::get(cx).make_light(cx, &u, ProfileChoice::Last)),
         )
     };
@@ -281,8 +282,8 @@ fn actions(p: &Palette, row: &Simulator, model: &BarModel, running: bool, busy: 
         .ghost()
         .small()
         .disabled(busy)
-        .tooltip("More actions")
-        .dropdown_menu_with_anchor(gpui::Anchor::TopRight, move |menu, _, _| {
+        .tip("More actions")
+        .panel_menu(gpui::Anchor::TopRight, move |menu, _, _| {
             let mut menu = menu.label("Make Light");
             if let Some(title) = &last_title {
                 let u = udid.clone();

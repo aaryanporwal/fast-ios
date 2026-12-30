@@ -23,6 +23,7 @@ use crate::app::Bar;
 use crate::app_setup::{self, LoginItemState, login_item};
 use crate::assets::IconName;
 use crate::events::redraw_on_change;
+use crate::fit::Tip as _;
 use crate::intro;
 use crate::model::{CheckStatus, ClaudeStatus, SetupAction, SetupCheck};
 use crate::self_test::mark;
@@ -924,7 +925,7 @@ impl OnboardingView {
                     Button::new("open-window")
                         .label("Open in a Window")
                         .outline()
-                        .tooltip("For when the menu bar is full and the tiger is hidden")
+                        .tip("For when the menu bar is full and the tiger is hidden")
                         .on_click(cx.listener(|this, _, _, cx| this.finish(true, cx))),
                 ))
                 .child(mark(
