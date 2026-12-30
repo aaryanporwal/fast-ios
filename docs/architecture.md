@@ -27,6 +27,7 @@ Dependencies point one way, top to bottom:
 | `fios-core` | Pure logic and formats: service catalog and capability map (`data/*.toml`), profiles, the `disabled.plist` merge, state and lease file formats, JSON output, the error type. No processes, no async. |
 | `fios-host` | Host access: running tools with real cancellation, the process table, memory, paths, atomic files and locks, the clock. The only `unsafe` in the engine. |
 | `fios-inspect` | Reads `.app` bundles in-process: Info.plist, Mach-O load commands, entitlements, app fingerprints. No `otool` or `codesign`. |
+| `fios-wasm` | The website's app checker: `fios-inspect` and `fios-core` compiled to WebAssembly (`cargo xtask wasm`). |
 | `fios-sim` | simctl and launchctl clients, slimming and live slimming, measuring, the state file, simulator health. |
 | `fios-lease` | The pool, leases, admission by memory, idle trimming. |
 | `fios-cache` | The app build cache, keyed by fingerprint. |
@@ -40,7 +41,7 @@ Dependencies point one way, top to bottom:
 | `fios-cli` | The `fast-ios` binary. |
 | `fios-bar` | The menu bar app, drawn with GPUI ([BUILDING.md](../crates/fios-bar/BUILDING.md)). |
 | `gpui-status-item` | A macOS menu bar status item for GPUI apps. |
-| `xtask` | `cargo xtask bundle | dmg | check | version`. |
+| `xtask` | `cargo xtask bundle | dmg | check | wasm | version`. |
 | `tests/conformance` | Black-box tests that run any `fast-ios` binary against golden files. |
 
 </details>
