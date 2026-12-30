@@ -5,7 +5,8 @@
 # Only the build runs here: CI (.github/workflows/ci.yml) and the pre-push
 # hook (`cargo xtask check`) ran the tests before the tag was pushed. To keep
 # it fast: one release build per architecture for both products, joined with
-# lipo, the cargo folders cached between releases, no tests.
+# lipo, the cargo folders cached between releases, no tests but the one that
+# opens the built app (`cargo xtask smoke`).
 # The private working repository never runs this job (the `if` below).
 #
 # Signing and notarization use these repository secrets when they are set
@@ -94,6 +95,13 @@ jobs:
           export FASTIOS_BUILD=$(date -u +%Y%m%d%H%M)
           cargo xtask bundle
           cargo xtask dmg
+
+      # Opens the app that is about to ship and clicks through onboarding
+      # and the panel. A crash or a hang stops the release here, before
+      # anything is attached. 1.1.0 crashed whenever its panel opened.
+      - name: The built app opens, works and quits
+        timeout-minutes: 6
+        run: cargo xtask smoke
 
       - name: Attach to the release
         run: |

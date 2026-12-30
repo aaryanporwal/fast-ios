@@ -4,19 +4,23 @@
 //! `otool`, no `codesign`.
 
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::path::Path;
+#[cfg(feature = "host")]
+use std::{path::PathBuf, time::SystemTime};
 
+#[cfg(feature = "host")]
 use fios_core::FiosError;
 use fios_core::profile::AppFacts;
 use plist::Value;
 
-use crate::macho;
+use crate::macho::BinaryInfo;
 
 /// Folders whose contents are never searched for an app.
+#[cfg(feature = "host")]
 const SKIPPED: &[&str] = &["Index.noindex", "SourcePackages", "node_modules", "Pods"];
 
 /// Directory extensions macOS treats as packages: never descended into.
+#[cfg(feature = "host")]
 const PACKAGES: &[&str] = &[
     "app",
     "appex",
@@ -32,6 +36,7 @@ const PACKAGES: &[&str] = &[
     "xcappdata",
 ];
 
+#[cfg(feature = "host")]
 fn absolute(path: &str) -> PathBuf {
     let expanded = fios_host::paths::expand_tilde(path);
     let full = if expanded.is_absolute() {
@@ -49,6 +54,7 @@ fn extension(path: &Path) -> &str {
 /// Accepts a `.app`, or a folder to search (a DerivedData project folder,
 /// `Build/Products`, or an Xcode project folder). In a folder it picks the
 /// most recently built simulator `.app`, skipping index builds.
+#[cfg(feature = "host")]
 pub fn locate_app(path: &str) -> Result<PathBuf, FiosError> {
     let url = absolute(path);
     if !url.is_dir() {
@@ -102,85 +108,109 @@ pub fn locate_app(path: &str) -> Result<PathBuf, FiosError> {
     })
 }
 
-fn read_dict(path: &Path) -> Option<plist::Dictionary> {
-    plist::from_file::<_, Value>(path).ok()?.into_dictionary()
+/// The files of one `.app`, by path inside it (`Info.plist`,
+/// `Frameworks/Lib.framework/Lib`). A folder on disk for the command; files
+/// a visitor dropped on the website for fios-wasm.
+pub trait AppFiles {
+    fn read(&self, path: &str) -> Option<Vec<u8>>;
+    /// Names of the entries of `folder`, in any order; empty when it is missing.
+    fn list(&self, folder: &str) -> Vec<String>;
+    /// None when the file is missing or not Mach-O.
+    fn binary(&self, path: &str) -> Option<BinaryInfo>;
+}
+
+/// A `.app` folder on disk.
+#[cfg(feature = "host")]
+struct DiskApp<'a>(&'a Path);
+
+#[cfg(feature = "host")]
+impl AppFiles for DiskApp<'_> {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        std::fs::read(self.0.join(path)).ok()
+    }
+
+    fn list(&self, folder: &str) -> Vec<String> {
+        let Ok(items) = std::fs::read_dir(self.0.join(folder)) else { return Vec::new() };
+        items.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect()
+    }
+
+    fn binary(&self, path: &str) -> Option<BinaryInfo> {
+        crate::macho::read_file(&self.0.join(path))
+    }
 }
 
 /// Reads the app's Info.plist, its main binary's entitlements (code
 /// signature and `__TEXT,__entitlements`), the system frameworks every
 /// binary links, and its embedded extensions.
+#[cfg(feature = "host")]
 pub fn inspect(app: &Path) -> Result<AppFacts, FiosError> {
-    let info = read_dict(&app.join("Info.plist"))
-        .ok_or_else(|| FiosError::app(format!("{} has no readable Info.plist.", app.display())))?;
-    let modes: BTreeSet<String> = info
+    inspect_files(&app.display().to_string(), &DiskApp(app))
+        .ok_or_else(|| FiosError::app(format!("{} has no readable Info.plist.", app.display())))
+}
+
+/// [`inspect`] for the files of any `.app`; `app_path` names it. None when
+/// it has no readable Info.plist.
+pub fn inspect_files(app_path: &str, files: &impl AppFiles) -> Option<AppFacts> {
+    let info = read_dict(files, "Info.plist")?;
+    let background_modes = info
         .get("UIBackgroundModes")
         .and_then(Value::as_array)
         .map(|a| a.iter().filter_map(Value::as_string).map(String::from).collect())
         .unwrap_or_default();
-    let executable = info
-        .get("CFBundleExecutable")
-        .and_then(Value::as_string)
-        .map(String::from)
-        .unwrap_or_else(|| app.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default());
-    let main = macho::read_file(&app.join(&executable));
-    Ok(AppFacts {
-        app_path: app.display().to_string(),
+    let executable = info.get("CFBundleExecutable").and_then(Value::as_string).map(String::from).unwrap_or_else(|| {
+        Path::new(app_path).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
+    });
+    let main = files.binary(&executable);
+    let mut frameworks = main.as_ref().map(BinaryInfo::system_frameworks).unwrap_or_default();
+    for path in embedded_binaries(files, &executable) {
+        frameworks.extend(files.binary(&path).map(|b| b.system_frameworks()).unwrap_or_default());
+    }
+    Some(AppFacts {
+        app_path: app_path.to_string(),
         bundle_identifier: info.get("CFBundleIdentifier").and_then(Value::as_string).map(String::from),
         info_plist_keys: info.keys().cloned().collect(),
-        background_modes: modes,
-        entitlements: main.as_ref().map(macho::BinaryInfo::entitlement_keys).unwrap_or_default(),
-        frameworks: linked_frameworks(app, &executable),
-        extension_points: extension_points(app),
+        background_modes,
+        entitlements: main.as_ref().map(BinaryInfo::entitlement_keys).unwrap_or_default(),
+        frameworks,
+        extension_points: extension_points(files),
     })
 }
 
+fn read_dict(files: &impl AppFiles, path: &str) -> Option<plist::Dictionary> {
+    plist::from_bytes::<Value>(&files.read(path)?).ok()?.into_dictionary()
+}
+
 /// `NSExtensionPointIdentifier` of each `PlugIns/*.appex`.
-pub fn extension_points(app: &Path) -> BTreeSet<String> {
-    let Ok(items) = std::fs::read_dir(app.join("PlugIns")) else { return BTreeSet::new() };
-    items
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter(|p| extension(p) == "appex")
+fn extension_points(files: &impl AppFiles) -> BTreeSet<String> {
+    files
+        .list("PlugIns")
+        .iter()
+        .filter(|name| extension(Path::new(name)) == "appex")
         .filter_map(|appex| {
-            let info = read_dict(&appex.join("Info.plist"))?;
+            let info = read_dict(files, &format!("PlugIns/{appex}/Info.plist"))?;
             let ext = info.get("NSExtension")?.as_dictionary()?;
             ext.get("NSExtensionPointIdentifier")?.as_string().map(String::from)
         })
         .collect()
 }
 
-/// The binaries whose links count: the main binary, its `.debug.dylib`
-/// (Xcode debug builds), and every embedded framework or dylib.
-pub fn binaries(app: &Path, executable: &str) -> Vec<PathBuf> {
-    let mut list = vec![app.join(executable), app.join(format!("{executable}.debug.dylib"))];
-    if let Ok(items) = std::fs::read_dir(app.join("Frameworks")) {
-        let mut items: Vec<PathBuf> = items.filter_map(|e| e.ok()).map(|e| e.path()).collect();
-        items.sort();
-        for item in items {
-            match extension(&item) {
-                "framework" => {
-                    if let Some(stem) = item.file_stem() {
-                        list.push(item.join(stem));
-                    }
-                }
-                "dylib" => list.push(item),
-                _ => {}
-            }
+/// The binaries whose links count besides the main one: its `.debug.dylib`
+/// (Xcode debug builds), and every embedded framework or dylib. They may not
+/// all exist.
+fn embedded_binaries(files: &impl AppFiles, executable: &str) -> Vec<String> {
+    let mut list = vec![format!("{executable}.debug.dylib")];
+    for name in files.list("Frameworks") {
+        let item = Path::new(&name);
+        match (extension(item), item.file_stem().and_then(|s| s.to_str())) {
+            ("framework", Some(stem)) => list.push(format!("Frameworks/{name}/{stem}")),
+            ("dylib", _) => list.push(format!("Frameworks/{name}")),
+            _ => {}
         }
     }
-    list.into_iter().filter(|p| p.exists()).collect()
+    list
 }
 
-/// System frameworks linked by any of [`binaries`].
-pub fn linked_frameworks(app: &Path, executable: &str) -> BTreeSet<String> {
-    binaries(app, executable)
-        .iter()
-        .filter_map(|b| macho::read_file(b))
-        .flat_map(|info| info.system_frameworks())
-        .collect()
-}
-
-#[cfg(test)]
+#[cfg(all(test, feature = "host"))]
 mod tests {
     use super::*;
     use crate::macho::testbin::Builder;

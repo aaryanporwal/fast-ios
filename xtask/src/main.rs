@@ -4,14 +4,18 @@
 //!   `lipo`, assembled into `fast-ios.app`, signed, optionally notarized,
 //!   and zipped as `dist/fast-ios-<version>.zip`.
 //! - `dmg`: `dist/fast-ios-<version>.dmg` from the bundled app.
+//! - `smoke`: open the bundled app and click through it.
 //! - `check`: every check that runs before a push.
+//! - `wasm`: the website's app checker, `site/src/checker/fios.wasm`.
 //! - `version`: print the workspace version.
 #![allow(clippy::print_stdout)]
 
 mod bundle;
 mod check;
 mod dmg;
+mod smoke;
 mod util;
+mod wasm;
 
 use std::process::ExitCode;
 
@@ -26,11 +30,18 @@ TASKS
       Build dist/fast-ios-<version>.dmg from target/bundle/fast-ios.app,
       with the window layout from packaging/dmg/DS_Store. --build runs
       `bundle` first.
+  smoke [--bin <path>]
+      Open the bundled app, click through onboarding and the panel, and quit;
+      fails when it crashes or hangs. Takes the screen for about 15 seconds.
+      --bin tests another FastIOSBar.
   check [--conformance]
       Plugin hook test, plugin versions, directory skill, cargo fmt, clippy
       with warnings as errors, cargo test, and the conformance suite when
       FASTIOS_BIN is set. --conformance builds the CLI and runs the suite
       against it.
+  wasm
+      Compile crates/fios-wasm to site/src/checker/fios.wasm, the website's
+      app checker. Run it after changing the app reading or the rules.
   version
       Print the version from Cargo.toml [workspace.package].
 
@@ -52,7 +63,9 @@ fn main() -> ExitCode {
     let result = match task.as_str() {
         "bundle" => bundle::run(rest),
         "dmg" => dmg::run(rest),
+        "smoke" => smoke::run(rest),
         "check" => check::run(rest),
+        "wasm" => wasm::run(rest),
         "version" => util::workspace_version().map(|v| println!("{v}")),
         "help" | "--help" | "-h" => {
             print!("{USAGE}");

@@ -18,6 +18,8 @@ pub mod app_setup;
 pub mod assets;
 pub mod bytes;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
+pub mod events;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub mod intro;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod intro_outline;
@@ -30,6 +32,8 @@ pub mod options;
 pub mod panel;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub mod quit_flow;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub mod self_test;
 pub mod settings;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub mod sim_row;

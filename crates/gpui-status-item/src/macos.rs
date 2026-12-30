@@ -192,6 +192,19 @@ impl StatusItem {
         }
     }
 
+    /// Clicks the button: AppKit sends its action, as for a mouse click.
+    pub(crate) fn clicker(&self) -> Box<dyn Fn()> {
+        let button = self.button();
+        Box::new(move || {
+            if let Some(button) = &button {
+                // SAFETY: `performClick:` takes any sender, `None` included,
+                // and a status bar button is used on the main thread only
+                // (`Retained<NSStatusBarButton>` cannot leave it).
+                unsafe { button.performClick(None) };
+            }
+        })
+    }
+
     pub(crate) fn set_visible(&self, visible: bool) {
         self.item.setVisible(visible);
     }

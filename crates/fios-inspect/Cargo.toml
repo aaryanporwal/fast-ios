@@ -7,18 +7,23 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+default = ["host"]
+# Reading from disk, finding apps and fingerprinting projects. Off for WebAssembly.
+host = ["dep:fios-host", "dep:sha2", "dep:sha1", "dep:hex", "dep:walkdir", "dep:serde", "dep:serde_json", "dep:thiserror"]
+
 [dependencies]
 fios-core.workspace = true
-fios-host.workspace = true
 object.workspace = true
 plist.workspace = true
-sha2.workspace = true
-sha1 = "0.11"
-hex.workspace = true
-walkdir.workspace = true
-serde.workspace = true
-serde_json.workspace = true
-thiserror.workspace = true
+fios-host = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+sha1 = { version = "0.11", optional = true }
+hex = { workspace = true, optional = true }
+walkdir = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
 
 [dev-dependencies]
 tempfile.workspace = true

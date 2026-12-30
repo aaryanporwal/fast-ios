@@ -5,17 +5,22 @@
 //! and the panel's window is dropped on close. When there is no item (Linux,
 //! or the item is hidden behind the notch) the same panel opens in a normal
 //! window instead.
+//!
+//! The functions here that open, close or change something wait for the
+//! current update to finish (`cx.defer`), so any view or callback may call
+//! them, the popup's own included.
 
 use std::time::Duration;
 
 use gpui::{
-    App, AppContext as _, Bounds, Context, Entity, Global, Subscription, WindowBounds, WindowHandle, WindowOptions,
-    point, px, size,
+    App, AppContext as _, Bounds, Entity, Global, Subscription, WindowBounds, WindowHandle, WindowOptions, point, px,
+    size,
 };
 use gpui_component::Root;
 use gpui_status_item::{Label, PopupEvent, PopupOptions, StatusItemPopup};
 
 use crate::app::Bar;
+use crate::events::{on_change, on_event};
 use crate::label::{self, LabelMode};
 use crate::panel::PanelView;
 use crate::{theme, tiger};
@@ -76,32 +81,24 @@ pub fn init(cx: &mut App) {
             None
         }
     };
-    let controller = cx.new(|cx: &mut Context<'_, StatusController>| {
-        let mut subscriptions = Vec::new();
-        subscriptions.push(cx.observe(&bar.model, |this, _, cx| this.update_label(cx)));
-        subscriptions.push(cx.observe(&bar.prefs, |this, _, cx| this.update_label(cx)));
-        if let Some(popup) = &popup {
-            subscriptions.push(cx.subscribe(popup, |_, popup, event: &PopupEvent, cx| match event {
-                PopupEvent::Opened => {
-                    // This runs while the controller is being updated, so
-                    // nothing here may read it: `hide_hint(cx)` would abort.
-                    popup.read(cx).status_item().hide_hint();
-                    panel_opening(cx);
-                }
-                PopupEvent::Closed => {
-                    let bar = Bar::get(cx);
-                    bar.model.update(cx, |m, cx| {
-                        m.panel_closed();
-                        cx.notify();
-                    });
-                }
-            }));
-        }
-        let mut this = StatusController { popup, window: None, last_label: None, _subscriptions: subscriptions };
-        this.update_label(cx);
-        this
-    });
-    cx.set_global(StatusGlobal(controller.clone()));
+    let mut subscriptions =
+        vec![on_change(cx, &bar.model, |_, cx| update_label(cx)), on_change(cx, &bar.prefs, |_, cx| update_label(cx))];
+    if let Some(popup) = &popup {
+        subscriptions.push(on_event(cx, popup, |_, event, cx| match event {
+            PopupEvent::Opened => panel_opening(cx),
+            PopupEvent::Closed => {
+                let bar = Bar::get(cx);
+                bar.model.update(cx, |m, cx| {
+                    m.panel_closed();
+                    cx.notify();
+                });
+            }
+        }));
+    }
+    let controller =
+        cx.new(|_| StatusController { popup, window: None, last_label: None, _subscriptions: subscriptions });
+    cx.set_global(StatusGlobal(controller));
+    update_label(cx);
 
     if options.open_menu {
         cx.spawn(async move |cx| {
@@ -143,24 +140,24 @@ pub fn init(cx: &mut App) {
     }
 }
 
-impl StatusController {
-    fn update_label(&mut self, cx: &mut Context<'_, Self>) {
-        let mode = Bar::get(cx).prefs.read(cx).settings.menu_bar_shows;
-        let label = label_for(cx, mode);
-        if self.last_label.as_ref() == Some(&label) {
-            return;
-        }
-        if let Some(popup) = &self.popup {
-            popup.read(cx).status_item().set_label(&label);
-        }
-        self.last_label = Some(label);
+fn update_label(cx: &mut App) {
+    let Some(controller) = controller(cx) else { return };
+    let mode = Bar::get(cx).prefs.read(cx).settings.menu_bar_shows;
+    let label = label_for(cx, mode);
+    if controller.read(cx).last_label.as_ref() == Some(&label) {
+        return;
     }
+    if let Some(popup) = &controller.read(cx).popup {
+        popup.read(cx).status_item().set_label(&label);
+    }
+    controller.update(cx, |c, _| c.last_label = Some(label));
 }
 
-/// The panel is about to show: follow the system appearance and accent and
-/// read Claude Code's state again, as the Swift app did on every open. Must
-/// not read the controller: the popup's Opened event calls it mid-update.
+/// The panel is about to show: the bubble that pointed at the tiger has done
+/// its job, and the panel follows the system appearance and accent and reads
+/// Claude Code's state again, as the Swift app did on every open.
 fn panel_opening(cx: &mut App) {
+    hide_hint(cx);
     let bar = Bar::get(cx);
     if bar.options.appearance.is_none() {
         theme::apply(cx, cx.window_appearance(), Some(theme::Accent::read_system()));
@@ -170,6 +167,10 @@ fn panel_opening(cx: &mut App) {
 
 /// Opens the panel under the item (`--open-menu`).
 pub fn open_menu(cx: &mut App) {
+    cx.defer(open_menu_now);
+}
+
+fn open_menu_now(cx: &mut App) {
     let Some(controller) = controller(cx) else { return };
     let popup = controller.read(cx).popup.clone();
     match popup {
@@ -178,21 +179,25 @@ pub fn open_menu(cx: &mut App) {
             let result = popup.update(cx, |p, cx| p.open(cx));
             if let Err(e) = result {
                 tracing::warn!("{e}; showing the window instead");
-                show_window(cx);
+                show_window_now(cx);
             }
         }
-        None => show_window(cx),
+        None => show_window_now(cx),
     }
 }
 
 /// The item can be seen (on a display, not under the notch, not covered).
 pub fn icon_is_visible(cx: &App) -> bool {
-    controller(cx).and_then(|c| c.read(cx).popup.clone()).is_some_and(|p| p.read(cx).status_item().is_visible())
+    popup(cx).is_some_and(|p| p.read(cx).status_item().is_visible())
 }
 
 /// Opening fast-ios again (Finder, Spotlight, `open -a`): the panel under
 /// the item when it can be seen, else the same panel in a window.
 pub fn open_anywhere(cx: &mut App) {
+    cx.defer(open_anywhere_now);
+}
+
+fn open_anywhere_now(cx: &mut App) {
     let visible = icon_is_visible(cx);
     let debug = std::env::var_os("FASTIOSBAR_DEBUG").is_some();
     if debug {
@@ -200,9 +205,9 @@ pub fn open_anywhere(cx: &mut App) {
         hook(format!("open-anywhere icon-visible={visible} rect={rect}"));
     }
     if visible {
-        open_menu(cx)
+        open_menu_now(cx)
     } else {
-        show_window(cx)
+        show_window_now(cx)
     }
     if debug {
         if let Some(n) = panel_window_number(cx) {
@@ -216,9 +221,12 @@ pub fn open_anywhere(cx: &mut App) {
 
 /// The panel in a normal titled window, as when the icon is hidden.
 pub fn show_window(cx: &mut App) {
+    cx.defer(show_window_now);
+}
+
+fn show_window_now(cx: &mut App) {
     let Some(controller) = controller(cx) else { return };
     close_popup(cx);
-    hide_hint(cx);
     panel_opening(cx);
     if let Some(handle) = controller.read(cx).window
         && handle.update(cx, |_, window, _| window.activate_window()).is_ok()
@@ -254,7 +262,7 @@ pub fn show_window(cx: &mut App) {
 /// Returns false when the tiger cannot be seen (yet: the menu bar places a
 /// new item a moment after launch).
 pub fn show_hint(cx: &mut App) -> bool {
-    let Some(popup) = controller(cx).and_then(|c| c.read(cx).popup.clone()) else { return false };
+    let Some(popup) = popup(cx) else { return false };
     let item = popup.read(cx).status_item();
     if !item.is_visible() {
         return false;
@@ -265,13 +273,19 @@ pub fn show_hint(cx: &mut App) -> bool {
 
 /// Closes the bubble of [`show_hint`], if it is open.
 pub fn hide_hint(cx: &mut App) {
-    let Some(popup) = controller(cx).and_then(|c| c.read(cx).popup.clone()) else { return };
-    popup.read(cx).status_item().hide_hint();
+    cx.defer(|cx| {
+        let Some(popup) = popup(cx) else { return };
+        popup.read(cx).status_item().hide_hint();
+    });
+}
+
+fn popup(cx: &App) -> Option<Entity<StatusItemPopup<Root>>> {
+    controller(cx).and_then(|c| c.read(cx).popup.clone())
 }
 
 /// Closes the popup if it is open.
-pub fn close_popup(cx: &mut App) {
-    let Some(popup) = controller(cx).and_then(|c| c.read(cx).popup.clone()) else { return };
+fn close_popup(cx: &mut App) {
+    let Some(popup) = popup(cx) else { return };
     popup.update(cx, |p, cx| p.close(cx));
 }
 
@@ -284,8 +298,36 @@ fn close_window(cx: &mut App) {
 
 /// Keeps the popup open while a file dialog it started is in front.
 pub fn hold_open(cx: &mut App, held: bool) {
-    let Some(popup) = controller(cx).and_then(|c| c.read(cx).popup.clone()) else { return };
-    popup.update(cx, |p, _| p.set_held_open(held));
+    cx.defer(move |cx| {
+        let Some(popup) = popup(cx) else { return };
+        popup.update(cx, |p, _| p.set_held_open(held));
+    });
+}
+
+/// There is a menu bar item, and the menu bar has placed it.
+pub(crate) fn item_is_placed(cx: &App) -> bool {
+    popup(cx).is_some_and(|p| p.read(cx).status_item().anchor().is_some())
+}
+
+/// There is a menu bar item at all (not on Linux).
+pub(crate) fn has_item(cx: &App) -> bool {
+    popup(cx).is_some()
+}
+
+/// Clicks the tiger as the mouse does. Run it outside any update.
+pub(crate) fn item_clicker(cx: &App) -> Option<Box<dyn Fn()>> {
+    popup(cx).map(|p| p.read(cx).status_item().clicker())
+}
+
+/// The panel is open under the tiger.
+pub(crate) fn panel_is_open(cx: &App) -> bool {
+    popup(cx).is_some_and(|p| p.read(cx).is_open())
+}
+
+/// The panel is open in a normal window.
+pub(crate) fn window_is_open(cx: &mut App) -> bool {
+    let Some(handle) = controller(cx).and_then(|c| c.read(cx).window) else { return false };
+    handle.update(cx, |_, _, _| ()).is_ok()
 }
 
 fn panel_window_number(cx: &mut App) -> Option<isize> {
@@ -307,7 +349,7 @@ fn status_rect(cx: &App) -> Option<(i64, i64, i64, i64)> {
 
 /// `--label-snapshots`: the label in each mode on a light and a dark strip.
 fn write_labels(cx: &App, dir: &std::path::Path) {
-    let Some(popup) = controller(cx).and_then(|c| c.read(cx).popup.clone()) else {
+    let Some(popup) = popup(cx) else {
         tracing::warn!("no menu bar item to draw the label with");
         return;
     };
@@ -328,34 +370,16 @@ fn write_labels(cx: &App, dir: &std::path::Path) {
     }
 }
 
+/// Runs `f` while the controller and the popup are both being updated, for
+/// tests: a read of either in `f` aborts.
 #[cfg(test)]
-mod tests {
-    use std::sync::Arc;
+pub(crate) fn inside_every_update(cx: &mut App, f: fn(&mut App)) {
+    let (Some(controller), Some(popup)) = (controller(cx), popup(cx)) else { panic!("no menu bar item") };
+    controller.update(cx, |_, cx| popup.update(cx, |_, cx| f(cx)));
+}
 
-    use gpui::TestAppContext;
-
-    use super::*;
-    use crate::options::LaunchOptions;
-    use crate::source::fixture::{Fixture, FixtureSource};
-
-    /// The popup's Opened event runs `panel_opening` while the controller is
-    /// being updated. In 1.1.0 it read the controller there, which aborted
-    /// the app every time the panel opened.
-    #[gpui::test]
-    fn panel_opening_works_while_the_controller_is_updated(cx: &mut TestAppContext) {
-        cx.update(|cx| {
-            gpui_component::init(cx);
-            let options = LaunchOptions { fixture: Some(Fixture::Sample), ..LaunchOptions::default() };
-            let bar = Bar::for_tests(options, Arc::new(FixtureSource::new(Fixture::Sample)), cx);
-            cx.set_global(bar);
-            let controller = cx.new(|_| StatusController {
-                popup: None,
-                window: None,
-                last_label: None,
-                _subscriptions: Vec::new(),
-            });
-            cx.set_global(StatusGlobal(controller.clone()));
-            controller.update(cx, |_, cx| panel_opening(cx));
-        });
-    }
+/// The bubble under the fake item is open.
+#[cfg(test)]
+pub(crate) fn hint_is_shown(cx: &App) -> bool {
+    popup(cx).is_some_and(|p| p.read(cx).status_item().fake_hint_is_shown())
 }

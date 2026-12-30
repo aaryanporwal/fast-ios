@@ -4,6 +4,7 @@ members = [
     "crates/fios-core",
     "crates/fios-host",
     "crates/fios-inspect",
+    "crates/fios-wasm",
     "crates/fios-sim",
     "crates/fios-lease",
     "crates/fios-cache",
@@ -28,6 +29,7 @@ default-members = [
     "crates/fios-core",
     "crates/fios-host",
     "crates/fios-inspect",
+    "crates/fios-wasm",
     "crates/fios-sim",
     "crates/fios-lease",
     "crates/fios-cache",
@@ -133,6 +135,13 @@ rust_2018_idioms = { level = "warn", priority = -1 }
 # module may print; everything else logs to stderr through tracing.
 print_stdout = "deny"
 dbg_macro = "deny"
+
+# The website's checker (`cargo xtask wasm`): small, because visitors download it.
+[profile.wasm]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+panic = "abort"
 
 [profile.release]
 lto = "thin"

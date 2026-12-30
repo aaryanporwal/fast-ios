@@ -13,6 +13,12 @@ bunx wrangler dev
 
 Local `wrangler dev` requests do **not** send events to production PostHog unless `POSTHOG_HOST` is explicitly overridden.
 
+## The app checker ("Try it on your app")
+
+`src/checker/fios.wasm` is `crates/fios-wasm`, the command's own app reading and rules, compiled to WebAssembly. It runs in the visitor's browser and uploads nothing. It is committed because the deploy has no Rust: after changing the rules or the app reading, run `cargo xtask wasm` (`cargo xtask check` fails until you do) and commit the result.
+
+The sample app is a link to VideoLAN's own VLC for iOS build. The "See VLC's result" button shows `src/checker/vlc.json`, read from that same build by `scripts/example.ts`; change the link and the file together.
+
 ## Deploy
 
 Cloudflare Workers Builds deploys `site/` automatically on every push to `main` that changes `site/*`. To deploy by hand:

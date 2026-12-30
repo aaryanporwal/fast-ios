@@ -15,6 +15,7 @@ use crate::assets::IconName;
 use crate::bytes;
 use crate::model::{LightStatus, Simulator};
 use crate::panel::PanelView;
+use crate::self_test::mark;
 use crate::source::ProfileChoice;
 use crate::state::{self, BarModel, DeleteAsk};
 use crate::theme::{Palette, text};
@@ -100,7 +101,7 @@ pub fn render(
         .rounded(px(8.))
         .when_some(background, |this, bg| this.bg(bg))
         .when(!expanded, |this| this.hover(|this| this.bg(p.hover)))
-        .child(summary)
+        .child(mark(format!("row-{udid}"), summary))
         .when(expanded, |this| this.child(detail(p, row, model, show_off, busy_note.is_some(), cx)))
         .context_menu(move |menu, _, _| {
             let udid = copy_id.clone();
@@ -222,43 +223,55 @@ fn actions(p: &Palette, row: &Simulator, model: &BarModel, running: bool, busy: 
     let udid = row.udid.clone();
     let main = if row.light == LightStatus::Light {
         let u = udid.clone();
-        Button::new("make-full")
-            .label("Make Full")
-            .outline()
-            .small()
-            .disabled(busy)
-            .tooltip(if running {
-                "Turns every service back on. The simulator restarts."
-            } else {
-                "Turns every service back on."
-            })
-            .on_click(move |_, _, cx| Bar::get(cx).make_full(cx, &u))
+        mark(
+            "make-full",
+            Button::new("make-full")
+                .label("Make Full")
+                .outline()
+                .small()
+                .disabled(busy)
+                .tooltip(if running {
+                    "Turns every service back on. The simulator restarts."
+                } else {
+                    "Turns every service back on."
+                })
+                .on_click(move |_, _, cx| Bar::get(cx).make_full(cx, &u)),
+        )
     } else {
         let u = udid.clone();
-        Button::new("make-light")
-            .label("Make Light")
-            .primary()
-            .small()
-            .disabled(busy)
-            .tooltip(model.make_light_help(running))
-            .on_click(move |_, _, cx| Bar::get(cx).make_light(cx, &u, ProfileChoice::Last))
+        mark(
+            "make-light",
+            Button::new("make-light")
+                .label("Make Light")
+                .primary()
+                .small()
+                .disabled(busy)
+                .tooltip(model.make_light_help(running))
+                .on_click(move |_, _, cx| Bar::get(cx).make_light(cx, &u, ProfileChoice::Last)),
+        )
     };
     let start_stop = {
         let u = udid.clone();
         if running {
-            Button::new("stop")
-                .label("Stop")
-                .outline()
-                .small()
-                .disabled(busy)
-                .on_click(move |_, _, cx| Bar::get(cx).shut_down(cx, &u))
+            mark(
+                "stop",
+                Button::new("stop")
+                    .label("Stop")
+                    .outline()
+                    .small()
+                    .disabled(busy)
+                    .on_click(move |_, _, cx| Bar::get(cx).shut_down(cx, &u)),
+            )
         } else {
-            Button::new("start")
-                .label("Start")
-                .outline()
-                .small()
-                .disabled(busy)
-                .on_click(move |_, _, cx| Bar::get(cx).boot(cx, &u))
+            mark(
+                "start",
+                Button::new("start")
+                    .label("Start")
+                    .outline()
+                    .small()
+                    .disabled(busy)
+                    .on_click(move |_, _, cx| Bar::get(cx).boot(cx, &u)),
+            )
         }
     };
     let last_title = model.last_profile_title();
