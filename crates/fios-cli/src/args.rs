@@ -115,6 +115,7 @@ fn positionals(name: &str) -> Vec<Arg> {
             "udid" => "The leased simulator's UDID (`fast-ios leases` lists them).",
             "action" if name == "apps" => "list (default), why <project>, add <app>, or clear [<fingerprint>].",
             "action" => "on, off, or status (default).",
+            "position" => "How far to fold it. Leave out to only see how it is folded now.",
             "target" => "why: the project folder. add: the built .app. clear: one fingerprint (default all).",
             "shell" => "The shell to print the script for.",
             "command" => "The command to explain.",
@@ -134,6 +135,9 @@ fn positionals(name: &str) -> Vec<Arg> {
                 .help("start: <app.app | bundle id>. tap: <x> <y> in points. type: the text."),
         ],
         "slim" | "off" | "measure" | "heal" => vec![one("@simulator", "simulator")],
+        "fold" => {
+            vec![one("@simulator", "simulator"), choices("@position", "position", &["closed", "half-open", "open"])]
+        }
         "profile" => vec![one("@app", "app|folder")],
         "release" => vec![one("@udid", "udid")],
         "apps" => vec![choices("@action", "action", &["list", "why", "add", "clear"]), one("@target", "target")],

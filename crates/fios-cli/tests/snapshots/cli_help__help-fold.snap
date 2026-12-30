@@ -1,0 +1,51 @@
+---
+source: crates/fios-cli/tests/cli_help.rs
+expression: "version(run(&[command, \"--help\"]).out)"
+---
+Fold, unfold or turn an iPhone Duo simulator, or see how it is folded.
+
+Usage: fast-ios fold <simulator> [closed|half-open|open] [--angle <0-180>] [--orientation <orientation>]
+
+Arguments:
+  [simulator]
+          <simulator> is a UDID, a unique simulator name, or "booted".
+
+  [position]
+          How far to fold it. Leave out to only see how it is folded now.
+          
+          [possible values: closed, half-open, open]
+
+Options:
+      --angle <0-180>
+          The hinge in degrees instead of a position: 0 is closed, 180 is open.
+
+      --orientation <orientation>
+          How the device is held: portrait, landscape-left, landscape-right or upside-down.
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Global options:
+      --set <path>
+          Use a custom CoreSimulator device set.
+
+      --json
+          Print JSON on stdout (errors too).
+
+      --verbose
+          Say more: file paths, counts, the light set, the helper's log.
+
+      --no-color
+          Plain text, no colour (also NO_COLOR=1).
+
+Details:
+Works on a running simulator, with no window open, and returns once the right screen is lit: the
+outer one while closed, the inner one while open. With only a simulator it changes nothing and says
+how it is folded. `shot` then photographs the lit screen. A Duo leased from the pool always starts
+closed and upright. Folding uses a private part of the simulator, so a new Xcode can break it.
+
+Examples:
+  $ UDID=$(fast-ios lease --device-type "iPhone Duo" --json | jq -r .udid)
+  $ fast-ios fold "$UDID" open
+  $ fast-ios fold "$UDID" open --orientation landscape-left
+  $ fast-ios fold "$UDID" --json   # how it is folded now

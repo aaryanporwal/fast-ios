@@ -70,7 +70,7 @@
 //! //   else:    tree_session = "off"
 //! //            out = shot_runner::read(udid, bundle, wait_text, accept_open, timeout, &xctestrun)
 //! //   result.tree = shot_tree::compact(&out.root); tree_elements = out.root.count();
-//! //   root_width = out.root.width(); tree_status "ok";
+//! //   root_size = out.root.size(); tree_status "ok";
 //! //   tree_note = output::tree_note_session(shot_session::idle_seconds())
 //! //               or output::TREE_NOTE_ONE_RUN;
 //! //   errors: tree_status "failed", tree_note = error message.
@@ -80,16 +80,17 @@
 //! if url.is_some() && xctestrun.is_none() { url_note = output::URL_NOTE_NO_RUNNER }
 //! if xctestrun.is_some() && (wait_text.is_some() || url.is_some()) {
 //!     read_tree(wait_text, url.is_some());
-//!     result.apply(&settle::stable_screenshot(udid, &png, 5 s, 3, device_set)?); // "stableScreen"
+//!     result.apply(&settle::stable_screenshot(udid, &png, 5 s, 3, device_set, display, frame)?); // "stableScreen"
 //! } else {
 //!     if wait_text.is_some() && tree_status != "skipped" {
 //!         tree_note += output::TREE_NOTE_WAIT_TEXT_NEEDS_TREE }
-//!     result.apply(&settle::stable_screenshot(udid, &png, timeout, 3, device_set)?);
+//!     result.apply(&settle::stable_screenshot(udid, &png, timeout, 3, device_set, display, frame)?);
 //!     read_tree(None, false);
 //! }
+//! if frame { frame::add(&png, &device, display) }                    // "frame"
 //! let size = shot_image::finish(&png, max_width, scale)?;          // "resize"
 //! result.screenshot_{width,height,bytes} = size.{width,height,bytes};
-//! result.set_pixels_per_point(size.width, root_width);
+//! result.set_pixels_per_point((size.width, size.height), root_size);
 //! ```
 //!
 //! `--wait` parses with [`output::parse_wait`]; the default out folder is
@@ -100,6 +101,7 @@
 #![forbid(unsafe_code)]
 
 pub mod dirs;
+pub mod frame;
 pub mod output;
 pub mod png_io;
 pub mod settle;

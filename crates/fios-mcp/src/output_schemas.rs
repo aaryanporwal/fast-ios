@@ -593,6 +593,31 @@ fn leases_without_savings() -> Value {
     )
 }
 
+pub fn fold() -> Value {
+    object(
+        &[
+            ("schemaVersion", integer()),
+            ("udid", string()),
+            ("name", string()),
+            ("position", string_d("closed, half-open or open.")),
+            ("angle", number_d("The hinge, from 0 (closed) to 180 (open).")),
+            (
+                "orientation",
+                string_d("How the device is held: portrait, landscape-left, landscape-right or upside-down."),
+            ),
+            ("screen", string_d("The screen that shows the app: outer or inner.")),
+            (
+                "screenWidth",
+                integer_d(
+                    "That screen's own size in pixels. A screenshot can be turned: open and held portrait, it is wide.",
+                ),
+            ),
+            ("screenHeight", integer()),
+        ],
+        &["schemaVersion", "udid", "name", "position", "angle", "orientation", "screen", "screenWidth", "screenHeight"],
+    )
+}
+
 pub fn heal() -> Value {
     object(
         &[
@@ -637,11 +662,30 @@ pub fn shot() -> Value {
                     &["target", "tapped"],
                 )),
             ),
+            (
+                "screen",
+                string_d(
+                    "Only on a simulator that folds (iPhone Duo): the screen photographed, outer (closed) or inner (open).",
+                ),
+            ),
             ("screenshot", string_d("Path of the PNG, or of the JPEG with jpeg.")),
             ("screenshotBytes", integer()),
             ("screenshotWidth", integer()),
             ("screenshotHeight", integer()),
-            ("pixelsPerPoint", nullable_d("number", "Multiply a tree frame by this to find it in the PNG.")),
+            (
+                "screenRect",
+                array_d(
+                    integer(),
+                    "Only with frame: where the screen is in the picture, in pixels: x, y, width, height.",
+                ),
+            ),
+            (
+                "pixelsPerPoint",
+                nullable_d(
+                    "number",
+                    "Multiply a tree frame by this to find it in the PNG; with frame, then add the x and y of screenRect.",
+                ),
+            ),
             (
                 "treeSession",
                 nullable_d(

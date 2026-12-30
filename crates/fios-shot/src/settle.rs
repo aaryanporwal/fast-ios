@@ -101,13 +101,22 @@ impl SettleDetector {
 /// Time between screenshots.
 pub const INTERVAL: Duration = Duration::from_millis(400);
 
-/// `xcrun simctl [--set <set>] io <udid> screenshot --type=png <png>`.
-pub fn screenshot_cmd(udid: &str, png: &Path, device_set: Option<&str>) -> Cmd {
+/// `xcrun simctl [--set <set>] io <udid> screenshot --type=png [--display=<display>] [--mask=alpha] <png>`.
+/// `display` is needed on a simulator with two screens. `mask` cuts the
+/// corners round and draws the punch hole or Dynamic Island.
+pub fn screenshot_cmd(udid: &str, png: &Path, device_set: Option<&str>, display: Option<&str>, mask: bool) -> Cmd {
     let mut cmd = Cmd::new("/usr/bin/xcrun").arg("simctl");
     if let Some(set) = device_set {
         cmd = cmd.args(["--set", set]);
     }
-    cmd.args(["io", udid, "screenshot", "--type=png"]).arg(png.to_string_lossy())
+    cmd = cmd.args(["io", udid, "screenshot", "--type=png"]);
+    if let Some(display) = display {
+        cmd = cmd.arg(format!("--display={display}"));
+    }
+    if mask {
+        cmd = cmd.arg("--mask=alpha");
+    }
+    cmd.arg(png.to_string_lossy())
 }
 
 /// Screenshots every 0.4 s until `needed` in a row are the same or differ
@@ -124,11 +133,13 @@ pub async fn stable_screenshot(
     timeout: Duration,
     needed: usize,
     device_set: Option<&str>,
+    display: Option<&str>,
+    mask: bool,
 ) -> Result<Stability, FiosError> {
     let deadline = tokio::time::Instant::now() + timeout;
     let mut detector = SettleDetector::new(needed, ScreenPixels::SMALL_CHANGE);
     loop {
-        shell::run(screenshot_cmd(udid, png, device_set)).await?;
+        shell::run(screenshot_cmd(udid, png, device_set, display, mask)).await?;
         if let Some(s) = detector.push(ScreenPixels::from_file(png)) {
             return Ok(s);
         }
@@ -248,7 +259,7 @@ mod tests {
         });
         let s = shell::with_spawner(
             fake.clone(),
-            stable_screenshot("U1", &png, Duration::from_secs(6), 3, Some("/sets/x")),
+            stable_screenshot("U1", &png, Duration::from_secs(6), 3, Some("/sets/x"), None, false),
         )
         .await
         .unwrap();
@@ -260,6 +271,10 @@ mod tests {
             format!("/usr/bin/xcrun simctl --set /sets/x io U1 screenshot --type=png {}", png.display())
         );
         assert!(png.exists(), "the last screenshot is kept");
+        assert_eq!(
+            screenshot_cmd("U1", Path::new("/s.png"), None, Some("LCD-1"), false).args.join(" "),
+            "simctl io U1 screenshot --type=png --display=LCD-1 /s.png"
+        );
     }
 
     #[tokio::test(start_paused = true)]
@@ -272,9 +287,12 @@ mod tests {
             script.push(solid(40, 80, if i % 2 == 0 { [255, 255, 255] } else { [0, 0, 0] }, None));
         }
         let fake = Arc::new(Frames { script: Mutex::new(script), calls: Mutex::new(vec![]) });
-        let s = shell::with_spawner(fake.clone(), stable_screenshot("U1", &png, Duration::from_secs(2), 3, None))
-            .await
-            .unwrap();
+        let s = shell::with_spawner(
+            fake.clone(),
+            stable_screenshot("U1", &png, Duration::from_secs(2), 3, None, None, false),
+        )
+        .await
+        .unwrap();
         assert_eq!(s, Stability::still_changing());
         // 0, 0.4, … 2.0 s: six screenshots.
         assert_eq!(fake.calls.lock().unwrap().len(), 6);

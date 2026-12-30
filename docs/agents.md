@@ -148,7 +148,7 @@ files are in [`plugins/fast-ios`](../plugins/fast-ios).
 The MCP server offers the lane tools (`lane_start`, `lane_shot`,
 `lane_tree`, `lane_tap`, `lane_type`, `lane_list`, `lane_stop`) first, then
 the same commands as tools: `run`, `doctor`, `lease`,
-`release`, `leases`, `heal`, `repairs`, `status`, `profile`, `slim`, `off`,
+`release`, `leases`, `fold`, `heal`, `repairs`, `status`, `profile`, `slim`, `off`,
 `measure`, `catalog`, `shot`, `apps` and `pool`, each with a JSON Schema for
 input and output (`structuredContent`). It speaks MCP over stdio (JSON-RPC
 2.0, one message per line). It also offers resources an agent can read or
@@ -403,7 +403,7 @@ commands. For a Flutter, React Native or Unity app, the result carries a
 fast-ios shot --app <app|folder> [--udid <simulator>] [--url <deep link>] \
               [--wait <seconds|text>] [--timeout <seconds>] [--out <dir>] [--no-tree] \
               [--no-relaunch] [--tap <label|id>]... \
-              [--fresh] [--clean-status-bar] [--jpeg] --json
+              [--fresh] [--clean-status-bar] [--jpeg] [--frame] --json
 ```
 
 To go one step further in an app that is already open, without a restart:
@@ -436,6 +436,14 @@ fast-ios shot --app MyApp.app --udid "$UDID" --no-relaunch --tap "Continue" --wa
    instead of a PNG. A permission prompt left open by an earlier run stays
    on screen even when its app is removed; answer it with
    `--tap "Don’t Allow"` (iOS writes it with a curly apostrophe).
+   **The whole phone.** `--frame` puts the picture inside the device's frame,
+   with rounded corners and the Dynamic Island or punch hole, on a
+   transparent background (white with `--jpeg`). An iPhone Duo gets the frame
+   of the closed or the open phone. It needs a device whose frame Xcode has in
+   one piece, such as iPhone Duo and iPhone 18 Pro, not iPhone 14, iPhone 17e
+   or an iPad; for those it says so before anything is installed. Nothing opens on screen: the frame is the
+   art that comes with Xcode. To find a tree frame in such a picture, multiply
+   it by `pixelsPerPoint` and add the first two numbers of `screenRect`.
 3. **Wait.** `--wait <seconds>` is the timeout (default 6 s) for the screen
    to settle: 3 screenshots 0.4 s apart that are the same, or that differ in
    under 1% of the screen (a spinner, a blinking caret), which is ignored.
@@ -446,6 +454,9 @@ fast-ios shot --app MyApp.app --udid "$UDID" --no-relaunch --tap "Continue" --wa
    waited the full timeout. `--wait <text>` waits up
    to 20 s (or `--timeout`) for an element whose label contains the text, or
    whose identifier is the text.
+   **iPhone Duo.** `shot` photographs the screen that is lit and says which
+   in `screen`: `outer` (closed) or `inner` (open). Fold it first with
+   [`fast-ios fold`](commands.md#fold-an-iphone-duo).
 4. **Return.** A PNG, the accessibility tree as text (one element per line:
    type, label, identifier, value, flags, frame in points), the bundle id,
    the UDID and the time of each step. Progress lines go to stderr.
@@ -453,7 +464,7 @@ fast-ios shot --app MyApp.app --udid "$UDID" --no-relaunch --tap "Continue" --wa
 The same command is the MCP tool `shot`; its arguments are the options in
 camelCase (`app`, `udid`, `url`, `wait`, `timeout`, `out`, `noTree`,
 `noRelaunch`, `tap`, `fresh`, `cleanStatusBar`,
-`jpeg`, `deviceSet`) and it returns the same JSON.
+`jpeg`, `frame`, `deviceSet`) and it returns the same JSON.
 
 Real output of `fast-ios shot --app … --udid … --url myapp:// --wait "Enter
 URL manually" --json` (an Expo development build, iPhone 18 Pro booted by

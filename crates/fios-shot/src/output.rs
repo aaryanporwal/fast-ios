@@ -75,13 +75,22 @@ pub struct ShotResult<C = JsonValue> {
     /// the JSON when nothing was to be tapped.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub taps: Vec<Tap>,
+    /// On a simulator that folds, the screen photographed: "outer" (closed)
+    /// or "inner" (open). Left out of the JSON on any other simulator.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screen: Option<String>,
     pub screenshot: String,
     /// Size of the PNG as written, after any --max-width or --scale.
     pub screenshot_bytes: u64,
     pub screenshot_width: u32,
     pub screenshot_height: u32,
+    /// With --frame, where the screen is in the picture, in pixels: x, y,
+    /// width and height. Left out of the JSON without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screen_rect: Option<[u32; 4]>,
     /// Screenshot pixels per tree point (multiply a tree frame by this to
-    /// find it in the PNG); null without a tree.
+    /// find it in the PNG, and with --frame add the corner of screenRect);
+    /// null without a tree.
     pub pixels_per_point: Option<f64>,
     /// "started" (this shot started the runner session), "reused" (it was
     /// running: fast), "off" (--no-session) or null (no tree).
@@ -133,10 +142,12 @@ impl<C> Default for ShotResult<C> {
             open_prompt_accepted: None,
             url_note: None,
             taps: Vec::new(),
+            screen: None,
             screenshot: String::new(),
             screenshot_bytes: 0,
             screenshot_width: 0,
             screenshot_height: 0,
+            screen_rect: None,
             pixels_per_point: None,
             tree_session: None,
             granted: Vec::new(),
@@ -168,12 +179,15 @@ impl<C> ShotResult<C> {
     }
 
     /// Screenshot pixels per tree point, to three decimals; None without a
-    /// usable root width.
-    pub fn set_pixels_per_point(&mut self, image_width: u32, root_width: Option<f64>) {
-        self.pixels_per_point = match root_width {
-            Some(w) if w > 0.0 => Some((image_width as f64 / w * 1000.0).round() / 1000.0),
-            _ => None,
-        };
+    /// usable root size. On an open iPhone Duo held upright the root is tall
+    /// (669×951) while the app and the picture are wide, so the picture's
+    /// width goes with whichever side of the root has the same shape.
+    pub fn set_pixels_per_point(&mut self, image: (u32, u32), root: Option<(f64, f64)>) {
+        self.pixels_per_point = root.and_then(|(w, h)| {
+            let turned = (image.0 > image.1) != (w > h);
+            let across = if turned { h } else { w };
+            (across > 0.0).then(|| (image.0 as f64 / across * 1000.0).round() / 1000.0)
+        });
     }
 }
 
@@ -327,7 +341,7 @@ mod tests {
             ..Default::default()
         };
         r.apply(&Stability { stable: true, kind: "small-animation".into(), changed_percent: Some(0.16666) });
-        r.set_pixels_per_point(1206, Some(402.0));
+        r.set_pixels_per_point((1206, 2622), Some((402.0, 874.0)));
         let text = fios_core::json::to_string(&r).unwrap();
         assert!(text.contains(r#""changedPercent":0.17"#), "{text}");
         assert!(text.contains(r#""pixelsPerPoint":3,"#), "{text}");
@@ -339,14 +353,23 @@ mod tests {
     }
 
     #[test]
-    fn pixels_per_point_needs_a_root_width() {
+    fn pixels_per_point_needs_a_root_size() {
         let mut r: ShotResult = ShotResult::default();
-        r.set_pixels_per_point(400, Some(402.0));
+        r.set_pixels_per_point((400, 870), Some((402.0, 874.0)));
         assert_eq!(r.pixels_per_point, Some(0.995));
-        r.set_pixels_per_point(400, Some(0.0));
+        r.set_pixels_per_point((400, 870), Some((0.0, 0.0)));
         assert_eq!(r.pixels_per_point, None);
-        r.set_pixels_per_point(400, None);
+        r.set_pixels_per_point((400, 870), None);
         assert_eq!(r.pixels_per_point, None);
+    }
+
+    #[test]
+    fn an_open_duo_has_the_same_scale_however_it_is_held() {
+        let mut r: ShotResult = ShotResult::default();
+        for image in [(2853, 2007), (2007, 2853)] {
+            r.set_pixels_per_point(image, Some((669.0, 951.0)));
+            assert_eq!(r.pixels_per_point, Some(3.0));
+        }
     }
 
     #[test]

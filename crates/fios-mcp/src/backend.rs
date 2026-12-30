@@ -184,6 +184,7 @@ pub trait ToolBackend: Send + Sync + 'static {
     type Lease: Serialize + Send;
     type Release: Serialize + Send;
     type Leases: Serialize + Send;
+    type Fold: Serialize + Send;
     type Heal: Serialize + Send;
     type Repairs: Serialize + Send;
     type Shot: Serialize + Send;
@@ -204,6 +205,8 @@ pub trait ToolBackend: Send + Sync + 'static {
     fn lease(&self, args: LeaseArgs, cx: ToolContext) -> impl Future<Output = ToolResult<Self::Lease>> + Send;
     fn release(&self, args: ReleaseArgs, cx: ToolContext) -> impl Future<Output = ToolResult<Self::Release>> + Send;
     fn leases(&self, args: LeasesArgs, cx: ToolContext) -> impl Future<Output = ToolResult<Self::Leases>> + Send;
+    /// Folds or turns a simulator that folds, and reads its state.
+    fn fold(&self, args: FoldArgs, cx: ToolContext) -> impl Future<Output = ToolResult<Self::Fold>> + Send;
     /// Long: follows the log for `seconds`. Report each repair with [`Progress::step`].
     fn heal(&self, args: HealArgs, cx: ToolContext) -> impl Future<Output = ToolResult<Self::Heal>> + Send;
     fn repairs(&self, args: RepairsArgs, cx: ToolContext) -> impl Future<Output = ToolResult<Self::Repairs>> + Send;

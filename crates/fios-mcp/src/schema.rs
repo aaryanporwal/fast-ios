@@ -57,6 +57,9 @@ pub fn integer_d(description: &str) -> Value {
 pub fn number() -> Value {
     typed("number", None)
 }
+pub fn number_d(description: &str) -> Value {
+    typed("number", Some(description))
+}
 
 /// `{"type": "array", "items": items}`.
 pub fn array(items: Value) -> Value {

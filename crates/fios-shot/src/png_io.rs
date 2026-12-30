@@ -20,6 +20,65 @@ impl Bitmap {
         if self.channels == 4 { PixelType::U8x4 } else { PixelType::U8x3 }
     }
 
+    /// All transparent.
+    pub fn clear(width: u32, height: u32) -> Self {
+        Self { width, height, channels: 4, data: vec![0; width as usize * height as usize * 4] }
+    }
+
+    /// Draws `top` over this RGBA image, its left upper corner at (x, y).
+    /// What falls outside is left out.
+    pub fn draw(&mut self, top: &Bitmap, x: i64, y: i64) {
+        let n = top.channels as usize;
+        for ty in 0..top.height as i64 {
+            for tx in 0..top.width as i64 {
+                let (px, py) = (x + tx, y + ty);
+                if px < 0 || py < 0 || px >= self.width as i64 || py >= self.height as i64 {
+                    continue;
+                }
+                let from = (ty as usize * top.width as usize + tx as usize) * n;
+                let over = &top.data[from..from + n];
+                let alpha = if n == 4 { over[3] as u32 } else { 255 };
+                if alpha == 0 {
+                    continue;
+                }
+                let to = (py as usize * self.width as usize + px as usize) * 4;
+                let under = &mut self.data[to..to + 4];
+                // "Over", with colours not multiplied by alpha, as in a PNG.
+                let below = under[3] as u32 * (255 - alpha);
+                let total = alpha * 255 + below;
+                for c in 0..3 {
+                    let sum = over[c] as u32 * alpha * 255 + under[c] as u32 * below;
+                    under[c] = ((sum + total / 2) / total) as u8;
+                }
+                under[3] = ((total + 127) / 255) as u8;
+            }
+        }
+    }
+
+    /// The part of this RGBA image with at least this alpha: x, y, width, height.
+    pub fn drawn(&self, alpha: u8) -> [u32; 4] {
+        let (mut left, mut top, mut right, mut bottom) = (self.width, self.height, 0, 0);
+        for (i, px) in self.data.as_chunks::<4>().0.iter().enumerate() {
+            if px[3] >= alpha {
+                let (x, y) = (i as u32 % self.width, i as u32 / self.width);
+                (left, top) = (left.min(x), top.min(y));
+                (right, bottom) = (right.max(x + 1), bottom.max(y + 1));
+            }
+        }
+        if right == 0 { [0, 0, self.width, self.height] } else { [left, top, right - left, bottom - top] }
+    }
+
+    /// One part of the image.
+    pub fn cut(&self, [x, y, width, height]: [u32; 4]) -> Self {
+        let n = self.channels as usize;
+        let mut data = Vec::with_capacity(width as usize * height as usize * n);
+        for row in y..y + height {
+            let from = (row as usize * self.width as usize + x as usize) * n;
+            data.extend_from_slice(&self.data[from..from + width as usize * n]);
+        }
+        Self { width, height, channels: self.channels, data }
+    }
+
     /// RGBA, 4 bytes per pixel, alpha 255 where the image had none.
     pub fn to_rgba(&self) -> Vec<u8> {
         if self.channels == 4 {

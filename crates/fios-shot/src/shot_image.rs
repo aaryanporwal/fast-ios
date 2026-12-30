@@ -88,11 +88,13 @@ pub fn to_jpeg(png: &Path) -> Result<(PathBuf, Size), FiosError> {
     let (Ok(w), Ok(h)) = (u16::try_from(bitmap.width), u16::try_from(bitmap.height)) else {
         return Err(cannot("it is too large".into()));
     };
-    // JPEG has no alpha; the encoder drops it (simulator screenshots are opaque).
-    let color = if bitmap.channels == 4 { jpeg_encoder::ColorType::Rgba } else { jpeg_encoder::ColorType::Rgb };
+    // JPEG has no alpha: around a frame the picture is white.
+    let mut page = png_io::Bitmap::clear(bitmap.width, bitmap.height);
+    page.data.fill(255);
+    page.draw(&bitmap, 0, 0);
     let mut out = Vec::new();
     jpeg_encoder::Encoder::new(&mut out, JPEG_QUALITY)
-        .encode(&bitmap.data, w, h, color)
+        .encode(&page.data, w, h, jpeg_encoder::ColorType::Rgba)
         .map_err(|e| cannot(e.to_string()))?;
     let jpeg = png.with_extension("jpg");
     std::fs::write(&jpeg, out)?;

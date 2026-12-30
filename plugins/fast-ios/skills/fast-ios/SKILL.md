@@ -187,6 +187,23 @@ fast-ios shot --app path/to/.app --udid "$UDID" --no-relaunch --tap Continue --w
 
 For a clean picture (store page, README), add `--fresh` (removes the app and
 its data first), `--clean-status-bar` (9:41, full battery) and `--jpeg`.
+`--frame` adds the phone around the screen, for the closed and the open Duo too.
+
+### iPhone Duo
+
+An app can look different with the Duo closed, half open, open, and open
+while held sideways, so check each. Lease a Duo, fold it, then take the shot:
+
+```bash
+UDID=$(fast-ios lease --device-type "iPhone Duo" --app path/to/.app --json | jq -r .udid)
+fast-ios fold "$UDID" open --json      # closed, half-open or open; add --orientation landscape-left for sideways
+fast-ios shot --app path/to/.app --udid "$UDID" --no-relaunch --json
+```
+
+`fold` returns when the right screen is lit. `screen` in both results says
+which one that is: `outer` (closed) or `inner` (open). Open and held
+portrait, the app gets a wide screen; sideways, a tall one. A leased Duo
+starts closed and upright.
 
 `--grant` (also on `run`) answers these prompts in advance: photos,
 photos-add, contacts, contacts-limited, calendar, reminders, location,

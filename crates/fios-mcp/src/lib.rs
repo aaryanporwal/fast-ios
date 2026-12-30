@@ -82,6 +82,7 @@ mod stub_backend {
         type Lease = Value;
         type Release = Value;
         type Leases = Value;
+        type Fold = Value;
         type Heal = Value;
         type Repairs = Value;
         type Shot = Value;
@@ -100,6 +101,7 @@ mod stub_backend {
             lease: LeaseArgs,
             release: ReleaseArgs,
             leases: LeasesArgs,
+            fold: FoldArgs,
             heal: HealArgs,
             repairs: RepairsArgs,
             shot: ShotArgs,

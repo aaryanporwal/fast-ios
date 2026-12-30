@@ -875,3 +875,45 @@ async fn a_running_template_is_shut_down_to_free_memory() {
     assert_eq!(actions.len(), 1, "{actions:?}");
     assert_eq!(sim.device(&udid).unwrap().state, "Shutdown");
 }
+
+/// A Duo left open, or turned, by whoever had it is closed again before the
+/// next agent gets it.
+#[tokio::test]
+async fn a_borrowed_duo_is_handed_out_closed() {
+    const DUO: &str = "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo";
+    let _g = fresh().await;
+    let sim = fake();
+    let angle = std::sync::Arc::new(std::sync::Mutex::new(180.0));
+    let (hinge, lit) = (angle.clone(), angle.clone());
+    sim.on(&["spawn"], move |args| {
+        if let Some(i) = args.iter().position(|a| a == "set") {
+            *hinge.lock().unwrap() = args[i + 1].parse().unwrap();
+        }
+        (0, format!("{}\n", hinge.lock().unwrap()))
+    });
+    sim.on_program("/usr/bin/xcrun", move |args| {
+        let open = *lit.lock().unwrap() > 90.0;
+        let screen = |primary: bool, active: bool| serde_json::json!({"name": "LCD", "primary": primary, "active": active, "type": {"integrated": {}}});
+        let out = if args.iter().any(|a| a == "displays") {
+            serde_json::json!({"result": {"displays": [screen(true, !open), screen(false, open)]}})
+        } else {
+            serde_json::json!({"result": {"deviceOrientationNonFlat": "portrait"}})
+        };
+        (0, out.to_string())
+    });
+    sim.set_runtimes(fios_fake::sim::default_runtimes().replace(DEVICE_TYPE, DUO));
+    let mut req = full_request();
+    req.device_type = Some(DUO.into());
+    with_memory(
+        roomy(),
+        sim.run(async {
+            let first = manager::lease(&req, &|_| {}).await.unwrap();
+            assert_eq!(*angle.lock().unwrap(), 180.0, "a new one is not touched");
+            manager::release(&first.udid, false, &|_| {}).await.unwrap();
+            let second = manager::lease(&req, &|_| {}).await.unwrap();
+            assert_eq!((second.udid, second.source), (first.udid, Source::ReusedBooted));
+            assert_eq!(*angle.lock().unwrap(), 0.0);
+        }),
+    )
+    .await;
+}

@@ -204,6 +204,38 @@ instead: [lanes.md](lanes.md).
 </details>
 
 <details>
+<summary><b>Fold an iPhone Duo</b>: <code>fast-ios fold</code>, closed, half open, open or sideways</summary>
+
+## Fold an iPhone Duo
+
+An app can lay itself out differently with the Duo closed, half open, open,
+and open while held sideways. `fold` puts a running Duo simulator in each,
+with no window open:
+
+```bash
+UDID=$(fast-ios lease --device-type "iPhone Duo" --json | jq -r .udid)
+fast-ios fold "$UDID" open
+fast-ios fold "$UDID" open --orientation landscape-left
+fast-ios fold "$UDID" --angle 120
+fast-ios fold "$UDID" --json          # only say how it is folded now
+fast-ios shot --app MyApp.app --udid "$UDID" --no-relaunch
+```
+
+It returns once the right screen is lit: the outer one while closed, the
+inner one while open. `--json` has `position`, `angle`, `orientation` and
+`screen`. `shot` photographs the lit screen and names it in `screen`.
+Open and held portrait, an app gets a wide screen; sideways, a tall one.
+
+A Duo from the pool is always handed out closed and upright, however the
+last user left it. A simulator you made yourself keeps its fold.
+
+It needs Xcode 27.1 or later and the normal set of simulators (no `--set`).
+simctl has no command for folding, so `fold` sends what the hinge slider in
+Xcode's Device Hub sends. That is private, and a new Xcode can break it.
+
+</details>
+
+<details>
 <summary><b>All commands</b>, global flags, exit codes, and the advanced step-by-step ones</summary>
 
 ## All commands

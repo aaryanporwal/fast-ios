@@ -169,6 +169,7 @@ pub async fn run(ctx: &mut Ctx) -> Result<i32> {
         "shot" => commands::shot::run(ctx, &p).await,
         "catalog" => commands::core::catalog(ctx),
         "lease" | "release" | "leases" => commands::lease::run(ctx, &command, &p).await,
+        "fold" => commands::fold::run(ctx, &p).await,
         "repairs" => commands::core::repairs(ctx, &p).await,
         other => Err(FiosError::internal(format!("no handler for the command {other}"))),
     }

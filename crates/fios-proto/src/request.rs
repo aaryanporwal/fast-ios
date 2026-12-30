@@ -429,6 +429,9 @@ pub struct ShotParams {
     /// Save a JPEG instead of a PNG.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub jpeg: bool,
+    /// Put the screen inside the device's frame.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub frame: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_set: Option<String>,
     /// The app cache: what to build on a miss, and the fingerprint.

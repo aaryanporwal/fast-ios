@@ -1148,6 +1148,7 @@ pub struct ShotOptions {
     pub fresh: bool,
     pub clean_status_bar: bool,
     pub jpeg: bool,
+    pub frame: bool,
 }
 
 impl ShotOptions {
@@ -1168,6 +1169,7 @@ impl ShotOptions {
         o.fresh = self.fresh;
         o.clean_status_bar = self.clean_status_bar;
         o.jpeg = self.jpeg;
+        o.frame = self.frame;
         if let Some(w) = &self.wait {
             o.set_wait(w);
         }

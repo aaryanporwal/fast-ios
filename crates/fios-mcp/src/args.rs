@@ -172,6 +172,21 @@ pub struct LeasesArgs {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
+pub struct FoldArgs {
+    #[schemars(description = SIMULATOR_ARG)]
+    pub simulator: String,
+    /// closed, half-open or open. Leave out position and angle to keep the fold as it is.
+    pub position: Option<String>,
+    /// The hinge in degrees instead of a position: 0 (closed) to 180 (open).
+    pub angle: Option<f64>,
+    /// How the device is held: portrait, landscape-left, landscape-right or upside-down.
+    pub orientation: Option<String>,
+    #[schemars(description = DEVICE_SET_ARG)]
+    pub device_set: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct HealArgs {
     #[schemars(description = SIMULATOR_ARG)]
     pub simulator: String,
@@ -241,6 +256,9 @@ pub struct ShotArgs {
     /// Save a JPEG instead of a PNG.
     #[serde(default)]
     pub jpeg: bool,
+    /// Put the picture of the screen inside the device's frame, with rounded corners, on a transparent background (white with jpeg). For a store page or a README; taps and checks read better without it.
+    #[serde(default)]
+    pub frame: bool,
     #[schemars(description = DEVICE_SET_ARG)]
     pub device_set: Option<String>,
     #[serde(flatten)]
@@ -438,6 +456,7 @@ device_set_arg!(
     LeaseArgs,
     ReleaseArgs,
     LeasesArgs,
+    FoldArgs,
     HealArgs,
     ShotArgs,
     RunArgs,

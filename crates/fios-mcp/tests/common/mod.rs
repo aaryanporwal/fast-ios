@@ -278,6 +278,7 @@ impl ToolBackend for FakeBackend {
     type Lease = Value;
     type Release = Value;
     type Leases = Value;
+    type Fold = Value;
     type Heal = Value;
     type Repairs = Value;
     type Shot = Value;
@@ -332,6 +333,7 @@ impl ToolBackend for FakeBackend {
         measure: MeasureArgs,
         lease: LeaseArgs,
         release: ReleaseArgs,
+        fold: FoldArgs,
         repairs: RepairsArgs,
         apps: AppsArgs,
         pool: PoolArgs,

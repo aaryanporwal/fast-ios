@@ -69,9 +69,9 @@ impl AXNode {
         self.children.as_deref().unwrap_or(&[])
     }
 
-    /// The root's width in points, when the frame has four numbers.
-    pub fn width(&self) -> Option<f64> {
-        if self.frame.len() == 4 { Some(self.frame[2]) } else { None }
+    /// Width and height in points, when the frame has four numbers.
+    pub fn size(&self) -> Option<(f64, f64)> {
+        if self.frame.len() == 4 { Some((self.frame[2], self.frame[3])) } else { None }
     }
 }
 
@@ -227,8 +227,8 @@ mod tests {
     fn count_and_width() {
         let root = sample();
         assert_eq!(root.count(), 10);
-        assert_eq!(root.width(), Some(402.0));
-        assert_eq!(AXNode { frame: vec![1.0], ..AXNode::new("X", [0.0; 4]) }.width(), None);
+        assert_eq!(root.size().map(|s| s.0), Some(402.0));
+        assert_eq!(AXNode { frame: vec![1.0], ..AXNode::new("X", [0.0; 4]) }.size(), None);
     }
 
     #[test]

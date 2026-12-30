@@ -1112,6 +1112,10 @@
               "null"
             ]
           },
+          "frame" : {
+            "description" : "Put the screen inside the device's frame.",
+            "type" : "boolean"
+          },
           "fresh" : {
             "description" : "Remove the installed app and its data first.",
             "type" : "boolean"
