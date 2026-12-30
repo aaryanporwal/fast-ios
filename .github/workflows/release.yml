@@ -1,24 +1,18 @@
-# Builds the release assets when a version tag (v1.0.0) is pushed to the
-# public repository, and attaches them to that tag's GitHub release:
-# fast-ios-<version>.zip (what packaging/install.sh downloads) and the DMG.
+# Fallback for building the release assets on GitHub: fast-ios-<version>.zip
+# (what packaging/install.sh downloads) and the DMG, attached to a tag's
+# GitHub release. Releases are normally built, signed and notarized on a Mac
+# (docs/development.md), so pushing a tag does not start this.
 #
-# Only the build runs here: CI (.github/workflows/ci.yml) and the pre-push
-# hook (`cargo xtask check`) ran the tests before the tag was pushed. To keep
-# it fast: one release build per architecture for both products, joined with
-# lipo, the cargo folders cached between releases, no tests but the one that
-# opens the built app (`cargo xtask smoke`).
-# The private working repository never runs this job (the `if` below).
+# Only the build runs here, no tests: `cargo xtask check` ran before the tag.
 #
-# Signing and notarization use these repository secrets when they are set
-# (all optional; without them the app is signed ad hoc):
+# It needs these repository secrets, and stops without them so it can never
+# replace notarized files with unsigned ones:
 #   MACOS_CERTIFICATE (base64 .p12), MACOS_CERTIFICATE_PASSWORD,
 #   SIGN_IDENTITY ("Developer ID Application: ..."),
 #   APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD (notarytool).
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
@@ -36,14 +30,19 @@ jobs:
   release:
     if: github.repository == 'aaryanporwal/fast-ios'
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 120
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
       CARGO_TERM_COLOR: always
       CARGO_INCREMENTAL: "0"
       HAS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE != '' }}
+      HAS_NOTARY: ${{ secrets.APPLE_ID != '' && secrets.APPLE_TEAM_ID != '' && secrets.APPLE_APP_PASSWORD != '' }}
     steps:
+      - name: Signing and notarization secrets are set
+        run: |
+          [ "$HAS_CERTIFICATE" = true ] && [ "$HAS_NOTARY" = true ] || { echo "Set the secrets listed at the top of release.yml first."; exit 1; }
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || github.ref }}
