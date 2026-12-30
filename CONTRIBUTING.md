@@ -44,7 +44,8 @@ the app: [docs/development.md](docs/development.md).
   changes to help pages, exit codes and JSON shapes.
 - New dependencies go in `[workspace.dependencies]` in the root
   `Cargo.toml` with an explicit version.
-- User-facing changes get a line in the next `docs/releases/<version>.md`.
+- A change users would notice gets one short line at the top of
+  [CHANGELOG.md](CHANGELOG.md), under `## Unreleased`.
 
 </details>
 

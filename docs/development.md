@@ -176,8 +176,8 @@ copies into the image.
 
 To release: set the version in `Cargo.toml` (`[workspace.package]`) and in
 both `plugins/*/.claude-plugin/plugin.json` (`cargo xtask check` fails until
-they match) and write `docs/releases/<version>.md`. On a Mac with the
-Developer ID certificate, and the `notarytool` login saved as `fast-ios`:
+they match) and name the `## Unreleased` section of `CHANGELOG.md` after it. On
+a Mac with the Developer ID certificate, and the `notarytool` login saved as `fast-ios`:
 
 ```bash
 export SIGN_IDENTITY="Developer ID Application: Aaryan Porwal (6CSQCJ5RT4)"
@@ -187,8 +187,8 @@ cargo xtask bundle && cargo xtask smoke && cargo xtask dmg
 
 Apple's check can take from under a minute to most of an hour. Then merge,
 push the tag `v<version>` and attach the zip and the DMG from `dist/` to its
-GitHub release. `.github/workflows/release.yml` does the same on GitHub, started
-by hand, once the repository secrets listed at the top of that file are set.
+GitHub release; `scripts/release-notes.sh <version>` prints its text.
+`.github/workflows/release.yml` does the same on GitHub, started by hand, once the repository secrets listed at the top of that file are set.
 
 `packaging/homebrew/fast-ios.rb` is the draft formula for the tap
 repository. It builds `fios-cli` and `fios-bar` with cargo on the user's Mac

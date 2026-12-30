@@ -13,11 +13,16 @@ bunx wrangler dev
 
 Local `wrangler dev` requests do **not** send events to production PostHog unless `POSTHOG_HOST` is explicitly overridden.
 
+<details>
+<summary><b>The app checker</b>: after changing the rules, run <code>cargo xtask wasm</code></summary>
+
 ## The app checker ("Try it on your app")
 
 `src/checker/fios.wasm` is `crates/fios-wasm`, the command's own app reading and rules, compiled to WebAssembly. It runs in the visitor's browser and uploads nothing. It is committed because the deploy has no Rust: after changing the rules or the app reading, run `cargo xtask wasm` (`cargo xtask check` fails until you do) and commit the result.
 
 The sample app is a link to VideoLAN's own VLC for iOS build. The "See VLC's result" button shows `src/checker/vlc.json`, read from that same build by `scripts/example.ts`; change the link and the file together.
+
+</details>
 
 ## Deploy
 
@@ -26,6 +31,9 @@ Cloudflare Workers Builds deploys `site/` automatically on every push to `main` 
 ```bash
 bun run build && CLOUDFLARE_ACCOUNT_ID=<account_id> bunx wrangler deploy
 ```
+
+<details>
+<summary><b>Per-post links</b>: add <code>?ref=x-fastios-1229</code> to see which post brought people</summary>
 
 ## Per-post `?ref=` attribution
 
@@ -39,6 +47,11 @@ Use plain query parameters on `https://fast.odinlabs.me/` — no redirects, shor
   - `curl` / `wget` requests to `/?ref=<ref>` (or `/install.sh?ref=<ref>`) receive `install.sh` directly, stamped with the validated `ref` and a fresh random `installId`.
   - On a fresh Mac install (when analytics is not opted out and `analytics.json` does not already exist), `install.sh` saves `installId`, `installRef`, and `installSource: "curl"` to `~/Library/Application Support/fast-ios/analytics.json`. Subsequent CLI, MCP, and menu-bar app events use that `installId` as their PostHog `distinct_id` and attach `install_ref` and `install_source`.
   - Client events (`dmg`, `brew_copy`, `curl_copy`) are sent via same-origin `navigator.sendBeacon` to `POST /t`; the DMG link stays a direct link to GitHub Releases.
+
+</details>
+
+<details>
+<summary><b>PostHog</b>: the events, the funnel and the SQL for a per-post table</summary>
 
 ## PostHog (EU) events
 
@@ -123,3 +136,5 @@ FROM site
 FULL OUTER JOIN mac_summary ON site.ref = mac_summary.ref
 ORDER BY installed_macs DESC, script_fetches DESC, views DESC
 ```
+
+</details>

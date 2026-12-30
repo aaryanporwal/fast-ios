@@ -30,12 +30,12 @@ Homebrew, the DMG and updates: [docs/install.md](docs/install.md).
 
 ## What you get
 
-- 🪶 **Light simulators.** fast-ios reads your app's `Info.plist`, entitlements and linked frameworks, and turns off every service it never touches (widgets, Siri, iCloud, Maps). Need one later? It comes back on in seconds. [How](docs/how-it-works.md)
-- ⚡ **3 s boots.** New simulators are copy-on-write clones of a pre-booted template, so they boot in about 3 s instead of 14–19 s. [Numbers](docs/benchmarks.md)
-- 📦 **Skip the compile.** Built apps are fingerprinted and stored once as APFS clones (no extra disk). An Expo agent that only touched JavaScript gets its app in 0.9 s instead of a 254 s build. [App cache](docs/app-cache.md)
-- 🛣️ **Lanes.** Many copies of one app in one simulator, about 37 MB each, with 0.09 s screenshots. [Lanes](docs/lanes.md)
-- 🤝 **Leases for parallel agents.** One shared pool of light simulators; each agent leases one and gives it back. [Agents](docs/agents.md)
-- 🤖 **Claude Code plugin and MCP server.** `--json` everywhere, and agents get `run`, `shot`, `lease` and `lane_*` as tools.
+- 🪶 **Light simulators.** Turns off the services your app never uses, such as Siri and widgets. Need one later? It comes back in seconds. [How](docs/how-it-works.md)
+- ⚡ **3 s boots.** New simulators start in about 3 s instead of 14–19 s. [Numbers](docs/benchmarks.md)
+- 📦 **Skip the compile.** Only changed JavaScript? An Expo app is ready in 0.9 s instead of a 254 s build. [App cache](docs/app-cache.md)
+- 🛣️ **Lanes.** Many copies of one app in one simulator, about 37 MB each. [Lanes](docs/lanes.md)
+- 🤝 **Leases for parallel agents.** Each agent borrows a light simulator and gives it back. [Agents](docs/agents.md)
+- 🤖 **Claude Code plugin and MCP server.** Agents run your app and see the screen.
 - 🐯 **Menu bar app.** One switch keeps every simulator light, with one-click updates.
 
 No workflow change: keep using Xcode, Expo, `simctl` or your agent.
@@ -55,11 +55,11 @@ Codex, `AGENTS.md`, leases and lanes: [docs/agents.md](docs/agents.md).
 
 ## Docs
 
-[Commands](docs/commands.md) · [Agents](docs/agents.md) · [Lanes](docs/lanes.md) · [How it works](docs/how-it-works.md) · [Benchmarks](docs/benchmarks.md) · [App cache](docs/app-cache.md) · [JSON output](docs/json-output.md) · [Install](docs/install.md) · [Uninstall](docs/uninstall.md) · [Development](docs/development.md) · [Architecture](docs/architecture.md)
+[Commands](docs/commands.md) · [Agents](docs/agents.md) · [Lanes](docs/lanes.md) · [How it works](docs/how-it-works.md) · [Benchmarks](docs/benchmarks.md) · [App cache](docs/app-cache.md) · [JSON output](docs/json-output.md) · [Install](docs/install.md) · [Uninstall](docs/uninstall.md) · [Development](docs/development.md) · [Architecture](docs/architecture.md) · [Changelog](CHANGELOG.md)
 
 ## Free and open source
 
-fast-ios is free and open source under [PolyForm Noncommercial 1.0.0](LICENSE); commercial use needs a license from [Aaryan Porwal](https://github.com/aaryanporwal). The app is signed and notarized by Apple, so it opens with no “Not Opened” warning, from the DMG or the one-line install.
+fast-ios is free and open source under [PolyForm Noncommercial 1.0.0](LICENSE); commercial use needs a license from [Aaryan Porwal](https://github.com/aaryanporwal). The app is signed and notarized by Apple.
 
 If fast-ios saves you time, ⭐ star the repo or [sponsor Aaryan on GitHub](https://github.com/sponsors/aaryanporwal).
 
