@@ -1,0 +1,61 @@
+# Changelog
+
+What changed for you, newest first. fast-ios is free and open source; update it
+from the menu bar or with `fast-ios update`.
+
+## Unreleased
+
+- `fast-ios fold <simulator> open` folds and unfolds an iPhone Duo simulator.
+- `shot` works on a Duo, and `shot --frame` puts the picture inside the phone's frame. Many older iPhones and every iPad have no frame to use.
+- The Update button now appears as soon as a new version is out.
+
+## 1.1.2 (2026-12-30)
+
+- The app and the DMG are signed and notarized by Apple, so macOS no longer blocks the first open.
+
+On 1.1.0? Run `fast-ios update` in Terminal: that version's menu bar panel crashes.
+
+## 1.1.1 (2026-12-29)
+
+- Fixed: the menu bar app no longer quits when you open its panel.
+- `shot --no-relaunch --tap "Continue"` taps through an open app, then takes the picture.
+- `shot --fresh`, `--clean-status-bar` and `--jpeg` make clean store screenshots.
+- `lease` says whether the simulator is light.
+- Anonymous usage data now includes how fast-ios was installed. [What is sent, and how to turn it off](https://github.com/aaryanporwal/fast-ios/blob/main/docs/privacy.md).
+
+## 1.1.0 (2026-12-16)
+
+- When memory is low, `run` and `lease` wait in line for up to 5 minutes instead of failing. `--wait-for-memory 0` brings back the instant answer.
+- `fast-ios status` and the menu bar show who holds each simulator and why others wait.
+- `--env staging` picks a simulator already signed in to staging; `lease --udid` asks for a specific one.
+- Mistyped commands get a "did you mean" tip.
+- Known problem: the menu bar panel crashes when it opens. Fixed in 1.1.1.
+
+## 1.0.2 (2026-12-07)
+
+- Update fast-ios with one click in the menu bar.
+- Delete simulators from the menu bar.
+- Leases show the name of the session that holds them.
+- Anonymous usage data, which you can turn off in Options or with `fast-ios analytics off`.
+- New license: PolyForm Noncommercial 1.0.0 instead of MIT. Commercial use needs a license.
+
+## 1.0.1 (2026-12-06)
+
+- Lanes: run several copies of your app in one simulator, about 37 MB each. Start with `fast-ios lane start`.
+- Every command shows how much memory you use and save.
+- An agent's leases end when the agent does, even after a crash.
+- Rewritten in Rust. Commands and settings stay the same.
+
+## 0.4.2 (2026-11-30)
+
+- `fast-ios on` makes running simulators light without a restart.
+- Fixed: simulators stay light after the Mac restarts.
+- A Claude Code plugin, with one-click setup in the menu bar app.
+
+## 0.4.1 (2026-11-19)
+
+- When memory is low, `run` and `lease` say so within seconds and list what is using it.
+
+## 0.4.0 (2026-11-18)
+
+- First public release: light iOS simulators from one command, a menu bar app, and tools for coding agents.
