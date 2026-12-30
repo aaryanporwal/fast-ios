@@ -97,8 +97,31 @@ fi
 mkdir -p "$app_dir"
 app="$app_dir/$APP_NAME"
 
-# Quit a running copy of the menu-bar app; it is reopened at the end.
-pkill -f "$app/Contents/MacOS/FastIOSBar" 2>/dev/null || true
+# The running copies of the menu-bar app at $app, one pid per line. Not pkill
+# or pgrep: on macOS they skip the programs that started them, and when the
+# update comes from the app's own Update button that is the app itself. It
+# then kept running the old version (up to 1.2.0).
+bar="$app/Contents/MacOS/FastIOSBar"
+running_bars() {
+  ps -axww -o pid= -o command= | BAR="$bar" awk '
+    { pid = $1; sub(/^[ \t]*[0-9]+[ \t]+/, "") }
+    index($0, ENVIRON["BAR"]) == 1 && substr($0, length(ENVIRON["BAR"]) + 1, 1) ~ /^ ?$/ { print pid }'
+}
+
+# Quits them and waits until they are gone: macOS opens no new copy while an
+# old one runs, it only brings the old one to the front.
+quit_bars() {
+  local pids pid i
+  pids=$(running_bars)
+  [ -n "$pids" ] || return 0
+  for pid in $pids; do kill "$pid" 2>/dev/null || true; done
+  for i in $(seq 1 50); do
+    [ -n "$(running_bars)" ] || return 0
+    [ "$i" != 30 ] || for pid in $(running_bars); do kill -9 "$pid" 2>/dev/null || true; done
+    sleep 0.1
+  done
+  return 1
+}
 
 # Never copy over files in place: a binary rewritten in place while a process
 # runs it is killed on its next launch (SIGKILL, exit 137) on Apple silicon.
@@ -107,6 +130,12 @@ staged="$app_dir/.fast-ios.app.new.$$"
 old="$app_dir/.fast-ios.app.old.$$"
 rm -rf "$staged" "$old"
 ditto "$work/$APP_NAME" "$staged"
+# Quit the menu-bar app only now that the new one is ready; it is opened again
+# at the end.
+if ! quit_bars; then
+  rm -rf "$staged"
+  die "the menu-bar app would not quit. Quit it yourself, then run this again."
+fi
 if [ -e "$app" ]; then mv "$app" "$old"; fi
 mv "$staged" "$app"
 rm -rf "$old"
@@ -278,8 +307,22 @@ fi
 
 # --- 6. Open the app (its setup starts on first launch) ------------------------
 if [ "${FASTIOS_OPEN:-1}" != "0" ]; then
-  open "$app"
-  say "done. Look for the tiger in your menu bar, at the top right of your screen."
+  # Right after the old copy quit, macOS can still refuse to open the new one.
+  opened=0
+  for _ in 1 2 3 4 5; do
+    if open "$app"; then
+      for _ in $(seq 1 20); do
+        if [ -n "$(running_bars)" ]; then opened=1; break 2; fi
+        sleep 0.25
+      done
+    fi
+    sleep 1
+  done
+  if [ "$opened" = 1 ]; then
+    say "done. Look for the tiger in your menu bar, at the top right of your screen."
+  else
+    say "installed, but the menu-bar app did not open. Open it yourself: $app"
+  fi
 else
   say "done."
 fi
