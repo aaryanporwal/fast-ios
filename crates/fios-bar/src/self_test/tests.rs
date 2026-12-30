@@ -1,0 +1,124 @@
+//! The app's windows without a screen: the real startup code, GPUI's test
+//! platform, a fake menu bar item and canned data.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use gpui::TestAppContext;
+
+use super::*;
+use crate::options::LaunchOptions;
+use crate::source::fixture::FixtureSource;
+
+/// Starts the app as `FastIOSBar <args>` does.
+fn start(cx: &mut TestAppContext, args: &[&str]) {
+    gpui_status_item::fake::install();
+    PLACES.with_borrow_mut(|places| *places = Some(Places::new()));
+    // The fixture answers from a thread of its own.
+    cx.executor().allow_parking();
+    let options = LaunchOptions::parse(std::iter::once("FastIOSBar").chain(args.iter().copied()));
+    let fixture = options.fixture.expect("tests run on canned data");
+    let source = Arc::new(FixtureSource::with_delay(fixture, Duration::ZERO));
+    cx.update(|cx| crate::app::start_with(options, source, cx));
+}
+
+/// Runs a script to its end, moving the test clock along.
+fn play(cx: &mut TestAppContext, script: impl AsyncFnOnce(&AsyncApp) -> Step + 'static) {
+    let result = Rc::new(RefCell::new(None));
+    let slot = result.clone();
+    cx.spawn(async move |cx| {
+        let outcome = script(&cx).await;
+        *slot.borrow_mut() = Some(outcome);
+    })
+    .detach();
+    while result.borrow().is_none() {
+        cx.executor().advance_clock(POLL);
+        cx.run_until_parked();
+        // Real time, for the fixture's thread.
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let outcome = result.borrow_mut().take();
+    if let Some(Err(e)) = outcome {
+        panic!("{e}");
+    }
+}
+
+/// The same clicks `cargo xtask smoke` makes in the built app. In 1.1.0 the
+/// first click on the tiger aborted.
+#[gpui::test]
+fn the_release_script(cx: &mut TestAppContext) {
+    start(cx, &["--self-test"]);
+    play(cx, async |cx| script(cx).await);
+}
+
+#[gpui::test]
+fn skip_for_now_opens_the_panel(cx: &mut TestAppContext) {
+    start(cx, &["--fixture", "first-launch"]);
+    play(cx, async |cx| {
+        click(cx, "skip-for-now", "the panel", |cx| status::panel_is_open(cx) && !onboarding::is_open(cx)).await
+    });
+}
+
+/// The last page points at the tiger; opening the panel takes the bubble
+/// away. This is the path that aborted in 1.1.0.
+#[gpui::test]
+fn the_hint_goes_when_the_panel_opens(cx: &mut TestAppContext) {
+    start(cx, &["--fixture", "finished"]);
+    play(cx, async |cx| {
+        until(cx, "the bubble", |cx| status::hint_is_shown(cx)).await?;
+        click_tiger(cx, "the panel", |cx| status::panel_is_open(cx) && !status::hint_is_shown(cx)).await
+    });
+}
+
+#[gpui::test]
+fn onboarding_opens_the_window(cx: &mut TestAppContext) {
+    start(cx, &["--fixture", "finished"]);
+    play(cx, async |cx| {
+        click(cx, "open-window", "the window", |cx| {
+            status::window_is_open(cx) && !status::panel_is_open(cx) && !onboarding::is_open(cx)
+        })
+        .await
+    });
+}
+
+#[gpui::test]
+fn escape_closes_the_panel(cx: &mut TestAppContext) {
+    start(cx, &["--fixture", "sample", "--open-menu"]);
+    play(cx, async |cx| {
+        until(cx, "the panel", |cx| status::panel_is_open(cx) && shows("options")).await?;
+        cx.update(|cx| press("escape", cx));
+        until(cx, "the panel to close", |cx| !status::panel_is_open(cx)).await
+    });
+}
+
+/// Every canned state opens under the tiger, closes, and opens in a window.
+#[gpui::test]
+fn every_fixture_opens_everywhere(cx: &mut TestAppContext) {
+    // One app per state: a test context holds one.
+    for fixture in Fixture::ALL {
+        let mut cx = cx.new_app();
+        start(&mut cx, &["--fixture", fixture.name()]);
+        play(&mut cx, async |cx| {
+            click_tiger(cx, "the panel", |cx| status::panel_is_open(cx) && shows("quit")).await?;
+            click_tiger(cx, "the panel to close", |cx| !status::panel_is_open(cx)).await?;
+            cx.update(status::show_window);
+            until(cx, "the window", |cx| status::window_is_open(cx) && shows("quit")).await
+        });
+    }
+}
+
+/// The functions other code calls while something is being updated: from
+/// inside the popup's own update, the strictest place there is.
+#[gpui::test]
+fn status_functions_are_safe_inside_an_update(cx: &mut TestAppContext) {
+    start(cx, &["--fixture", "sample"]);
+    for act in
+        [status::open_menu as fn(&mut App), status::show_window, status::open_anywhere, status::hide_hint, |cx| {
+            status::hold_open(cx, true)
+        }]
+    {
+        cx.update(|cx| status::inside_every_update(cx, act));
+        cx.run_until_parked();
+    }
+}

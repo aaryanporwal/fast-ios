@@ -22,9 +22,11 @@ use gpui_component::{Disableable as _, Icon, Sizable as _, h_flex, v_flex};
 use crate::app::Bar;
 use crate::assets::{IconName, symbols};
 use crate::bytes;
+use crate::events::{on_change, redraw_on_change};
 use crate::label::LabelMode;
 use crate::model::{ClaudeStatus, LoadState, Savings};
 use crate::quit_flow::{self, Choice};
+use crate::self_test::mark;
 use crate::sim_row;
 use crate::state::{BarModel, ClaudeConnect, DeleteAsk, HelperPhase, KeepLight, Updates};
 use crate::theme::{self, BarThemeExt as _, Palette, text};
@@ -62,19 +64,23 @@ impl PanelView {
     /// A panel for the popup (`in_window` false) or the normal window.
     pub fn new(in_window: bool, window: &mut Window, cx: &mut Context<'_, Self>) -> Self {
         let bar = Bar::get(cx);
+        let view = cx.weak_entity();
         let subscriptions = vec![
-            cx.observe(&bar.model, |this, model, cx| {
-                // Follow the keyboard selection.
-                if let Some(ix) = model.read(cx).selected.as_ref().and_then(|s| this.row_index.get(s)) {
-                    this.scroll.scroll_to_item(*ix);
-                }
-                cx.notify();
+            on_change(cx, &bar.model, move |model, cx| {
+                let selected = model.read(cx).selected.clone();
+                let _ = view.update(cx, |this, cx| {
+                    // Follow the keyboard selection.
+                    if let Some(ix) = selected.and_then(|s| this.row_index.get(&s)) {
+                        this.scroll.scroll_to_item(*ix);
+                    }
+                    cx.notify();
+                });
             }),
-            cx.observe(&bar.keep_light, |_, _, cx| cx.notify()),
-            cx.observe(&bar.claude, |_, _, cx| cx.notify()),
-            cx.observe(&bar.updates, |_, _, cx| cx.notify()),
-            cx.observe(&bar.prefs, |_, _, cx| cx.notify()),
-            cx.observe_window_appearance(window, |_, window, cx| {
+            redraw_on_change(cx, &bar.keep_light),
+            redraw_on_change(cx, &bar.claude),
+            redraw_on_change(cx, &bar.updates),
+            redraw_on_change(cx, &bar.prefs),
+            window.observe_window_appearance(|window, cx| {
                 if Bar::get(cx).options.appearance.is_none() {
                     theme::apply(cx, window.appearance(), None);
                 }
@@ -206,13 +212,15 @@ fn keep_light_row(p: &Palette, keep_light: &KeepLight, model: &BarModel, cx: &mu
     let control = if keep_light.is_working() {
         Spinner::new().small().into_any_element()
     } else {
-        Switch::new("keep-light")
-            .checked(on)
-            .color(p.accent)
-            .disabled(keep_light.conflict().is_some() || !keep_light.is_known())
-            .tooltip(if on { "Turn off: simulators become full" } else { "Turn on: simulators become light" })
-            .on_click(|&checked, _, cx| Bar::get(cx).set_helper(cx, checked))
-            .into_any_element()
+        mark(
+            "keep-light",
+            Switch::new("keep-light")
+                .checked(on)
+                .color(p.accent)
+                .disabled(keep_light.conflict().is_some() || !keep_light.is_known())
+                .tooltip(if on { "Turn off: simulators become full" } else { "Turn on: simulators become light" })
+                .on_click(|&checked, _, cx| Bar::get(cx).set_helper(cx, checked)),
+        )
     };
     let note = match (&keep_light.phase, keep_light.conflict()) {
         (HelperPhase::Failed { message, next_step }, _) => {
@@ -742,44 +750,51 @@ impl PanelView {
         // `gearshape` at the body size, as a borderless menu button draws it:
         // the SF Symbol's gear is about 12 pt across, which the Lucide cog
         // (drawn inside a 24-unit grid with a 2-unit margin) reaches at 14.
-        let options = Button::new("options")
-            .child(widgets::icon(IconName::Settings, px(GEAR_ICON_SIZE), p.text))
-            .ghost()
-            .small()
-            .tooltip("Options")
-            .dropdown_menu_with_anchor(gpui::Anchor::BottomLeft, move |menu, _, _| {
-                let mut menu = menu.label("Menu Bar Shows");
-                for m in LabelMode::ALL {
-                    menu = menu.item(PopupMenuItem::new(m.title()).checked(m == mode).on_click(move |_, _, cx| {
-                        let bar = Bar::get(cx);
-                        bar.prefs.update(cx, |prefs, cx| {
-                            prefs.update(|s| s.menu_bar_shows = m);
-                            cx.notify();
-                        });
-                    }));
-                }
-                menu = menu.separator().label("Claude Code").item(claude_menu_item(claude_working, claude_state));
-                let mut menu = menu.separator().label("Updates");
-                for item in update_menu_items(&menu_updates) {
-                    menu = menu.item(item);
-                }
-                menu.item(PopupMenuItem::new("Check Automatically").checked(auto_updates).on_click(move |_, _, cx| {
-                    let bar = Bar::get(cx);
-                    bar.prefs.update(cx, |prefs, cx| {
-                        prefs.update(|s| s.skip_update_checks = auto_updates);
-                        cx.notify();
-                    });
-                }))
-                .separator()
-                .item(
-                    // The same switch as onboarding and `fast-ios analytics on|off`.
-                    PopupMenuItem::new("Share Anonymous Usage Data").checked(share_usage).on_click(move |_, _, _| {
-                        if let Err(e) = fios_analytics::set_enabled(!share_usage) {
-                            tracing::warn!("could not save the usage data choice: {e}");
-                        }
-                    }),
-                )
-            });
+        let options = mark(
+            "options",
+            Button::new("options")
+                .child(widgets::icon(IconName::Settings, px(GEAR_ICON_SIZE), p.text))
+                .ghost()
+                .small()
+                .tooltip("Options")
+                .dropdown_menu_with_anchor(gpui::Anchor::BottomLeft, move |menu, _, _| {
+                    let mut menu = menu.label("Menu Bar Shows");
+                    for m in LabelMode::ALL {
+                        menu = menu.item(PopupMenuItem::new(m.title()).checked(m == mode).on_click(move |_, _, cx| {
+                            let bar = Bar::get(cx);
+                            bar.prefs.update(cx, |prefs, cx| {
+                                prefs.update(|s| s.menu_bar_shows = m);
+                                cx.notify();
+                            });
+                        }));
+                    }
+                    menu = menu.separator().label("Claude Code").item(claude_menu_item(claude_working, claude_state));
+                    let mut menu = menu.separator().label("Updates");
+                    for item in update_menu_items(&menu_updates) {
+                        menu = menu.item(item);
+                    }
+                    menu.item(PopupMenuItem::new("Check Automatically").checked(auto_updates).on_click(
+                        move |_, _, cx| {
+                            let bar = Bar::get(cx);
+                            bar.prefs.update(cx, |prefs, cx| {
+                                prefs.update(|s| s.skip_update_checks = auto_updates);
+                                cx.notify();
+                            });
+                        },
+                    ))
+                    .separator()
+                    .item(
+                        // The same switch as onboarding and `fast-ios analytics on|off`.
+                        PopupMenuItem::new("Share Anonymous Usage Data").checked(share_usage).on_click(
+                            move |_, _, _| {
+                                if let Err(e) = fios_analytics::set_enabled(!share_usage) {
+                                    tracing::warn!("could not save the usage data choice: {e}");
+                                }
+                            },
+                        ),
+                    )
+                }),
+        );
         // "Update to x.y.z" beside Quit, or the update's progress.
         let update_control = if let Some(note) = &updates.installing {
             Some(
@@ -814,14 +829,15 @@ impl PanelView {
             .children(set_caption)
             .child(div().flex_1())
             .children(update_control)
-            .child(
+            .child(mark(
+                "quit",
                 Button::new("quit")
                     .label("Quit")
                     .ghost()
                     .small()
                     .text_color(p.text_secondary)
                     .on_click(cx.listener(|this, _, _, cx| this.quit(cx))),
-            )
+            ))
             .into_any_element()
     }
 
@@ -845,28 +861,35 @@ impl PanelView {
                 h_flex()
                     .gap(px(6.))
                     .pt(px(2.))
-                    .child(Button::new("quit-cancel").label("Cancel").ghost().small().on_click(cx.listener(
-                        |this, _, _, cx| {
-                            this.asking_quit = false;
-                            quit_flow::answer(cx, Choice::Cancel);
-                            cx.notify();
-                        },
-                    )))
-                    .child(div().flex_1())
-                    .child(Button::new("quit-turn-off").label("Turn Off and Quit").outline().small().on_click(
-                        cx.listener(|this, _, _, cx| {
-                            this.quitting = true;
-                            quit_flow::answer(cx, Choice::TurnOff);
-                            cx.notify();
-                        }),
+                    .child(mark(
+                        "quit-cancel",
+                        Button::new("quit-cancel").label("Cancel").ghost().small().on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.asking_quit = false;
+                                quit_flow::answer(cx, Choice::Cancel);
+                                cx.notify();
+                            },
+                        )),
                     ))
-                    .child(
+                    .child(div().flex_1())
+                    .child(mark(
+                        "quit-turn-off",
+                        Button::new("quit-turn-off").label("Turn Off and Quit").outline().small().on_click(
+                            cx.listener(|this, _, _, cx| {
+                                this.quitting = true;
+                                quit_flow::answer(cx, Choice::TurnOff);
+                                cx.notify();
+                            }),
+                        ),
+                    ))
+                    .child(mark(
+                        "quit-keep",
                         Button::new("quit-keep")
                             .label("Quit and Keep Light")
                             .primary()
                             .small()
                             .on_click(|_, _, cx| quit_flow::answer(cx, Choice::KeepLight)),
-                    ),
+                    )),
             )
             .into_any_element()
     }

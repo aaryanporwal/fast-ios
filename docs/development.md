@@ -46,6 +46,22 @@ The unit tests set `FASTIOS_STATE_DIR` to a temp folder and use the fake Mac
 in `fios-fake`, so they never read or write your real fast-ios state and
 never start a simulator.
 
+### The menu bar app
+
+`crates/fios-bar/src/self_test.rs` clicks the tiger, goes through onboarding,
+uses the panel and quits. `cargo test` plays it without a screen on every
+`cargo xtask check` (macOS), and `cargo xtask smoke` plays it in the built
+app; the release workflow attaches nothing until that passes. When you add a
+button to a main path, wrap it in `mark("id", …)` and add a `click` to the
+script.
+
+GPUI aborts the app when code reads an entity that is being updated (the
+1.1.0 crash). So follow entities with `crate::events`, which runs the
+callback after the update; `clippy.toml` refuses `cx.observe`,
+`cx.subscribe` and the like, which run it inside.
+
+### The integration script
+
 `scripts/integration.sh` creates a new set of simulators and state folder,
 lets fast-ios create the only simulator in it, refuses to act on any UDID it
 did not create, and deletes everything at the end. It uses
@@ -126,6 +142,7 @@ pre-push hook) is the check that counts.
 cargo build --release               # target/release/fast-ios, the command alone (no menu bar app)
 cargo xtask bundle                  # target/bundle/fast-ios.app and dist/fast-ios-<version>.zip (universal)
 cargo xtask bundle --arch native    # this Mac's architecture only, faster
+cargo xtask smoke                   # open the bundled app, click through it, quit (takes the screen ~15 s)
 cargo xtask dmg                     # dist/fast-ios-<version>.dmg from the bundled app
 cargo xtask version                 # the version, from Cargo.toml [workspace.package]
 ```
@@ -161,8 +178,8 @@ To release: set the version in `Cargo.toml` (`[workspace.package]`) and in
 both `plugins/*/.claude-plugin/plugin.json` (`cargo xtask check` fails until
 they match), write `docs/releases/<version>.md`, then push the tag
 `v<version>`. `.github/workflows/release.yml` checks that the tag matches
-the version and the notes exist, runs `cargo xtask bundle` and `cargo xtask
-dmg`, and attaches the zip and the DMG to the release. It signs and
+the version and the notes exist, runs `cargo xtask bundle`, `cargo xtask
+dmg` and `cargo xtask smoke`, and attaches the zip and the DMG to the release. It signs and
 notarizes when the repository secrets listed at the top of that file are
 set.
 
