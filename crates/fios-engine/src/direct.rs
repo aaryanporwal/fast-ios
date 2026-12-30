@@ -333,6 +333,7 @@ impl ToolBackend for DirectBackend {
             tree_diff: false,
             no_relaunch: args.no_relaunch,
             tap: args.tap,
+            steps: args.steps,
             fresh: args.fresh,
             clean_status_bar: args.clean_status_bar,
             jpeg: args.jpeg,

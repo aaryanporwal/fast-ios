@@ -3,11 +3,13 @@
 What changed for you, newest first. fast-ios is free and open source; update it
 from the menu bar or with `fast-ios update`.
 
-## Unreleased
+## 1.2.0 (2026-12-30)
 
+- `shot --swipe up` swipes and `shot --hold "Brake for 2"` holds a finger down, on an element or a point. A hold also saves a picture taken while the finger is down.
 - `fast-ios fold <simulator> open` folds and unfolds an iPhone Duo simulator.
 - `shot` works on a Duo, and `shot --frame` puts the picture inside the phone's frame. Many older iPhones and every iPad have no frame to use.
 - The Update button now appears as soon as a new version is out.
+- Fixed: `shot --no-session` failed right after a normal `shot`.
 
 ## 1.1.2 (2026-12-30)
 

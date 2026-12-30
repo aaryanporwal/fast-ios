@@ -1174,6 +1174,13 @@
               "null"
             ]
           },
+          "steps" : {
+            "description" : "Taps, swipes and holds after `tap`, in order, such as \"swipe up\".",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "tap" : {
             "description" : "Labels or identifiers to tap, in order, before the screenshot.",
             "items" : {

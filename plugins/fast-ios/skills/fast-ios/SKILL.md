@@ -69,7 +69,7 @@ Use `run` or `lease` (below) instead when the task needs:
 - app extensions and widgets
 - the software keyboard (`lane type` does not need it)
 - Metal or video content (not captured in a lane screenshot)
-- gestures beyond a tap (swipes, long presses, pinches)
+- swipes and holds (`shot --swipe`, `--hold`, below), pinches
 - a separate Keychain or data container per copy (lanes share them)
 - app kinds not tested in a lane: Flutter, React Native, Unity, games
 
@@ -184,6 +184,11 @@ too. Check `taps` in the result: after a tap that failed, the rest are skipped.
 ```bash
 fast-ios shot --app path/to/.app --udid "$UDID" --no-relaunch --tap Continue --wait "Welcome" --max-width 400 --json
 ```
+
+`--swipe up` (or `"left on Photos"`, `"200,700 to 200,200"`) and `--hold
+"Brake for 2"` (or a point, `"200,700 for 2"`) go in the same way and run in
+the order written. A hold's entry in `steps` has a `screenshot` taken while
+the finger was down.
 
 For a clean picture (store page, README), add `--fresh` (removes the app and
 its data first), `--clean-status-bar` (9:41, full battery) and `--jpeg`.

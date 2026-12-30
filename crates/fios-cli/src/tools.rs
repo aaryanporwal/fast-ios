@@ -73,6 +73,7 @@ fn build() -> Vec<ToolSpec> {
         ("grant", Array),
         ("noRelaunch", Boolean),
         ("tap", Array),
+        ("steps", Array),
         ("fresh", Boolean),
         ("cleanStatusBar", Boolean),
         ("jpeg", Boolean),
@@ -287,6 +288,14 @@ pub fn arguments(tool: &ToolSpec, p: &crate::args::Parsed) -> Result<Map<String,
             }
         }
     }
+    if tool.name == "shot" {
+        let steps = p.shot_steps();
+        // Only taps: the older argument, and the older result.
+        if steps.iter().any(|(flag, _)| *flag != "--tap") {
+            out.remove("tap");
+            out.insert("steps".into(), steps.iter().map(|(flag, v)| crate::args::step_text(flag, v)).collect());
+        }
+    }
     for (key, value) in tool.positional.iter().zip(p.positional()) {
         out.insert((*key).to_string(), Value::String(value));
     }
@@ -344,6 +353,13 @@ mod tests {
         assert_eq!(
             Value::Object(arguments(shot, &p).unwrap()),
             serde_json::json!({"app": "A.app", "noTree": true, "timeout": 7})
+        );
+        let p = parsed("shot", &["--app", "A", "--tap", "Go", "--tap", "On"]);
+        assert_eq!(Value::Object(arguments(shot, &p).unwrap()), serde_json::json!({"app": "A", "tap": ["Go", "On"]}));
+        let p = parsed("shot", &["--app", "A", "--hold", "B for 2", "--tap", "Go", "--swipe", "up", "--hold=1,2"]);
+        assert_eq!(
+            Value::Object(arguments(shot, &p).unwrap()),
+            serde_json::json!({"app": "A", "steps": ["hold B for 2", "tap Go", "swipe up", "hold 1,2"]})
         );
         let p = parsed("shot", &["--timeout", "x"]);
         assert!(matches!(arguments(shot, &p), Err(FiosError::Usage(_))));

@@ -23,8 +23,13 @@ use fios_sim::displays::{self, Display};
 use fios_sim::{Log, disabled_store, learned, privacy, simctl, slimmer};
 
 use crate::output::{self, ShotResult, SimulatorRef, Timing, ms};
-use crate::shot_tree::Tap;
-use crate::{frame, settle, shot_image, shot_runner, shot_session, shot_tree, status_bar, tree_diff};
+use crate::shot_runner::Steps;
+use crate::shot_tree::{RunnerStep, Tap};
+use crate::steps::{Step, StepResult};
+use crate::{dirs, frame, settle, shot_image, shot_runner, shot_session, shot_tree, status_bar, tree_diff};
+
+/// How long to wait for a stable screen after the runner's steps.
+const SETTLE: Duration = Duration::from_secs(5);
 
 /// What one shot does.
 #[derive(Debug, Clone, PartialEq)]
@@ -57,9 +62,8 @@ pub struct Options {
     /// Leave a running app as it is instead of restarting it (one that is
     /// not running is still launched).
     pub no_relaunch: bool,
-    /// Labels or identifiers to tap, in order, before the wait and the
-    /// screenshot.
-    pub taps: Vec<String>,
+    /// Taps, swipes and holds, in order, before the wait and the screenshot.
+    pub steps: Vec<Step>,
     /// Remove the installed app and its data first.
     pub fresh: bool,
     /// 9:41, full battery and signal in the status bar for this shot.
@@ -87,7 +91,7 @@ impl Options {
             cache: AppCacheRequest::default(),
             tree_diff: false,
             no_relaunch: false,
-            taps: Vec::new(),
+            steps: Vec::new(),
             fresh: false,
             clean_status_bar: false,
             jpeg: false,
@@ -126,7 +130,10 @@ pub struct ShotInput {
     pub cache: CacheInput,
     pub tree_diff: bool,
     pub no_relaunch: bool,
+    /// Labels or identifiers to tap, before `steps`.
     pub tap: Vec<String>,
+    /// "tap …", "swipe …" and "hold …" (see [`crate::steps`]).
+    pub steps: Vec<String>,
     pub fresh: bool,
     pub clean_status_bar: bool,
     pub jpeg: bool,
@@ -144,7 +151,8 @@ pub fn options(a: &ShotInput) -> Result<Options, FiosError> {
     o.session = !a.no_session;
     o.tree_diff = a.tree_diff;
     o.no_relaunch = a.no_relaunch;
-    o.taps = a.tap.clone();
+    o.steps =
+        a.tap.iter().map(|t| Step::tap(t)).chain(a.steps.iter().map(|s| Step::parse(s))).collect::<Result<_, _>>()?;
     o.fresh = a.fresh;
     o.clean_status_bar = a.clean_status_bar;
     o.jpeg = a.jpeg;
@@ -176,15 +184,12 @@ pub fn options(a: &ShotInput) -> Result<Options, FiosError> {
     Ok(o)
 }
 
-/// Options that cannot go together. Taps go through the XCTest runner that
+/// Options that cannot go together. Steps go through the XCTest runner that
 /// also reads the tree.
 pub fn check(o: &Options) -> Result<(), FiosError> {
-    if o.taps.iter().any(|t| t.trim().is_empty()) {
-        return Err(FiosError::invalid("tap needs the label or identifier of an element."));
-    }
-    if !o.taps.is_empty() && !o.tree {
+    if !o.steps.is_empty() && !o.tree {
         return Err(FiosError::invalid(
-            "tap uses the runner that reads the accessibility tree, so it cannot go with noTree (--no-tree).",
+            "tap, swipe and hold use the runner that reads the accessibility tree, so they cannot go with noTree (--no-tree).",
         ));
     }
     if o.fresh && o.no_relaunch {
@@ -224,11 +229,11 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
     let start = Instant::now();
     let mut result: ShotResult<AppCacheSummary> = ShotResult::default();
     check(options)?;
-    if !options.taps.is_empty()
+    if !options.steps.is_empty()
         && let Some(set) = simctl::device_set()
     {
         return Err(FiosError::invalid(format!(
-            "tap cannot reach the custom device set {set}: xcodebuild, which taps, only sees the default set. Nothing was changed."
+            "tap, swipe and hold cannot reach the custom device set {set}: xcodebuild, which does them, only sees the default set. Nothing was changed."
         )));
     }
 
@@ -325,7 +330,19 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
     result.screenshot = png.to_string_lossy().into_owned();
 
     let mut root_size: Option<(f64, f64)> = None;
-    let tree = TreeRead { options, udid: &udid, bundle_id: &bundle_id, xctestrun: xctestrun.as_deref(), log };
+    let pictures = dirs::temp_dir().join(format!("fast-ios-holds-{}", shot_runner::new_uuid()));
+    let _pictures = shot_runner::RemoveOnDrop(pictures.clone());
+    if options.steps.iter().any(|s| matches!(s, Step::Hold { .. })) {
+        std::fs::create_dir_all(&pictures)?;
+    }
+    let tree = TreeRead {
+        options,
+        udid: &udid,
+        bundle_id: &bundle_id,
+        xctestrun: xctestrun.as_deref(),
+        pictures: &pictures,
+        log,
+    };
 
     if options.url.is_some() && xctestrun.is_none() {
         result.url_note = Some(output::URL_NOTE_NO_RUNNER.into());
@@ -339,8 +356,8 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
     let screen = async || if folds { displays::lit(&udid).await.map(Some) } else { Ok(None) };
     let mut photographed: Option<Display> = None;
     let captured: Result<(), FiosError> = async {
-        if xctestrun.is_some() && (options.wait_text.is_some() || options.url.is_some() || !options.taps.is_empty()) {
-            // The runner accepts the link prompt, taps and waits for the text, then
+        if xctestrun.is_some() && (options.wait_text.is_some() || options.url.is_some() || !options.steps.is_empty()) {
+            // The runner accepts the link prompt, does the steps and waits for the text, then
             // reads the tree; the screenshot follows once the screen settles.
             tree.read(&mut result, &mut root_size, options.wait_text.as_deref(), options.url.is_some()).await;
             let screen = screen().await?;
@@ -352,7 +369,7 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
                 settle::stable_screenshot(
                     &udid,
                     &png,
-                    Duration::from_secs(5),
+                    if options.wait_text.is_some() { SETTLE } else { SETTLE.min(options.timeout) },
                     3,
                     device_set.as_deref(),
                     display,
@@ -398,9 +415,12 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
         log(&format!("The status bar still shows 9:41 ({e}). To reset it: xcrun simctl status_bar {udid} clear"));
     }
     captured?;
-    // A tap that never ran (no runner, or it failed) is reported, not lost.
-    if result.taps.is_empty() {
-        result.taps = options.taps.iter().map(|t| not_run(t)).collect();
+    // A step that never ran (no runner, or it failed) is reported, not lost.
+    if result.taps.is_empty() && result.steps.is_empty() {
+        record_steps(&mut result, &options.steps, Vec::new());
+    }
+    if result.steps.iter().any(|s| s.screenshot.is_some()) {
+        timed!(result, "holdPictures", hold_pictures(&mut result.steps, &png, options))?;
     }
     let framed = if options.frame {
         let rect =
@@ -444,13 +464,55 @@ async fn add_frame(
     frame::add(png, device, photographed.or(only.as_ref())).await
 }
 
-fn not_run(target: &str) -> Tap {
-    Tap {
-        target: target.to_string(),
-        tapped: false,
-        place: None,
-        note: Some("the runner did not finish, so it is not known to have been tapped; see treeNote".into()),
+/// What the runner says about each of `steps`, into the result. `taps` lists
+/// the taps; `steps` lists everything once there is more than taps.
+fn record_steps(result: &mut ShotResult<AppCacheSummary>, steps: &[Step], outcomes: Vec<RunnerStep>) {
+    let unknown = || RunnerStep {
+        note: Some("the runner did not finish, so it is not known to have been done; see treeNote".into()),
+        ..Default::default()
+    };
+    let outcomes: Vec<RunnerStep> =
+        outcomes.into_iter().chain(std::iter::repeat_with(unknown)).take(steps.len()).collect();
+    result.taps = steps
+        .iter()
+        .zip(&outcomes)
+        .filter_map(|(step, o)| match step {
+            Step::Tap { target } => {
+                Some(Tap { target: target.clone(), tapped: o.done, place: o.place.clone(), note: o.note.clone() })
+            }
+            _ => None,
+        })
+        .collect();
+    if result.taps.len() < steps.len() {
+        result.steps = steps
+            .iter()
+            .zip(outcomes)
+            .map(|(step, o)| StepResult {
+                step: step.to_string(),
+                done: o.done,
+                place: o.place,
+                note: o.note,
+                screenshot: o.screenshot,
+            })
+            .collect();
     }
+}
+
+/// Moves the pictures of holds next to the screenshot, as
+/// `<screenshot>-hold-<step number>`, in its size and format.
+fn hold_pictures(steps: &mut [StepResult], png: &Path, options: &Options) -> Result<(), FiosError> {
+    let name = png.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    for (i, step) in steps.iter_mut().enumerate() {
+        let Some(from) = step.screenshot.take() else { continue };
+        let mut to = png.with_file_name(format!("{name}-hold-{}.png", i + 1));
+        std::fs::copy(&from, &to)?;
+        shot_image::finish(&to, options.max_width, options.scale)?;
+        if options.jpeg {
+            to = shot_image::to_jpeg(&to)?.0;
+        }
+        step.screenshot = Some(to.to_string_lossy().into_owned());
+    }
+    Ok(())
 }
 
 /// Reading the tree, once the runner is prepared.
@@ -459,6 +521,8 @@ struct TreeRead<'a> {
     udid: &'a str,
     bundle_id: &'a str,
     xctestrun: Option<&'a Path>,
+    /// Folder for the pictures of holds.
+    pictures: &'a Path,
     log: Log<'a>,
 }
 
@@ -472,7 +536,9 @@ impl TreeRead<'_> {
     ) {
         let Some(xctestrun) = self.xctestrun else { return };
         let (udid, bundle, timeout) = (self.udid, self.bundle_id, self.options.timeout);
-        let taps = &self.options.taps;
+        // The runner puts the pictures of holds here; they move next to the
+        // screenshot once it is taken.
+        let steps = Steps { steps: &self.options.steps, pictures: self.pictures };
         let out = if self.options.session {
             let started = timed!(result, "treeSession", shot_session::ensure(udid, xctestrun, self.log).await);
             match started {
@@ -481,17 +547,20 @@ impl TreeRead<'_> {
                     timed!(
                         result,
                         "tree",
-                        shot_session::read(udid, bundle, wait_text, accept_open_prompt, taps, timeout).await
+                        shot_session::read(udid, bundle, wait_text, accept_open_prompt, steps, timeout).await
                     )
                 }
                 Err(e) => Err(e),
             }
         } else {
             result.tree_session = Some("off".into());
+            // The one-off run starts the same runner app, which fails while a
+            // session has it open.
+            shot_session::stop_and_wait(udid, Duration::from_secs(10)).await;
             timed!(
                 result,
                 "tree",
-                shot_runner::read(udid, bundle, wait_text, accept_open_prompt, taps, timeout, xctestrun).await
+                shot_runner::read(udid, bundle, wait_text, accept_open_prompt, steps, timeout, xctestrun).await
             )
         };
         match out {
@@ -509,7 +578,7 @@ impl TreeRead<'_> {
                     result.wait_text_found = out.wait_text_found;
                 }
                 result.open_prompt_accepted = out.open_prompt_accepted;
-                result.taps = out.taps;
+                record_steps(result, &self.options.steps, out.steps);
                 if self.options.tree_diff {
                     result.tree_diff = tree_diff::diff_with_previous(udid, bundle, &out.root);
                 }

@@ -247,6 +247,9 @@ pub struct ShotArgs {
     /// Labels or identifiers to tap, in order, before the wait and the screenshot, such as ["Continue"]. Buttons of system alerts work too, such as "Allow". Each is waited for up to the wait timeout.
     #[serde(default)]
     pub tap: Vec<String>,
+    /// Taps, swipes and holds, in order, before the wait and the screenshot (after tap): "tap Continue", "swipe up", "swipe left on Photos", "swipe 200,700 to 200,200", "hold Brake for 2", "hold 200,700". Names are labels or identifiers; points are x,y in points, like the tree's frames. A hold lasts 1 s unless it says for how many seconds, and its result has a screenshot taken while the finger was down.
+    #[serde(default)]
+    pub steps: Vec<String>,
     /// Remove the installed app and its data first, for a first-run screen. Keychain items stay on the simulator.
     #[serde(default)]
     pub fresh: bool,

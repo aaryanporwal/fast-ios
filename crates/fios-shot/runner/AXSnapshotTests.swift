@@ -1,5 +1,47 @@
 import XCTest
 
+/// Photographs the screen while a press blocks the test's thread.
+final class HoldCamera {
+    private var shots: [(from: Double, to: Double, picture: XCUIScreenshot)] = []
+    private var over = false
+    private let lock = NSLock()
+    private let done = DispatchSemaphore(value: 0)
+    private let started = Date()
+
+    init() {
+        Thread.detachNewThread { [self] in
+            while !lock.withLock({ over }) {
+                let from = Date().timeIntervalSince(started)
+                let picture = XCUIScreen.main.screenshot()
+                lock.withLock { shots.append((from, Date().timeIntervalSince(started), picture)) }
+                usleep(100_000)
+            }
+            done.signal()
+        }
+    }
+
+    /// Call when a press of `seconds` has returned. Gives the newest picture
+    /// that was surely taken with the finger down. XCTest does not say when
+    /// that was, but it cannot have come down later than `seconds` before
+    /// now, nor gone up sooner than `seconds` after the start.
+    func finish(seconds: Double) -> XCUIScreenshot? {
+        let now = Date().timeIntervalSince(started)
+        lock.withLock { over = true }
+        done.wait()
+        return shots.last { $0.from >= now - seconds && $0.to <= seconds }?.picture
+    }
+
+    /// The picture as a PNG. In a landscape app its pixels lie sideways and
+    /// only its orientation says so, which a PNG cannot keep: draw it upright.
+    static func png(_ picture: XCUIScreenshot) -> Data {
+        let image = picture.image
+        if image.imageOrientation == .up { return picture.pngRepresentation }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = image.scale
+        return UIGraphicsImageRenderer(size: image.size, format: format).pngData { _ in image.draw(at: .zero) }
+    }
+}
+
 final class AXSnapshotTests: XCTestCase {
     /// One read, configured by environment variables, then the test ends.
     func testSnapshot() throws {
@@ -10,7 +52,8 @@ final class AXSnapshotTests: XCTestCase {
         let result = try Self.capture(bundleID: bundleID, waitText: env["FASTIOS_WAIT_TEXT"] ?? "",
                                       timeout: Double(env["FASTIOS_TIMEOUT"] ?? "") ?? 20,
                                       acceptOpen: env["FASTIOS_ACCEPT_OPEN"] == "1",
-                                      taps: (try? JSONDecoder().decode([String].self, from: Data((env["FASTIOS_TAPS"] ?? "[]").utf8))) ?? [])
+                                      steps: Self.steps(env["FASTIOS_STEPS"] ?? "[]"),
+                                      pictures: env["FASTIOS_PICTURES"] ?? "")
         try Self.write(result, to: out)
     }
 
@@ -42,7 +85,8 @@ final class AXSnapshotTests: XCTestCase {
                                               waitText: req["waitText"] as? String ?? "",
                                               timeout: req["timeout"] as? Double ?? 20,
                                               acceptOpen: req["acceptOpen"] as? Bool ?? false,
-                                              taps: req["taps"] as? [String] ?? [])
+                                              steps: req["steps"] as? [[String: Any]] ?? [],
+                                              pictures: req["pictures"] as? String ?? "")
                 } catch {
                     result = ["error": "\(error)"]
                 }
@@ -61,7 +105,8 @@ final class AXSnapshotTests: XCTestCase {
         _ = rename(temp, out)
     }
 
-    static func capture(bundleID: String, waitText: String, timeout: Double, acceptOpen: Bool, taps: [String]) throws -> [String: Any] {
+    static func capture(bundleID: String, waitText: String, timeout: Double, acceptOpen: Bool,
+                        steps: [[String: Any]], pictures: String) throws -> [String: Any] {
         let app = XCUIApplication(bundleIdentifier: bundleID)
         let started = Date()
         var result: [String: Any] = [:]
@@ -74,7 +119,7 @@ final class AXSnapshotTests: XCTestCase {
             result["openPromptAccepted"] = shown
         }
         if app.state != .runningForeground { app.activate() }
-        if !taps.isEmpty { result["taps"] = tapAll(taps, in: app, timeout: timeout) }
+        if !steps.isEmpty { result["steps"] = perform(steps, in: app, timeout: timeout, pictures: pictures) }
         if !waitText.isEmpty {
             let match = NSPredicate(format: "label CONTAINS %@ OR identifier == %@", waitText, waitText)
             let found = app.descendants(matching: .any).matching(match).firstMatch.waitForExistence(timeout: timeout)
@@ -87,29 +132,82 @@ final class AXSnapshotTests: XCTestCase {
         return result
     }
 
-    /// Taps each target in order, waiting up to `timeout` for each. Stops at
-    /// the first that cannot be tapped: the later ones belong to a screen
-    /// that never came.
-    static func tapAll(_ targets: [String], in app: XCUIApplication, timeout: Double) -> [[String: Any]] {
+    static func steps(_ json: String) -> [[String: Any]] {
+        (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [[String: Any]] ?? []
+    }
+
+    /// Does each step in order, waiting up to `timeout` for its element.
+    /// Stops at the first that cannot be done: the later ones belong to a
+    /// screen that never came.
+    static func perform(_ steps: [[String: Any]], in app: XCUIApplication, timeout: Double,
+                        pictures: String) -> [[String: Any]] {
         var out: [[String: Any]] = []
-        for target in targets {
-            if let last = out.last, last["tapped"] as? Bool == false {
-                out.append(["target": target, "tapped": false, "note": "skipped: an earlier tap failed"])
+        for (index, step) in steps.enumerated() {
+            if let last = out.last, last["done"] as? Bool == false {
+                out.append(["done": false, "note": "skipped: an earlier step failed"])
                 continue
             }
-            guard let (element, place) = find(target, in: app, timeout: timeout) else {
-                out.append(["target": target, "tapped": false,
-                            "note": "no element with this label or identifier appeared in \(Int(timeout)) s"])
+            var element: XCUIElement = app
+            var place = "app"
+            if let target = step["target"] as? String {
+                guard let found = find(target, in: app, timeout: timeout) else {
+                    out.append(["done": false,
+                                "note": "no element with this label or identifier appeared in \(Int(timeout)) s"])
+                    continue
+                }
+                (element, place) = found
+            }
+            let points = ["from", "to", "at"].compactMap { step[$0] as? [Double] }
+            let size = app.frame.size
+            if let off = points.first(where: { $0[0] > size.width || $0[1] > size.height }) {
+                out.append(["done": false, "note": "\(off[0]),\(off[1]) is outside the app, "
+                    + "which is \(size.width) by \(size.height) points"])
                 continue
             }
-            // tap() scrolls to an element that is in a scroll view but off screen.
-            element.tap()
-            out.append(["target": target, "tapped": true, "place": place])
+            var result: [String: Any] = ["done": true, "place": place]
+            switch step["kind"] as? String {
+            case "tap":
+                // tap() scrolls to an element that is in a scroll view but off screen.
+                element.tap()
+            case "swipe":
+                switch step["direction"] as? String {
+                case "up": element.swipeUp()
+                case "down": element.swipeDown()
+                case "left": element.swipeLeft()
+                default: element.swipeRight()
+                }
+            case "drag":
+                // A short press first is what XCTest needs to drag; too short to be a long press.
+                point(points[0], in: app).press(forDuration: 0.05, thenDragTo: point(points[1], in: app))
+            case "hold":
+                let seconds = step["seconds"] as? Double ?? 1
+                let path = pictures + "/\(index).png"
+                let camera = HoldCamera()
+                if let at = points.first {
+                    point(at, in: app).press(forDuration: seconds)
+                } else {
+                    element.press(forDuration: seconds)
+                }
+                if let picture = camera.finish(seconds: seconds),
+                   (try? HoldCamera.png(picture).write(to: URL(fileURLWithPath: path))) != nil {
+                    result["screenshot"] = path
+                } else {
+                    result["note"] = "no picture of the hold: it was too short to be sure of one, hold for longer, such as 2 s"
+                }
+            default:
+                result = ["done": false, "note": "this runner does not know the step"]
+            }
+            out.append(result)
         }
         return out
     }
 
-    /// The element to tap: a button of a system alert (a permission prompt)
+    /// A point of the app's screen, in points from its top left corner.
+    static func point(_ p: [Double], in app: XCUIApplication) -> XCUICoordinate {
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: p[0], dy: p[1]))
+    }
+
+    /// The element to touch: a button of a system alert (a permission prompt)
     /// first, since it covers the app; then the app's element with exactly
     /// this label or identifier; then one whose label contains it. One that
     /// can be hit now wins at once. The others get a short grace, so an

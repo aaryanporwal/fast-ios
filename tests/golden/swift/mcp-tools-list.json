@@ -3314,7 +3314,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "For a screenshot of an app in a lane, use lane_shot (about 0.1 s) and lane_tree; use shot on a whole simulator from run or lease. Read first: the accessibility tree works only for simulators in the default device set (xcodebuild cannot see a custom set, so with deviceSet the result has a screenshot and treeStatus \"unavailable\"). Visual proof of a UI change in one call: uses the given simulator, else a running light one, else starts a stopped iPhone light; installs the app only if the build changed; relaunches it (noRelaunch=true keeps a running app as it is); opens url (and taps Open on iOS's \"Open in …?\" prompt); taps each label or identifier in tap, system alerts included (check taps in the result); waits for the screen to settle (default at most 6 s; a spinner or other animation in under 1% of the screen is ignored, see screenStability) or for wait text; returns the PNG path, the accessibility tree as text (type, label, id, value, frame in points) and step timings. The tree takes 10 to 25 s (XCTest via xcodebuild); noTree=true skips it.",
+      "description": "For a screenshot of an app in a lane, use lane_shot (about 0.1 s) and lane_tree; use shot on a whole simulator from run or lease. Read first: the accessibility tree works only for simulators in the default device set (xcodebuild cannot see a custom set, so with deviceSet the result has a screenshot and treeStatus \"unavailable\"). Visual proof of a UI change in one call: uses the given simulator, else a running light one, else starts a stopped iPhone light; installs the app only if the build changed; relaunches it (noRelaunch=true keeps a running app as it is); opens url (and taps Open on iOS's \"Open in …?\" prompt); taps each label or identifier in tap, system alerts included (check taps in the result); swipes and holds a finger down as steps says (check steps); waits for the screen to settle (default at most 6 s; a spinner or other animation in under 1% of the screen is ignored, see screenStability) or for wait text; returns the PNG path, the accessibility tree as text (type, label, id, value, frame in points) and step timings. The tree takes 10 to 25 s (XCTest via xcodebuild); noTree=true skips it.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -3415,6 +3415,13 @@
           "jpeg": {
             "description": "Save a JPEG instead of a PNG.",
             "type": "boolean"
+          },
+          "steps": {
+            "description": "Taps, swipes and holds, in order, before the wait and the screenshot (after tap): \"tap Continue\", \"swipe up\", \"swipe left on Photos\", \"swipe 200,700 to 200,200\", \"hold Brake for 2\", \"hold 200,700\". Names are labels or identifiers; points are x,y in points, like the tree's frames. A hold lasts 1 s unless it says for how many seconds, and its result has a screenshot taken while the finger was down.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -3660,6 +3667,43 @@
             "description": "Only with frame: where the screen is in the picture, in pixels: x, y, width, height.",
             "items": {
               "type": "integer"
+            },
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "done": {
+                  "type": "boolean"
+                },
+                "note": {
+                  "description": "Why it was not done, or has no picture.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "description": "app, or system for a system alert's button.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "screenshot": {
+                  "description": "For a hold: the picture taken while the finger was down.",
+                  "type": "string"
+                },
+                "step": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "step",
+                "done"
+              ],
+              "type": "object"
             },
             "type": "array"
           }

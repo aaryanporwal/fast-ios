@@ -63,6 +63,7 @@ fn contract() -> BTreeMap<&'static str, Vec<&'static str>> {
                 "noTree",
                 "out",
                 "scale",
+                "steps",
                 "tap",
                 "timeout",
                 "udid",

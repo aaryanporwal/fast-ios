@@ -179,7 +179,7 @@ fn option_args(name: &str, c: &CommandSpec) -> Vec<Arg> {
     let tool = tools::named(name);
     let repeatable = |flag: &str| {
         tool.and_then(|t| t.arg(&tools::camel_case(&flag[2..]))) == Some(tools::ArgType::Array)
-            || matches!(flag, "--keep" | "--grant" | "--tap")
+            || matches!(flag, "--keep" | "--grant" | "--tap" | "--swipe" | "--hold")
     };
     let mut out: Vec<Arg> = Vec::new();
     let mut seen: Vec<String> = GLOBAL.iter().map(|g| g.to_string()).collect();
@@ -389,6 +389,21 @@ impl Parsed {
         }
     }
 
+    /// `shot`'s taps, swipes and holds as `(flag, value)`, in the order
+    /// written.
+    pub fn shot_steps(&self) -> Vec<(&'static str, String)> {
+        let mut out: Vec<(usize, &'static str, String)> = Vec::new();
+        for flag in ["--tap", "--swipe", "--hold", "--steps"] {
+            if self.has(flag)
+                && let Some(at) = self.m.indices_of(flag.trim_start_matches('-'))
+            {
+                out.extend(at.zip(self.values(flag)).map(|(i, v)| (i, flag, v)));
+            }
+        }
+        out.sort_by_key(|(i, ..)| *i);
+        out.into_iter().map(|(_, flag, v)| (flag, v)).collect()
+    }
+
     /// `flag` was given on the command line.
     pub fn has(&self, flag: &str) -> bool {
         let id = flag.trim_start_matches('-');
@@ -403,6 +418,14 @@ impl Parsed {
 
     pub fn first_positional(&self) -> Option<String> {
         self.positional().into_iter().next()
+    }
+}
+
+/// `--swipe up` as the step it is: `swipe up`. `--steps` has whole steps.
+pub fn step_text(flag: &str, value: &str) -> String {
+    match flag {
+        "--steps" => value.to_string(),
+        _ => format!("{} {value}", flag.trim_start_matches('-')),
     }
 }
 

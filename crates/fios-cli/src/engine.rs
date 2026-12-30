@@ -1144,7 +1144,7 @@ pub struct ShotOptions {
     pub wait: Option<String>,
     pub timeout_ms: Option<i64>,
     pub no_relaunch: bool,
-    pub taps: Vec<String>,
+    pub steps: Vec<fios_shot::steps::Step>,
     pub fresh: bool,
     pub clean_status_bar: bool,
     pub jpeg: bool,
@@ -1165,7 +1165,7 @@ impl ShotOptions {
         o.grant = self.grant.clone();
         o.cache = self.cache.engine();
         o.no_relaunch = self.no_relaunch;
-        o.taps = self.taps.clone();
+        o.steps = self.steps.clone();
         o.fresh = self.fresh;
         o.clean_status_bar = self.clean_status_bar;
         o.jpeg = self.jpeg;
