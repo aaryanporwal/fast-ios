@@ -256,7 +256,7 @@ async fn set_orientation(udid: &str, orientation: &str) -> Result<(), FiosError>
     let event = ORIENTATIONS.iter().find(|o| o.0 == orientation).map_or(orientation, |o| o.1);
     helper(udid, &["orient", event]).await?;
     let deadline = tokio::time::Instant::now() + ORIENTATION_TIMEOUT;
-    while read_orientation(udid).await? != orientation {
+    while read_orientation_once(udid).await? != orientation {
         if tokio::time::Instant::now() >= deadline {
             return Err(FiosError::simulator(format!("The simulator did not turn to {orientation}.")));
         }
@@ -265,7 +265,14 @@ async fn set_orientation(udid: &str, orientation: &str) -> Result<(), FiosError>
     Ok(())
 }
 
+/// The orientation, read twice: after a turn, devicectl's first answer is
+/// still the one before it (10 of 10 turns, Xcode 27.3).
 async fn read_orientation(udid: &str) -> Result<String, FiosError> {
+    read_orientation_once(udid).await?;
+    read_orientation_once(udid).await
+}
+
+async fn read_orientation_once(udid: &str) -> Result<String, FiosError> {
     let cmd = Cmd::new("/usr/bin/xcrun")
         .args(["devicectl", "device", "orientation", "get", "-d", udid, "-q", "-j", "-"])
         .timeout(HELPER_TIMEOUT);
@@ -451,6 +458,20 @@ mod tests {
         });
         sim.run(set_angle("U1", 180.0)).await.unwrap();
         assert_eq!(*set.lock().unwrap(), ["180", "0", "180"]);
+    }
+
+    /// devicectl answers with the turn before the last one the first time.
+    #[tokio::test]
+    async fn a_stale_first_orientation_is_not_believed() {
+        let sim = FakeSim::new();
+        let reads = Arc::new(Mutex::new(0));
+        sim.on_program("/usr/bin/xcrun", move |_| {
+            let mut n = reads.lock().unwrap();
+            *n += 1;
+            let raw = if *n == 1 { "portrait" } else { "landscapeLeft" };
+            (0, serde_json::json!({"result": {"deviceOrientationNonFlat": raw}}).to_string())
+        });
+        assert_eq!(sim.run(read_orientation("U1")).await.unwrap(), "landscape-left");
     }
 
     #[tokio::test]
