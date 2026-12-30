@@ -439,7 +439,9 @@ fast-ios shot --app MyApp.app --udid "$UDID" --no-relaunch --tap "Continue" --wa
    **The whole phone.** `--frame` puts the picture inside the device's frame,
    with rounded corners and the Dynamic Island or punch hole, on a
    transparent background (white with `--jpeg`). An iPhone Duo gets the frame
-   of the closed or the open phone. Nothing opens on screen: the frame is the
+   of the closed or the open phone. It needs a device whose frame Xcode has in
+   one piece, such as iPhone Duo and iPhone 18 Pro, not iPhone 14, iPhone 17e
+   or an iPad; for those it says so before anything is installed. Nothing opens on screen: the frame is the
    art that comes with Xcode. To find a tree frame in such a picture, multiply
    it by `pixelsPerPoint` and add the first two numbers of `screenRect`.
 3. **Wait.** `--wait <seconds>` is the timeout (default 6 s) for the screen

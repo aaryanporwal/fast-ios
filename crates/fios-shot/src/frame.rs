@@ -23,6 +23,9 @@ use crate::png_io::{self, Bitmap};
 const CHROME_FOLDER: &str = "/Library/Developer/DeviceKit/Chrome";
 const RASTER_SOURCE: &str = include_str!("../helpers/raster.m");
 
+/// Alpha from which art counts as solid rather than shadow.
+const SOLID: u8 = 200;
+
 /// Where the screen is in the framed picture: x, y, width and height in pixels.
 pub type Rect = [u32; 4];
 
@@ -68,6 +71,9 @@ struct Button {
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 struct Offsets {
     normal: Point,
+    /// Where Device Hub moves it under the pointer: further out.
+    #[serde(default)]
+    rollover: Option<Point>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -76,15 +82,47 @@ struct Point {
     y: f64,
 }
 
+/// The frame of one screen.
+struct Art {
+    /// The folder with the PDFs.
+    resources: PathBuf,
+    chrome: Chrome,
+}
+
+/// Whether Xcode has a frame for `device`: asked before the app is
+/// installed and photographed for nothing.
+pub async fn check(device: &SimDevice) -> Result<(), FiosError> {
+    load(device, None).await.map(|_| ())
+}
+
+async fn load(device: &SimDevice, display: Option<&Display>) -> Result<Art, FiosError> {
+    let folder = chrome_folder(device, display).await?;
+    let resources = folder.join("Contents/Resources");
+    let unreadable = |e: String| FiosError::internal(format!("Cannot read Xcode's frame {}: {e}", folder.display()));
+    let json = std::fs::read(resources.join("chrome.json")).map_err(|e| unreadable(e.to_string()))?;
+    let json: Value = serde_json::from_slice(&json).map_err(|e| unreadable(e.to_string()))?;
+    // Older devices' frames come in nine pieces instead of one picture.
+    if json.pointer("/images/composite").is_none() {
+        return Err(no_frame(device));
+    }
+    let chrome = serde_json::from_value(json).map_err(|e| unreadable(e.to_string()))?;
+    Ok(Art { resources, chrome })
+}
+
+fn no_frame(device: &SimDevice) -> FiosError {
+    // A leased simulator has a name of its own, so say the model.
+    let model = device.device_type_identifier.as_deref().and_then(|t| t.rsplit('.').next());
+    FiosError::simulator(format!(
+        "Xcode has no one-piece frame for {}, and fast-ios can use only those. iPhone Duo and iPhone 18 Pro have one. Leave out --frame, or use another simulator.",
+        model.map_or_else(|| device.name.clone(), |m| m.replace('-', " "))
+    ))
+}
+
 /// Puts the screenshot at `png`, taken with `--mask=alpha`, inside the
 /// frame of `device`. `display` is the screen photographed, None when
 /// devicectl could not be asked. Returns where the screen is in the result.
 pub async fn add(png: &Path, device: &SimDevice, display: Option<&Display>) -> Result<Rect, FiosError> {
-    let chrome = chrome_folder(device, display).await?;
-    let resources = chrome.join("Contents/Resources");
-    let unreadable = |e: String| FiosError::internal(format!("Cannot read Xcode's frame {}: {e}", chrome.display()));
-    let json = std::fs::read(resources.join("chrome.json")).map_err(|e| unreadable(e.to_string()))?;
-    let art: Chrome = serde_json::from_slice(&json).map_err(|e| unreadable(e.to_string()))?;
+    let Art { resources, chrome: art } = load(device, display).await?;
     let bad_png = || FiosError::internal(format!("Cannot read the screenshot {}.", png.display()));
     let shot = png_io::decode(&std::fs::read(png)?).ok_or_else(bad_png)?;
     let turn = display.and_then(|d| d.turned).unwrap_or(if shot.width > shot.height { 270 } else { 0 });
@@ -124,10 +162,10 @@ fn compose(screen: &Bitmap, composite: &Bitmap, art: &Chrome, buttons: &[Bitmap]
     // Buttons can stick out of the composite.
     let margin = buttons.iter().map(|b| b.width.max(b.height)).max().unwrap_or(0);
     let mut canvas = Bitmap::clear(composite.width + 2 * margin, composite.height + 2 * margin);
-    let place = |b: &Button, image: &Bitmap| {
+    let place = |b: &Button, offset: Point, image: &Bitmap| {
         let (w, h) = (composite.width as f64, composite.height as f64);
         let (bw, bh) = (image.width as f64, image.height as f64);
-        let (x, y) = (b.offsets.normal.x * scale, b.offsets.normal.y * scale);
+        let (x, y) = (offset.x * scale, offset.y * scale);
         // Along its edge the offset is where the button starts; across it,
         // where its middle is.
         let along = |offset: f64, edge: f64, size: f64| {
@@ -141,9 +179,24 @@ fn compose(screen: &Bitmap, composite: &Bitmap, art: &Chrome, buttons: &[Bitmap]
         };
         (left.round() as i64 + margin as i64, top.round() as i64 + margin as i64)
     };
+    // The open Duo's buttons are flush with the frame until the pointer is
+    // on them, so only their shadow would show. Theirs go where they show.
+    let edge = composite.drawn(SOLID);
+    let hidden = |image: &Bitmap, (x, y): (i64, i64)| {
+        let [bx, by, bw, bh] = image.drawn(SOLID).map(i64::from);
+        let [ex, ey, ew, eh] = edge.map(|v| v as i64);
+        let (x, y) = (x - margin as i64 + bx, y - margin as i64 + by);
+        x >= ex && y >= ey && x + bw <= ex + ew && y + bh <= ey + eh
+    };
     let draw = |canvas: &mut Bitmap, on_top: bool| {
         for (b, image) in art.inputs.iter().zip(buttons).filter(|(b, _)| b.on_top == on_top) {
-            let (x, y) = place(b, image);
+            let (mut x, mut y) = place(b, b.offsets.normal, image);
+            if let Some(out) = b.offsets.rollover
+                && !on_top
+                && hidden(image, (x, y))
+            {
+                (x, y) = place(b, out, image);
+            }
             canvas.draw(image, x, y);
         }
     };
@@ -156,7 +209,7 @@ fn compose(screen: &Bitmap, composite: &Bitmap, art: &Chrome, buttons: &[Bitmap]
     canvas.draw(screen, x, y);
     draw(&mut canvas, true);
 
-    let [left, top, width, height] = canvas.drawn();
+    let [left, top, width, height] = canvas.drawn(1);
     let rect = [(x - left as i64).max(0) as u32, (y - top as i64).max(0) as u32, screen.width, screen.height];
     (canvas.cut([left, top, width, height]), rect)
 }
@@ -231,7 +284,7 @@ async fn rasterize(folder: &Path, pdfs: &[PathBuf], scale: f64) -> Result<Vec<Bi
 
 /// The folder of the frame that belongs to the screen photographed.
 async fn chrome_folder(device: &SimDevice, display: Option<&Display>) -> Result<PathBuf, FiosError> {
-    let none = || FiosError::simulator(format!("Xcode has no frame for {}. Leave out --frame.", device.name));
+    let none = || no_frame(device);
     let identifier = device.device_type_identifier.as_deref().ok_or_else(none)?;
     let listed: Value =
         serde_json::from_slice(&simctl::simctl(["list", "devicetypes", "-j"]).await?.stdout).unwrap_or_default();

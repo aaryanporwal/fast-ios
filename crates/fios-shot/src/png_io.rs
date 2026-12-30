@@ -55,11 +55,11 @@ impl Bitmap {
         }
     }
 
-    /// The part of this RGBA image that is not transparent: x, y, width, height.
-    pub fn drawn(&self) -> [u32; 4] {
+    /// The part of this RGBA image with at least this alpha: x, y, width, height.
+    pub fn drawn(&self, alpha: u8) -> [u32; 4] {
         let (mut left, mut top, mut right, mut bottom) = (self.width, self.height, 0, 0);
         for (i, px) in self.data.as_chunks::<4>().0.iter().enumerate() {
-            if px[3] > 0 {
+            if px[3] >= alpha {
                 let (x, y) = (i as u32 % self.width, i as u32 / self.width);
                 (left, top) = (left.min(x), top.min(y));
                 (right, bottom) = (right.max(x + 1), bottom.max(y + 1));

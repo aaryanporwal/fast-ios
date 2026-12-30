@@ -59,6 +59,16 @@ fn the_screen_sits_in_the_frame_and_buttons_stick_out_behind_it() {
 }
 
 #[test]
+fn a_button_flush_with_the_frame_moves_out_until_it_shows() {
+    // The open Duo's: 0 pt out at rest, 1 pt with the pointer on it.
+    let mut art = art();
+    art.inputs.truncate(1);
+    art.inputs[0].offsets = Offsets { normal: Point { x: 10.0, y: 1.0 }, rollover: Some(Point { x: 10.0, y: 0.0 }) };
+    let picture = compose(&filled(40, 60, BLUE), &filled(50, 68, GREY), &art, &[filled(12, 4, RED)], 2.0).0;
+    assert_eq!((picture.height, at(&picture, 20, 0)), (70, RED));
+}
+
+#[test]
 fn turning_moves_pixels_and_the_screens_place_together() {
     // An open Duo held upright: its picture lies 90° clockwise.
     let upright = framed(&filled(40, 60, BLUE));

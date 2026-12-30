@@ -256,6 +256,9 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
     result.simulator = Some(SimulatorRef::from(&device));
     result.simulator_source = source.into();
     let udid = device.udid.clone();
+    if options.frame {
+        frame::check(&device).await?;
+    }
 
     result.installed = timed!(
         result,
