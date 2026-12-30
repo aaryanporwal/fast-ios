@@ -1,6 +1,6 @@
 #!/bin/bash
-# Runs `cargo xtask check` before every push, so broken code never reaches
-# GitHub. Turn it on once per clone:
+# Before every push: checks that commits credit only people, then runs
+# `cargo xtask check`, so broken code never reaches GitHub. Turn it on once per clone:
 #   git config core.hooksPath .githooks
 # Skip it once (for a docs-only push, say) with: git push --no-verify
 cd "$(git rev-parse --show-toplevel)" || exit 1
@@ -8,4 +8,19 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
 # set. Tests that run `git init` in a temp folder would then act on this
 # repository instead, and could make it bare. Clear them first.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX
+
+# Only people are credited in this repository: stop commits whose author,
+# committer or co-author is a coding tool's or a bot's address.
+zero=0000000000000000000000000000000000000000
+while read -r _ sha _ _; do
+  [ "$sha" = "$zero" ] && continue # deleting a branch
+  bad=$(git log "$sha" --not --remotes --format='%h %ae%n%h %ce%n%h %(trailers:key=Co-authored-by,separator=%x2C)' |
+    grep -iE 'agent@|\[bot\]|noreply@' | grep -viE ' noreply@github\.com$' | sort -u)
+  if [ -n "$bad" ]; then
+    printf 'pre-push: these commits credit a tool, not a person:\n%s\n' "$bad" >&2
+    echo 'Fix the author or remove the Co-authored-by line, then push again.' >&2
+    exit 1
+  fi
+done
+
 exec cargo xtask check
