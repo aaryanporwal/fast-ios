@@ -23,8 +23,8 @@ pub const HELPER_SOURCE: &str = include_str!("../helpers/fold.m");
 const HELPER_TIMEOUT: Duration = Duration::from_secs(20);
 /// Closed and open each have their own screen: how long it may take to light.
 const SCREEN_TIMEOUT: Duration = Duration::from_secs(30);
-/// A close that works takes about 2 s; after this long it is stuck (see
-/// [`close_again`]).
+/// A fold that works takes about 2 s; after this long it is stuck (see
+/// [`close_again`] and [`open_again`]).
 const STUCK_AFTER: Duration = Duration::from_secs(6);
 /// At an angle in between, either screen may be right, so this only gives a
 /// change of screen time to start.
@@ -191,12 +191,12 @@ async fn set_angle(udid: &str, angle: f64) -> Result<(), FiosError> {
         }
     };
     let there = |now: Option<&'static str>| now == Some(screen);
-    let lit = if screen == "outer" {
-        wait_for_screen(udid, STUCK_AFTER, there).await? || {
+    let lit = wait_for_screen(udid, STUCK_AFTER, there).await? || {
+        if screen == "outer" {
             close_again(udid).await?;
-            wait_for_screen(udid, SCREEN_TIMEOUT, there).await?
+        } else {
+            open_again(udid).await?;
         }
-    } else {
         wait_for_screen(udid, SCREEN_TIMEOUT, there).await?
     };
     if lit {
@@ -218,6 +218,15 @@ async fn close_again(udid: &str) -> Result<(), FiosError> {
     set_orientation(udid, sideways).await?;
     set_orientation(udid, &held).await?;
     helper(udid, &["set", "0"]).await?;
+    Ok(())
+}
+
+/// Right after a start the first open can leave the outer screen lit. Closing
+/// the hinge and opening it again lights the inner one (seen once).
+async fn open_again(udid: &str) -> Result<(), FiosError> {
+    helper(udid, &["set", "0"]).await?;
+    wait_for_screen(udid, STUCK_AFTER, |now| now == Some("outer")).await?;
+    helper(udid, &["set", "180"]).await?;
     Ok(())
 }
 
@@ -423,6 +432,25 @@ mod tests {
         // The hinge already reads 0°, so only the lit screen gives it away.
         sim.run(reset("U1")).await.unwrap();
         assert_eq!(*state.lock().unwrap(), (0.0, "portrait".to_string(), true));
+    }
+
+    /// Right after a start: the first open is ignored, the second works.
+    #[tokio::test(start_paused = true)]
+    async fn an_open_that_gets_stuck_is_done_again() {
+        let sim = FakeSim::new();
+        let set = Arc::new(Mutex::new(Vec::<String>::new()));
+        let hinge = set.clone();
+        sim.on(&["spawn"], move |args| {
+            hinge.lock().unwrap().push(args[4].clone());
+            (0, format!("{:.1}\n", args[4].parse::<f64>().unwrap()))
+        });
+        let seen = set.clone();
+        sim.on_program("/usr/bin/xcrun", move |_| {
+            let inner = seen.lock().unwrap().iter().filter(|a| *a == "180").count() == 2;
+            (0, duo(!inner, inner))
+        });
+        sim.run(set_angle("U1", 180.0)).await.unwrap();
+        assert_eq!(*set.lock().unwrap(), ["180", "0", "180"]);
     }
 
     #[tokio::test]
