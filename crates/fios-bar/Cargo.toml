@@ -46,6 +46,19 @@ gpui-status-item = { workspace = true, features = ["gpui", "login-item"] }
 fios-sparkle.workspace = true
 png.workspace = true
 
+# Asks macOS to allow notifications (src/update_notice.rs). GPUI, which posts
+# them, uses the same versions.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+objc2 = "0.6.3"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSBundle", "NSError", "NSString"] }
+objc2-user-notifications = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "bitflags",
+    "block2",
+    "UNUserNotificationCenter",
+] }
+
 [dev-dependencies]
 tempfile.workspace = true
 # Draws the hand-made symbol SVGs in tests, with the renderer GPUI uses.

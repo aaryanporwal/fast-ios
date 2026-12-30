@@ -27,6 +27,10 @@ pub struct Settings {
     pub quit_explained: bool,
     /// The person turned off Options > Check for Updates Automatically.
     pub skip_update_checks: bool,
+    /// The person turned off Options > Notify Me About New Versions.
+    pub skip_update_notices: bool,
+    /// The newest version a notification has told about (or the panel showed).
+    pub announced_version: Option<String>,
 }
 
 /// The fast-ios state folder: `FASTIOS_STATE_DIR`, else

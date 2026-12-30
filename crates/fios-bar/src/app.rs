@@ -23,7 +23,7 @@ use crate::source::fixture::FixtureSource;
 use crate::source::{ActionId, BarAction, BarEvent, BarSource, ProfileChoice, channel};
 use crate::sparkle::{self, Sparkle};
 use crate::state::{Banner, BarModel, ClaudeConnect, KeepLight, Prefs, Updates};
-use crate::{assets, onboarding, self_test, status, theme};
+use crate::{assets, onboarding, self_test, status, theme, update_notice};
 
 /// The Mac check's rows, for the onboarding.
 #[derive(Debug, Clone, Default)]
@@ -50,6 +50,8 @@ pub struct Bar {
     source: Arc<dyn BarSource>,
     /// Sparkle, when this copy of the app has it.
     sparkle: Option<Rc<Sparkle>>,
+    /// Asking macOS to allow notifications, or it said no.
+    pub(crate) notices_held: Rc<Cell<bool>>,
     next_id: Rc<Cell<u64>>,
     quitting: Rc<Cell<bool>>,
 }
@@ -399,6 +401,9 @@ fn dispatch(bar: &Bar, event: BarEvent, cx: &mut App) {
             cx.notify();
         });
     }
+    if matches!(event, BarEvent::Update(_)) {
+        update_notice::announce(cx);
+    }
     if let BarEvent::Relaunch(app) = event {
         relaunch(bar, &app, cx);
     }
@@ -557,6 +562,7 @@ pub(crate) fn start_with(options: LaunchOptions, source: Arc<dyn BarSource>, cx:
         options: Rc::new(options.clone()),
         source: source.clone(),
         sparkle,
+        notices_held: Rc::default(),
         next_id: Rc::new(Cell::new(0)),
         quitting: Rc::default(),
     };
@@ -579,6 +585,7 @@ pub(crate) fn start_with(options: LaunchOptions, source: Arc<dyn BarSource>, cx:
     }
 
     status::init(cx);
+    update_notice::init(cx);
 
     let onboarding_done = bar.prefs.read(cx).settings.onboarding_done;
     // Nothing is recorded before the first-launch choice (onboarding has

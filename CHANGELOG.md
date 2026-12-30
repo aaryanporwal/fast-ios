@@ -3,6 +3,10 @@
 What changed for you, newest first. fast-ios is free and open source; update it
 from the menu bar or with `fast-ios update`.
 
+## Unreleased
+
+- The menu bar app sends one Mac notification when a new version is out. Click it to open the panel and update. To turn it off: Options > Notify Me About New Versions.
+
 ## 1.3.0 (2026-12-30)
 
 - Fixed: clicking Update in the menu bar installed the new version but kept the old app running. This also fixes the button in the versions you already have.
