@@ -7,6 +7,7 @@ from the menu bar or with `fast-ios update`.
 
 - `fast-ios fold <simulator> open` folds and unfolds an iPhone Duo simulator.
 - `shot` works on a Duo, and `shot --frame` puts the picture inside the phone's frame. Many older iPhones and every iPad have no frame to use.
+- The Update button now appears as soon as a new version is out.
 
 ## 1.1.2 (2026-12-30)
 
