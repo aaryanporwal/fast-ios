@@ -96,8 +96,9 @@ pub fn result_lines(r: &Value, custom_set: bool) -> Vec<String> {
         ),
         _ => "screen still changing when the wait ended; the picture may be mid-change".to_string(),
     };
+    let screen = opt_s(r, "screen").map(|side| format!("{side} screen, ")).unwrap_or_default();
     let mut out = vec![format!(
-        "Screenshot: {} ({settle}; {}×{} px, {} KB)",
+        "Screenshot: {} ({screen}{settle}; {}×{} px, {} KB)",
         s(r, "screenshot"),
         int(r, "screenshotWidth"),
         int(r, "screenshotHeight"),
@@ -171,6 +172,8 @@ mod tests {
             ]
         );
         let mut r = r;
+        r["screen"] = "inner".into();
+        assert!(result_lines(&r, false)[0].starts_with("Screenshot: /tmp/a.png (inner screen, screen settled;"));
         r["taps"] = serde_json::json!([
             {"target": "Allow", "tapped": true, "place": "system"},
             {"target": "Continue", "tapped": true, "place": "app"},

@@ -637,6 +637,12 @@ pub fn shot() -> Value {
                     &["target", "tapped"],
                 )),
             ),
+            (
+                "screen",
+                string_d(
+                    "Only on a simulator that folds (iPhone Duo): the screen photographed, outer (closed) or inner (open).",
+                ),
+            ),
             ("screenshot", string_d("Path of the PNG, or of the JPEG with jpeg.")),
             ("screenshotBytes", integer()),
             ("screenshotWidth", integer()),

@@ -80,11 +80,11 @@
 //! if url.is_some() && xctestrun.is_none() { url_note = output::URL_NOTE_NO_RUNNER }
 //! if xctestrun.is_some() && (wait_text.is_some() || url.is_some()) {
 //!     read_tree(wait_text, url.is_some());
-//!     result.apply(&settle::stable_screenshot(udid, &png, 5 s, 3, device_set)?); // "stableScreen"
+//!     result.apply(&settle::stable_screenshot(udid, &png, 5 s, 3, device_set, display)?); // "stableScreen"
 //! } else {
 //!     if wait_text.is_some() && tree_status != "skipped" {
 //!         tree_note += output::TREE_NOTE_WAIT_TEXT_NEEDS_TREE }
-//!     result.apply(&settle::stable_screenshot(udid, &png, timeout, 3, device_set)?);
+//!     result.apply(&settle::stable_screenshot(udid, &png, timeout, 3, device_set, display)?);
 //!     read_tree(None, false);
 //! }
 //! let size = shot_image::finish(&png, max_width, scale)?;          // "resize"

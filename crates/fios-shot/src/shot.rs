@@ -19,7 +19,7 @@ use fios_cache::{AppCacheRequest, AppCacheSummary};
 use fios_core::model::SimDevice;
 use fios_core::{FiosError, catalog, profile};
 use fios_host::clock;
-use fios_sim::{Log, disabled_store, learned, privacy, simctl, slimmer};
+use fios_sim::{Log, disabled_store, displays, learned, privacy, simctl, slimmer};
 
 use crate::output::{self, ShotResult, SimulatorRef, Timing, ms};
 use crate::shot_tree::Tap;
@@ -324,15 +324,22 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
     if options.clean_status_bar {
         timed!(result, "statusBar", status_bar::clean(&udid).await)?;
     }
+    // Which screen of a foldable is lit, read right before the photograph:
+    // a tap or a link may have taken a while.
+    let folds = displays::is_foldable(&device);
+    let screen = async || if folds { displays::lit(&udid).await.map(Some) } else { Ok(None) };
     let captured: Result<(), FiosError> = async {
         if xctestrun.is_some() && (options.wait_text.is_some() || options.url.is_some() || !options.taps.is_empty()) {
             // The runner accepts the link prompt, taps and waits for the text, then
             // reads the tree; the screenshot follows once the screen settles.
             tree.read(&mut result, &mut root_width, options.wait_text.as_deref(), options.url.is_some()).await;
+            let screen = screen().await?;
+            result.screen = screen.as_ref().map(|d| d.side().into());
+            let display = screen.as_ref().map(|d| d.name.as_str());
             let s = timed!(
                 result,
                 "stableScreen",
-                settle::stable_screenshot(&udid, &png, Duration::from_secs(5), 3, device_set.as_deref()).await
+                settle::stable_screenshot(&udid, &png, Duration::from_secs(5), 3, device_set.as_deref(), display).await
             )?;
             result.apply(&s);
         } else {
@@ -340,10 +347,13 @@ pub async fn run_with_log(options: &Options, log: Log<'_>) -> Result<ShotResult<
                 let note = result.tree_note.take().unwrap_or_default();
                 result.tree_note = Some(note + output::TREE_NOTE_WAIT_TEXT_NEEDS_TREE);
             }
+            let screen = screen().await?;
+            result.screen = screen.as_ref().map(|d| d.side().into());
+            let display = screen.as_ref().map(|d| d.name.as_str());
             let s = timed!(
                 result,
                 "stableScreen",
-                settle::stable_screenshot(&udid, &png, options.timeout, 3, device_set.as_deref()).await
+                settle::stable_screenshot(&udid, &png, options.timeout, 3, device_set.as_deref(), display).await
             )?;
             result.apply(&s);
             tree.read(&mut result, &mut root_width, None, false).await;

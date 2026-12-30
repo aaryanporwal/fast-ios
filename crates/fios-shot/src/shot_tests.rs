@@ -289,3 +289,42 @@ async fn without_udid_a_stopped_iphone_is_slimmed_for_the_app_and_booted() {
     assert_eq!((source, d.state.as_str()), ("given", "Booted"));
     assert!(lines.lock().unwrap().iter().any(|l| l == "Booting iPhone 18 Pro…"));
 }
+
+#[tokio::test]
+async fn a_foldable_is_photographed_on_its_lit_screen() {
+    let _g = SERIAL.lock().await;
+    ready();
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("Sample.app");
+    copy_keeping_dates(&fixture(), &app);
+    let sim = fake(None);
+    let udid = sim.add(fios_fake::sim::FakeDevice {
+        udid: String::new(),
+        name: "iPhone Duo".into(),
+        state: "Booted".into(),
+        runtime: "com.apple.CoreSimulator.SimRuntime.iOS-27-1".into(),
+        device_type: "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo".into(),
+        available: true,
+    });
+    let open = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let is_open = open.clone();
+    sim.on_program("/usr/bin/xcrun", move |_| {
+        let open = is_open.load(std::sync::atomic::Ordering::Relaxed);
+        let screen = |name: &str, primary: bool, active: bool| {
+            serde_json::json!({"name": name, "primary": primary, "active": active, "type": {"integrated": {}},
+                "backlightState": if active { "activeOn" } else { "off" }})
+        };
+        let list = [screen("LCD", true, !open), screen("LCD-1", false, open)];
+        (0, serde_json::json!({"result": {"displays": list}}).to_string())
+    });
+    let mut o = Options::new(app.to_string_lossy(), dir.path().join("shots"));
+    o.udid = Some(udid);
+    o.tree = false;
+    for (unfold, side, flag) in [(false, "outer", "--display=LCD"), (true, "inner", "--display=LCD-1")] {
+        open.store(unfold, std::sync::atomic::Ordering::Relaxed);
+        let r = sim.run(run(&o)).await.unwrap();
+        assert_eq!(r.screen.as_deref(), Some(side));
+        let last = sim.calls().into_iter().rfind(|c| c[0] == "io").unwrap();
+        assert!(last.iter().any(|a| a == flag), "{last:?}");
+    }
+}

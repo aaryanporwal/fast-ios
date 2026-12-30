@@ -75,6 +75,10 @@ pub struct ShotResult<C = JsonValue> {
     /// the JSON when nothing was to be tapped.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub taps: Vec<Tap>,
+    /// On a simulator that folds, the screen photographed: "outer" (closed)
+    /// or "inner" (open). Left out of the JSON on any other simulator.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screen: Option<String>,
     pub screenshot: String,
     /// Size of the PNG as written, after any --max-width or --scale.
     pub screenshot_bytes: u64,
@@ -133,6 +137,7 @@ impl<C> Default for ShotResult<C> {
             open_prompt_accepted: None,
             url_note: None,
             taps: Vec::new(),
+            screen: None,
             screenshot: String::new(),
             screenshot_bytes: 0,
             screenshot_width: 0,
