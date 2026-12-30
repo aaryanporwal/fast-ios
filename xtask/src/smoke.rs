@@ -7,8 +7,10 @@
 //! itself to the built zip (smoke_update.rs). A crash, a step that never
 //! finishes, or a hang fails the task, and with it the release.
 //!
-//! It runs on canned data with a home and state folder of its own, so it
-//! changes nothing on this Mac and sends no analytics. It does need the
+//! It runs on canned data with a home and state folder of its own and leaves
+//! the installed app alone. Two things reach the real account: Sparkle keeps
+//! a few preferences under the app's bundle id, and macOS opens the updated
+//! copy as a normal app for the moment until this stops it. It needs the
 //! screen for about a minute: windows open in front of what you are doing,
 //! and the screen must stay unlocked.
 
