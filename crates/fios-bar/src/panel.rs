@@ -807,13 +807,15 @@ impl PanelView {
             )
         } else {
             updates.offer().map(|latest| {
-                Button::new("update")
-                    .label(format!("Update to {latest}"))
-                    .primary()
-                    .small()
-                    .tooltip("Install the new version of fast-ios. The app reopens when it is done.")
-                    .on_click(|_, _, cx| Bar::get(cx).install_update(cx))
-                    .into_any_element()
+                mark(
+                    "update",
+                    Button::new("update")
+                        .label(format!("Update to {latest}"))
+                        .primary()
+                        .small()
+                        .tooltip("Install the new version of fast-ios. The app reopens when it is done.")
+                        .on_click(|_, _, cx| Bar::get(cx).install_update(cx)),
+                )
             })
         };
         let set_caption = model.device_set.as_ref().map(|set| {

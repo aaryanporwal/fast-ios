@@ -100,8 +100,9 @@ project (`$process_person_profile: false`, `$geoip_disable: true`).
 <details>
 <summary><b>Network requests</b></summary>
 
-The one-line installer downloads the app from GitHub, and `fast-ios update`
-checks GitHub for a newer release. The only other requests are the usage
+The one-line installer downloads the app from GitHub. `fast-ios update`
+and the menu-bar app check GitHub for a newer release (the app every 5 minutes
+and when its panel opens, unless Check Automatically is off). The only other requests are the usage
 counts above, sent to PostHog in small batches every few minutes. The app's
 Connect Claude Code button asks the `claude` command to download the plugin
 from GitHub.

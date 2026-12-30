@@ -481,6 +481,8 @@ pub async fn check_for_updates() -> Result<UpdateInfo, ActionError> {
     };
     let cmd = Cmd::new(cli.to_string_lossy())
         .args(["update", "--check", "--json"])
+        // The app looks every few minutes; that is not someone using the command.
+        .env("FASTIOS_NO_ANALYTICS", "1")
         .timeout(Duration::from_secs(60))
         .unchecked();
     let result = shell::run(cmd).await.map_err(|e| ActionError::new(e.to_string()))?;

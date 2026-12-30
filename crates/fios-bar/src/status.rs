@@ -155,7 +155,8 @@ fn update_label(cx: &mut App) {
 
 /// The panel is about to show: the bubble that pointed at the tiger has done
 /// its job, and the panel follows the system appearance and accent and reads
-/// Claude Code's state again, as the Swift app did on every open.
+/// Claude Code's state again, as the Swift app did on every open. It also
+/// looks for a new release, so Update shows as soon as one is out.
 fn panel_opening(cx: &mut App) {
     hide_hint(cx);
     let bar = Bar::get(cx);
@@ -163,6 +164,7 @@ fn panel_opening(cx: &mut App) {
         theme::apply(cx, cx.window_appearance(), Some(theme::Accent::read_system()));
     }
     bar.refresh_claude(cx);
+    bar.check_for_updates_automatically(cx);
 }
 
 /// Opens the panel under the item (`--open-menu`).

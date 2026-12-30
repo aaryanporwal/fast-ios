@@ -133,21 +133,43 @@ pub async fn latest_version() -> Result<String, FiosError> {
     if let Some(p) = pinned {
         return Ok(strip_v(&p));
     }
-    let body = tokio::task::spawn_blocking(fetch_latest)
-        .await
-        .map_err(|e| FiosError::internal(e.to_string()))?
+    tokio::task::spawn_blocking(fetch_latest).await.map_err(|e| FiosError::internal(e.to_string()))?
+}
+
+/// Where `github.com/<repo>/releases/latest` points: `…/releases/tag/v1.2.3`.
+pub fn parse_latest_location(location: &str) -> Option<String> {
+    let (_, tag) = location.trim().rsplit_once("/releases/tag/")?;
+    parts(tag).map(|_| strip_v(tag))
+}
+
+/// Asks the release page first: it names a release the moment it is
+/// published and has no hourly limit. GitHub's API allows 60 calls an hour
+/// for everything on this internet address, so it is only the second try.
+fn fetch_latest() -> Result<String, FiosError> {
+    let agent: ureq::Agent =
+        ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(15))).max_redirects(0).build().into();
+    let page = format!("https://github.com/{REPO}/releases/latest");
+    let from_page = agent
+        .head(&page)
+        .call()
+        .ok()
+        .and_then(|r| r.headers().get("location").and_then(|l| l.to_str().ok()).and_then(parse_latest_location));
+    if let Some(version) = from_page {
+        return Ok(version);
+    }
+    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(30))).build().into();
+    let url = format!("https://api.github.com/repos/{REPO}/releases/latest");
+    let body = agent
+        .get(&url)
+        .header("Accept", "application/vnd.github+json")
+        .call()
+        .and_then(|mut r| r.body_mut().read_to_vec())
         .map_err(|_| {
             FiosError::internal(
                 "Could not ask GitHub for the newest release of fast-ios. Check your internet connection and try again.",
             )
         })?;
     parse_latest(&body)
-}
-
-fn fetch_latest() -> Result<Vec<u8>, ureq::Error> {
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(30))).build().into();
-    let url = format!("https://api.github.com/repos/{REPO}/releases/latest");
-    agent.get(&url).header("Accept", "application/vnd.github+json").call()?.body_mut().read_to_vec()
 }
 
 /// The menu bar app is running.
@@ -393,6 +415,9 @@ mod tests {
         assert_eq!(parse_latest(br#"{"tag_name":"v1.0.0","name":"1.0"}"#).unwrap(), "1.0.0");
         assert!(parse_latest(br#"{"tag_name":"nightly"}"#).is_err());
         assert!(parse_latest(b"<html>").is_err());
+        let page = "https://github.com/aaryanporwal/fast-ios/releases";
+        assert_eq!(parse_latest_location(&format!("{page}/tag/v1.1.2")).as_deref(), Some("1.1.2"));
+        assert_eq!(parse_latest_location(page), None, "no release yet");
     }
 
     fn collect() -> (Mutex<Vec<Said>>, Mutex<Vec<u8>>) {

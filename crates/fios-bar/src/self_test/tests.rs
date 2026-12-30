@@ -12,7 +12,7 @@ use crate::options::LaunchOptions;
 use crate::source::fixture::FixtureSource;
 
 /// Starts the app as `FastIOSBar <args>` does.
-fn start(cx: &mut TestAppContext, args: &[&str]) {
+fn start(cx: &mut TestAppContext, args: &[&str]) -> Arc<FixtureSource> {
     gpui_status_item::fake::install();
     PLACES.with_borrow_mut(|places| *places = Some(Places::new()));
     // The fixture answers from a thread of its own.
@@ -20,7 +20,8 @@ fn start(cx: &mut TestAppContext, args: &[&str]) {
     let options = LaunchOptions::parse(std::iter::once("FastIOSBar").chain(args.iter().copied()));
     let fixture = options.fixture.expect("tests run on canned data");
     let source = Arc::new(FixtureSource::with_delay(fixture, Duration::ZERO));
-    cx.update(|cx| crate::app::start_with(options, source, cx));
+    cx.update(|cx| crate::app::start_with(options, source.clone(), cx));
+    source
 }
 
 /// Runs a script to its end, moving the test clock along.
@@ -121,4 +122,36 @@ fn status_functions_are_safe_inside_an_update(cx: &mut TestAppContext) {
         cx.update(|cx| status::inside_every_update(cx, act));
         cx.run_until_parked();
     }
+}
+
+/// A release published after the check at launch: opening the panel shows
+/// Update, long before the timer's next look.
+#[gpui::test]
+fn opening_the_panel_finds_a_new_release(cx: &mut TestAppContext) {
+    let source = start(cx, &["--fixture", "sample"]);
+    cx.executor().advance_clock(Duration::from_secs(20));
+    play(cx, async |cx| {
+        until(cx, "the check at launch", |cx| {
+            let updates = Bar::get(cx).updates.read(cx);
+            updates.info.is_some() && !updates.checking
+        })
+        .await
+    });
+    cx.update(|cx| assert_eq!(Bar::get(cx).updates.read(cx).offer(), None));
+    source.publish("999.0.0");
+    play(cx, async |cx| click_tiger(cx, "Update beside Quit", |cx| status::panel_is_open(cx) && shows("update")).await);
+}
+
+/// Check Automatically off: opening the panel asks nobody.
+#[gpui::test]
+fn opening_the_panel_respects_check_automatically(cx: &mut TestAppContext) {
+    let source = start(cx, &["--fixture", "sample"]);
+    source.publish("999.0.0");
+    cx.update(|cx| {
+        let prefs = Bar::get(cx).prefs.clone();
+        prefs.update(cx, |p, _| p.update(|s| s.skip_update_checks = true));
+    });
+    play(cx, async |cx| click_tiger(cx, "the panel", |cx| status::panel_is_open(cx) && shows("quit")).await);
+    cx.run_until_parked();
+    cx.update(|cx| assert!(!Bar::get(cx).updates.read(cx).checking && Bar::get(cx).updates.read(cx).info.is_none()));
 }

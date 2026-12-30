@@ -607,6 +607,8 @@ struct World {
     fixture: Fixture,
     snapshot: Snapshot,
     sink: Option<EventSink>,
+    /// The newest release, for update checks.
+    release: String,
 }
 
 /// A [`BarSource`] that plays a [`Fixture`].
@@ -624,8 +626,14 @@ impl FixtureSource {
 
     /// A source whose simulated actions take `delay`.
     pub fn with_delay(fixture: Fixture, delay: Duration) -> Self {
-        let world = World { fixture, snapshot: fixture.snapshot(), sink: None };
+        let world = World { fixture, snapshot: fixture.snapshot(), sink: None, release: canned_release() };
         Self { world: Arc::new(Mutex::new(world)), delay }
+    }
+
+    /// Publishes a release while the app runs.
+    #[cfg(test)]
+    pub fn publish(&self, version: &str) {
+        Self::lock(&self.world).release = version.into();
     }
 
     fn lock(world: &Mutex<World>) -> MutexGuard<'_, World> {
@@ -739,13 +747,13 @@ fn simulate(world: &Mutex<World>, id: ActionId, action: BarAction, delay: Durati
         }
         BarAction::CheckForUpdates => {
             pause(delay / 2);
-            send(BarEvent::Update(fixture_update()));
+            send(BarEvent::Update(fixture_update(world)));
             send(BarEvent::ActionFinished { id, outcome: Ok(()) });
         }
         BarAction::InstallUpdate => {
             send(BarEvent::ActionProgress { id, note: "Downloading and installing the new version…".into() });
             pause(delay * 2);
-            send(BarEvent::Update(UpdateInfo { available: false, ..fixture_update() }));
+            send(BarEvent::Update(UpdateInfo { available: false, ..fixture_update(world) }));
             send(BarEvent::ActionFinished { id, outcome: Ok(()) });
         }
         BarAction::ConnectClaude => {
@@ -906,15 +914,20 @@ fn simulate(world: &Mutex<World>, id: ActionId, action: BarAction, delay: Durati
     }
 }
 
-/// What a fixture's update check finds: `FASTIOS_LATEST_VERSION` as the
-/// newest release (for screenshots of "Update to x.y.z"), else this version.
-fn fixture_update() -> UpdateInfo {
-    let current = env!("CARGO_PKG_VERSION").to_string();
-    let latest = std::env::var("FASTIOS_LATEST_VERSION")
+/// `FASTIOS_LATEST_VERSION` as the newest release (for screenshots of
+/// "Update to x.y.z"), else this version.
+fn canned_release() -> String {
+    std::env::var("FASTIOS_LATEST_VERSION")
         .ok()
         .map(|v| v.trim_start_matches('v').to_string())
         .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| current.clone());
+        .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string())
+}
+
+/// What a fixture's update check finds.
+fn fixture_update(world: &Mutex<World>) -> UpdateInfo {
+    let current = env!("CARGO_PKG_VERSION").to_string();
+    let latest = FixtureSource::lock(world).release.clone();
     UpdateInfo { available: latest != current, current, latest, installed_with: InstallMethod::App }
 }
 
