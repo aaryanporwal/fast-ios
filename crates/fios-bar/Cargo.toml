@@ -46,7 +46,7 @@ gpui-status-item = { workspace = true, features = ["gpui", "login-item"] }
 fios-sparkle.workspace = true
 png.workspace = true
 
-# Asks macOS to allow notifications (src/update_notice.rs). GPUI, which posts
+# Asks macOS to allow notifications (src/notify.rs). GPUI, which posts
 # them, uses the same versions.
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6.2"

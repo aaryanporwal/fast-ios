@@ -662,19 +662,14 @@ async fn lease_once(req: &LeaseRequest, log: Log<'_>) -> Result<LeaseResult, Att
                     let mut r = refusal(&reason, &detail, waited, position, &memory, req).await;
                     r.reclaimed = reclaimed;
                     if reason == "memory" {
-                        crate::notice::notify(
-                            "No simulator: Mac memory stayed low",
-                            &format!("{owner} gave up after {}. {}", duration(waited), r.sentence()),
-                            true,
-                        )
-                        .await;
+                        crate::notice::notify(&crate::notice::gave_up(&owner, waited), true);
                     }
                     return Err(AttemptError::Lease(LeaseError::Refused(Box::new(r))));
                 }
                 if reason == "memory" && !waited_for_memory {
                     waited_for_memory = true;
                     if let Some(n) = &notice {
-                        crate::notice::notify(&n.title, &n.detail, false).await;
+                        crate::notice::notify(&crate::notice::wait_started(&owner, n.waiting), false);
                     }
                 }
                 // Say why and for how long at once, then about every 20 s.
@@ -716,7 +711,7 @@ async fn lease_once(req: &LeaseRequest, log: Log<'_>) -> Result<LeaseResult, Att
                     prepare(&udid, source, req, &owner, owner_pid, started, &set, &runtime, &device_type, log).await?;
                 result.environment_matched = matched;
                 result.reclaimed = reclaimed;
-                finished_waiting(&result, waited_for_memory).await;
+                finished_waiting(&result, waited_for_memory);
                 return Ok(result);
             }
             Step::Create(placeholder) => {
@@ -739,7 +734,7 @@ async fn lease_once(req: &LeaseRequest, log: Log<'_>) -> Result<LeaseResult, Att
                 if !cloned {
                     templates::schedule_build(&runtime, &device_type, &req.policy, log);
                 }
-                finished_waiting(&result, waited_for_memory).await;
+                finished_waiting(&result, waited_for_memory);
                 return Ok(result);
             }
         }
@@ -747,14 +742,9 @@ async fn lease_once(req: &LeaseRequest, log: Log<'_>) -> Result<LeaseResult, Att
 }
 
 /// After a long wait for memory, says the simulator is ready.
-async fn finished_waiting(r: &LeaseResult, waited_for_memory: bool) {
+fn finished_waiting(r: &LeaseResult, waited_for_memory: bool) {
     if waited_for_memory && r.waited_seconds >= NOTIFY_AFTER {
-        crate::notice::notify(
-            "Simulator ready",
-            &format!("{} got {} after waiting {} for memory.", r.owner, r.name, duration(r.waited_seconds)),
-            false,
-        )
-        .await;
+        crate::notice::notify(&crate::notice::wait_ended(&r.owner, r.waited_seconds), false);
     }
 }
 
