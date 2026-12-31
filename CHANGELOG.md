@@ -5,6 +5,7 @@ from the menu bar or with `fast-ios update`.
 
 ## Unreleased
 
+- Notifications about waiting for a simulator now come from fast-ios, with its icon instead of the Script Editor one, and name the task in plain words. They need the menu bar app running; macOS asks for permission the first time.
 - The menu bar app sends one Mac notification when a new version is out. Click it to open the panel and update. To turn it off: Options > Notify Me About New Versions.
 
 ## 1.3.0 (2026-12-30)
