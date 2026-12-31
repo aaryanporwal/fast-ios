@@ -258,6 +258,23 @@ pub struct MemoryNotice {
     pub notified_at: Option<Date>,
 }
 
+/// The file a [`SimulatorAlert`] is handed over in.
+pub const ALERT_FILE: &str = "notification.json";
+
+/// A Mac notification about a wait for a simulator (`notification.json` in
+/// the state folder). A waiting request writes it; the menu bar app posts
+/// it, so it carries the fast-ios name and icon.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimulatorAlert {
+    /// The wait has started, so this is out of date once nobody waits.
+    pub waiting: bool,
+    pub title: String,
+    pub body: String,
+    #[serde(with = "date::iso")]
+    pub at: Date,
+}
+
 /// `leases.json`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

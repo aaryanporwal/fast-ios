@@ -1,38 +1,23 @@
 //! One Mac notification for each new version, for people who rarely open the
 //! panel. Clicking it opens the panel, where the Update button is.
-//!
-//! macOS asks the person to allow notifications the first time there is one
-//! to show, not at launch. GPUI posts without waiting for that answer, which
-//! can lose the first notification, so this asks first and then posts.
 
 use gpui::{App, SystemNotification};
 
 use crate::app::Bar;
 use crate::model::UpdateInfo;
 use crate::settings::Settings;
-use crate::{model, status};
+use crate::{model, notify, status};
 
 /// A later notification replaces the one before it.
 const TAG: &str = "new-version";
 
-/// Canned data must not post on a real Mac; tests post to GPUI's fake one.
-fn can_post(bar: &Bar) -> bool {
-    let off = matches!(std::env::var("FASTIOS_NOTIFY").as_deref(), Ok("0" | "false" | "no" | "off"));
-    !off && (cfg!(test) || bar.options.fixture.is_none())
-}
-
-/// Listens for clicks, and takes away a notification about this version or
-/// an older one: the person has updated since.
+/// Takes away a notification about this version or an older one: the
+/// person has updated since.
 pub fn init(cx: &mut App) {
     let bar = Bar::get(cx);
-    if !can_post(&bar) {
+    if !notify::can_post(&bar) {
         return;
     }
-    cx.on_system_notification_response(|response, cx| {
-        if response.tag == TAG {
-            status::open_anywhere(cx);
-        }
-    });
     let announced = bar.prefs.read(cx).settings.announced_version.clone();
     if announced.is_some_and(|v| !model::is_newer(&v, env!("CARGO_PKG_VERSION"))) {
         cx.dismiss_system_notification(TAG).detach();
@@ -56,25 +41,14 @@ fn news(bar: &Bar, cx: &App) -> Option<String> {
 /// After each check: tells about a new version, once.
 pub fn announce(cx: &mut App) {
     let bar = Bar::get(cx);
-    if !can_post(&bar) || news(&bar, cx).is_none() || bar.notices_held.get() {
+    if !notify::can_post(&bar) || news(&bar, cx).is_none() {
         return;
     }
     if on_screen(cx) {
         post_or_note(&bar, cx);
         return;
     }
-    bar.notices_held.set(true);
-    let allowed = cx.background_executor().spawn(permission::ask());
-    cx.spawn(async move |cx| {
-        // After a no, stay quiet until the app starts again.
-        if allowed.await {
-            cx.update(|cx| {
-                bar.notices_held.set(false);
-                post_or_note(&bar, cx);
-            });
-        }
-    })
-    .detach();
+    notify::when_allowed(&bar, cx, post_or_note);
 }
 
 /// The Update button is in front of the person already.
@@ -95,50 +69,6 @@ fn post_or_note(bar: &Bar, cx: &mut App) {
         });
     }
     bar.prefs.update(cx, |prefs, _| prefs.update(|s| s.announced_version = Some(latest)));
-}
-
-#[cfg(all(target_os = "macos", not(test)))]
-mod permission {
-    use std::cell::Cell;
-
-    use block2::RcBlock;
-    use futures::channel::oneshot;
-    use objc2::runtime::Bool;
-    use objc2_foundation::{NSBundle, NSError};
-    use objc2_user_notifications::{UNAuthorizationOptions, UNUserNotificationCenter};
-
-    /// Whether macOS lets the app notify. Shows its question the first time;
-    /// later it answers at once with what the person chose.
-    pub async fn ask() -> bool {
-        match request() {
-            Some(answer) => answer.await.unwrap_or(false),
-            None => false,
-        }
-    }
-
-    fn request() -> Option<oneshot::Receiver<bool>> {
-        // The notification center aborts outside an app bundle (`cargo run`).
-        NSBundle::mainBundle().bundleIdentifier()?;
-        let (sender, answer) = oneshot::channel();
-        let sender = Cell::new(Some(sender));
-        let done = RcBlock::new(move |granted: Bool, _: *mut NSError| {
-            if let Some(sender) = sender.take() {
-                let _ = sender.send(granted.as_bool());
-            }
-        });
-        UNUserNotificationCenter::currentNotificationCenter().requestAuthorizationWithOptions_completionHandler(
-            UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound,
-            &done,
-        );
-        Some(answer)
-    }
-}
-
-#[cfg(any(not(target_os = "macos"), test))]
-mod permission {
-    pub async fn ask() -> bool {
-        true
-    }
 }
 
 #[cfg(test)]

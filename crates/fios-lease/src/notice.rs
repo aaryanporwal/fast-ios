@@ -1,15 +1,16 @@
 //! Telling people why a simulator is slow to come: `memory-notice.json` in
-//! the state folder (the menu bar and `status` read it) and a macOS
-//! notification when requests start waiting for memory, get their
-//! simulator after a wait, or give up.
+//! the state folder (the menu bar and `status` read it) and a Mac
+//! notification, posted by the menu bar app, when requests start waiting
+//! for memory, get their simulator after a wait, or give up.
 //!
 //! Every waiting request rewrites the notice from the shared lease table,
 //! so whichever wrote last describes everyone. A notice not rewritten for
 //! [`STALE_AFTER`] seconds is over (its writers exited).
 
 use fios_core::Date;
-use fios_core::model::{LeaseState, MemoryNotice, MemoryStatus};
-use fios_host::{Cmd, clock, fsx, paths};
+use fios_core::model::{ALERT_FILE, LeaseState, MemoryNotice, MemoryStatus, SimulatorAlert};
+use fios_core::units::duration;
+use fios_host::{clock, fsx, paths};
 
 use crate::{reclaim, store};
 
@@ -154,27 +155,64 @@ fn claim_notification(always: bool) -> bool {
     .unwrap_or(false)
 }
 
-/// AppleScript string literal.
-fn quoted(s: &str) -> String {
-    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
-}
-
-/// The `osascript -e` line for a notification.
-pub fn script(title: &str, body: &str) -> String {
-    format!("display notification {} with title \"fast-ios\" subtitle {}", quoted(body), quoted(title))
-}
-
-/// Posts a macOS notification (rate-limited unless `always`). Does nothing
-/// off macOS, in tests, or with `FASTIOS_NOTIFY=0`.
-pub async fn notify(title: &str, body: &str, always: bool) {
-    if !notifications_enabled() || !claim_notification(always) {
-        return;
+/// Who an alert is about: the task's name when there is one, else the agent.
+/// `owner` is "Claude · Fix login", "claude[42]", "pid 42" or the caller's own text.
+fn who(owner: &str) -> String {
+    if let Some((_, task)) = owner.split_once(" · ") {
+        return format!("“{task}”");
     }
-    let cmd = Cmd::new("/usr/bin/osascript")
-        .args(["-e", script(title, body).as_str()])
-        .timeout(std::time::Duration::from_secs(5))
-        .unchecked();
-    let _ = fios_host::run(cmd).await;
+    if owner.strip_prefix("pid ").is_some_and(|n| n.parse::<u32>().is_ok()) {
+        return "An agent".into();
+    }
+    match owner.strip_suffix(']').and_then(|o| o.rsplit_once('[')) {
+        Some((name, pid)) if !name.is_empty() && pid.parse::<u32>().is_ok() => name.into(),
+        _ => format!("“{owner}”"),
+    }
+}
+
+/// `owner`'s wait for memory has started; `waiting` agents wait in all.
+pub fn wait_started(owner: &str, waiting: i64) -> SimulatorAlert {
+    let who = if waiting > 1 { format!("{waiting} agents have") } else { format!("{} has", who(owner)) };
+    SimulatorAlert {
+        waiting: true,
+        title: "Waiting for a simulator".into(),
+        body: format!("Your Mac is low on memory, so {who} to wait. Quitting a large app helps."),
+        at: clock::now(),
+    }
+}
+
+/// `owner` got its simulator after `seconds`.
+pub fn wait_ended(owner: &str, seconds: f64) -> SimulatorAlert {
+    SimulatorAlert {
+        waiting: false,
+        title: "Simulator ready".into(),
+        body: format!("{} has a simulator after waiting {} for memory.", who(owner), duration(seconds)),
+        at: clock::now(),
+    }
+}
+
+/// `owner` gave up after `seconds`.
+pub fn gave_up(owner: &str, seconds: f64) -> SimulatorAlert {
+    SimulatorAlert {
+        waiting: false,
+        title: "No simulator available".into(),
+        body: format!(
+            "{} stopped waiting after {}. Your Mac is still low on memory. Quit a large app, then try again.",
+            who(owner),
+            duration(seconds)
+        ),
+        at: clock::now(),
+    }
+}
+
+/// Hands `alert` to the menu bar app to post (rate-limited unless `always`).
+/// Without the app running nobody posts it: macOS would show another
+/// program's name and icon. Does nothing off macOS, in tests, or with
+/// `FASTIOS_NOTIFY=0`.
+pub fn notify(alert: &SimulatorAlert, always: bool) {
+    if notifications_enabled() && claim_notification(always) {
+        let _ = fsx::write_json_pretty(&paths::state_file(ALERT_FILE), alert);
+    }
 }
 
 #[cfg(test)]
@@ -239,10 +277,14 @@ mod tests {
     }
 
     #[test]
-    fn the_script_escapes_quotes() {
-        assert_eq!(
-            script("Low \"memory\"", "a\\b"),
-            r#"display notification "a\\b" with title "fast-ios" subtitle "Low \"memory\"""#
-        );
+    fn alerts_name_the_task_and_never_an_id() {
+        let ready = wait_ended("Claude · Fix login", 79.0);
+        assert_eq!(ready.title, "Simulator ready");
+        assert_eq!(ready.body, "“Fix login” has a simulator after waiting 1 min 19 s for memory.");
+        assert!(!ready.waiting);
+        assert!(wait_started("claude[42]", 1).body.contains(" so claude has to wait."));
+        assert!(wait_started("claude[42]", 3).body.contains(" so 3 agents have to wait."));
+        assert!(gave_up("pid 42", 300.0).body.starts_with("An agent stopped waiting after 5 min."));
+        assert_eq!(who("Checkout [beta]"), "“Checkout [beta]”");
     }
 }

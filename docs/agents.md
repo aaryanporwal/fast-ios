@@ -288,7 +288,7 @@ fast-ios leases --json        # who holds what, the pool, the queue, memory
   running simulator, `--max-pressure warning`, or shut one down).
 - **You see it too.** While agents wait, the menu bar shows "Mac memory is
   low: 2 agents are waiting for a simulator" with what fast-ios freed, and
-  macOS shows a notification when the wait starts, when a simulator comes
+  the menu bar app sends a Mac notification when the wait starts, when a simulator comes
   after a long wait, and when one gives up (at most one a minute,
   `FASTIOS_NOTIFY=0` turns them off). `fast-ios status` lists the queue.
 - **A specific simulator:** `lease --udid <udid>` leases that one and waits

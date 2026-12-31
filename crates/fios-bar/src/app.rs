@@ -23,7 +23,7 @@ use crate::source::fixture::FixtureSource;
 use crate::source::{ActionId, BarAction, BarEvent, BarSource, ProfileChoice, channel};
 use crate::sparkle::{self, Sparkle};
 use crate::state::{Banner, BarModel, ClaudeConnect, KeepLight, Prefs, Updates};
-use crate::{assets, onboarding, self_test, status, theme, update_notice};
+use crate::{assets, notify, onboarding, self_test, simulator_notice, status, theme, update_notice};
 
 /// The Mac check's rows, for the onboarding.
 #[derive(Debug, Clone, Default)]
@@ -429,7 +429,7 @@ fn relaunch(bar: &Bar, app: &std::path::Path, cx: &mut App) {
 const OPEN_AFTER_EXIT: &str =
     r#"i=0; while kill -0 "$1" 2>/dev/null && [ $i -lt 150 ]; do sleep 0.2; i=$((i+1)); done; exec /usr/bin/open "$0""#;
 
-/// How often the bar looks for a low-memory notice.
+/// How often the bar looks for a low-memory notice and for alerts to post.
 const NOTICE_EVERY: Duration = Duration::from_secs(2);
 
 /// The low-memory notice waiting requests write, while it is live: active
@@ -442,14 +442,17 @@ pub fn read_memory_notice() -> Option<Banner> {
 }
 
 /// Shows the low-memory notice while agents wait for a simulator, so a
-/// slow screenshot is never a mystery.
+/// slow screenshot is never a mystery, and posts their notifications.
 fn schedule_memory_notice(bar: &Bar, cx: &mut App) {
     let bar = bar.clone();
+    let mut watch = simulator_notice::Watch::new();
     cx.spawn(async move |cx| {
         loop {
             cx.background_executor().timer(NOTICE_EVERY).await;
             let notice = read_memory_notice();
+            let alert = simulator_notice::read();
             cx.update(|cx| {
+                watch.look(alert, notice.is_some(), &bar, cx);
                 if bar.model.read(cx).memory_notice != notice {
                     bar.model.update(cx, |m, cx| {
                         m.memory_notice = notice;
@@ -585,6 +588,7 @@ pub(crate) fn start_with(options: LaunchOptions, source: Arc<dyn BarSource>, cx:
     }
 
     status::init(cx);
+    notify::init(cx);
     update_notice::init(cx);
 
     let onboarding_done = bar.prefs.read(cx).settings.onboarding_done;

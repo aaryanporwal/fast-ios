@@ -28,6 +28,8 @@ mod intro_outline;
 pub mod label;
 pub mod model;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
+pub mod notify;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub mod onboarding;
 pub mod options;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -39,6 +41,8 @@ pub mod self_test;
 pub mod settings;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub mod sim_row;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub mod simulator_notice;
 pub mod source;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub mod sparkle;

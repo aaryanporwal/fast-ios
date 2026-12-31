@@ -114,7 +114,7 @@ When macOS memory pressure is above normal, or too little memory is free,
 `run` frees what it can (free pool simulators, Metro and `xcodebuild` left
 behind by agents that exited) and waits in a first-come line for memory or
 a released simulator, saying why about every 20 s. `fast-ios status` and
-the menu bar show who is waiting, and macOS shows a notification. If
+the menu bar show who is waiting, and the menu bar app sends a Mac notification. If
 memory stays short for 5 minutes (`--wait-for-memory`; `0` stops at once)
 it stops with exit code 2. It says why, lists the running simulators
 (name, UDID, memory, who holds it, which apps run on it) and the largest

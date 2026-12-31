@@ -216,3 +216,44 @@ fn an_open_panel_needs_no_notification(cx: &mut TestAppContext) {
     check(cx);
     assert_eq!(cx.shown_system_notifications(), []);
 }
+
+/// A waiting agent's notification is posted once, as fast-ios, and goes
+/// away with the wait; "ready" replaces it and stays.
+#[gpui::test]
+fn a_wait_for_a_simulator_notifies(cx: &mut TestAppContext) {
+    use crate::simulator_notice::Watch;
+    use fios_core::model::SimulatorAlert;
+
+    start(cx, &["--fixture", "sample"]);
+    set_up(cx);
+    let mut watch = Watch::new();
+    let now = chrono::Utc::now();
+    let alert = |waiting, title: &str, secs: i64| {
+        Some(SimulatorAlert {
+            waiting,
+            title: title.into(),
+            body: "b".into(),
+            at: now + chrono::Duration::seconds(secs),
+        })
+    };
+    let mut look = |alert, anyone_waits, cx: &mut TestAppContext| {
+        cx.update(|cx| watch.look(alert, anyone_waits, &Bar::get(cx), cx));
+        cx.run_until_parked();
+    };
+    let delivered = |cx: &TestAppContext| -> Vec<String> {
+        cx.delivered_system_notifications().iter().map(|n| n.title.to_string()).collect()
+    };
+
+    look(alert(true, "Old", -5), true, cx);
+    assert!(delivered(cx).is_empty(), "written before the app started");
+    look(alert(true, "Waiting", 1), true, cx);
+    look(alert(true, "Waiting", 1), true, cx);
+    assert_eq!(cx.shown_system_notifications().len(), 1);
+    look(alert(true, "Waiting", 1), false, cx);
+    assert!(delivered(cx).is_empty(), "nobody waits any more");
+
+    look(alert(true, "Waiting", 2), true, cx);
+    look(alert(false, "Ready", 3), true, cx);
+    look(alert(false, "Ready", 3), false, cx);
+    assert_eq!(delivered(cx), ["Ready"]);
+}
