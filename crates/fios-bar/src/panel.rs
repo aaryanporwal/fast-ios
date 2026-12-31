@@ -25,7 +25,7 @@ use crate::bytes;
 use crate::events::{on_change, redraw_on_change};
 use crate::fit::{self, PanelMenu as _, Tip as _};
 use crate::label::LabelMode;
-use crate::model::{ClaudeStatus, LoadState, Savings};
+use crate::model::{ClaudeStatus, LoadState, Savings, Usage};
 use crate::quit_flow::{self, Choice};
 use crate::self_test::mark;
 use crate::sim_row;
@@ -384,11 +384,9 @@ fn usage_bar(p: &Palette, s: &Savings, using: Option<u64>) -> AnyElement {
         Some(using) => {
             let without = using + s.saved;
             let f = if without == 0 { 1.0 } else { (using as f64 / without as f64).min(1.0) as f32 };
-            (f, format!("In use {}", bytes::short(using)), format!("Without fast-ios {}", bytes::short(without)))
+            (f, format!("Using {}", bytes::short(using)), format!("Without fast-ios {}", bytes::short(without)))
         }
-        None => {
-            (s.fraction_in_use(), format!("In use {}", bytes::mb(s.current)), format!("Full {}", bytes::mb(s.full)))
-        }
+        None => (s.fraction_in_use(), format!("Using {}", bytes::mb(s.current)), format!("Full {}", bytes::mb(s.full))),
     };
     v_flex()
         .gap(px(4.))
@@ -437,7 +435,8 @@ fn loading_header() -> AnyElement {
         .into_any_element()
 }
 
-fn section_title(p: &Palette, title: &'static str) -> AnyElement {
+/// "In use, 2".
+fn section_title(p: &Palette, usage: Usage, count: usize) -> AnyElement {
     div()
         .px(px(10.))
         .pt(px(6.))
@@ -446,11 +445,11 @@ fn section_title(p: &Palette, title: &'static str) -> AnyElement {
         .line_height(text::line(text::SUBHEADLINE))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(p.text_secondary)
-        .child(title)
+        .child(format!("{}, {count}", usage.title()))
         .into_any_element()
 }
 
-/// Swift `LoadingList`: a "Running" section and three rows, all redacted,
+/// Swift `LoadingList`: a section title and three rows, all redacted,
 /// so no words show, only bars where the text would be. The rows are the
 /// Swift rows' size: a 28 pt circle, the name (`.body` medium) and a
 /// caption 4 pt apart, and the memory figure.
@@ -484,15 +483,20 @@ impl PanelView {
     fn list(&mut self, p: &Palette, model: &BarModel, cx: &mut Context<'_, Self>) -> AnyElement {
         let mut children: Vec<AnyElement> = Vec::new();
         self.row_index.clear();
-        for (title, rows) in [("Running", model.booted()), ("Stopped", model.shut_down())] {
-            if rows.is_empty() {
-                continue;
-            }
-            children.push(section_title(p, title));
+        let sections = model.sections();
+        let none_free = !sections.iter().any(|(usage, _)| *usage == Usage::Free);
+        for (usage, rows) in sections {
+            children.push(section_title(p, usage, rows.len()));
             for row in rows {
                 self.row_index.insert(row.udid.clone(), children.len());
                 let show_off = self.show_off.contains(&row.udid);
-                children.push(sim_row::render(p, row, model, show_off, cx));
+                children.push(sim_row::render(p, row, usage, model, show_off, cx));
+            }
+            // Agents have simulators and none is left: say so, rather than
+            // leave the section out.
+            if usage == Usage::InUse && none_free {
+                children.push(section_title(p, Usage::Free, 0));
+                children.push(secondary(p, text::CAPTION, "None right now.").px(px(10.)).pb(px(4.)).into_any_element());
             }
         }
         let leftovers = model.leftover_lease_sims().len();

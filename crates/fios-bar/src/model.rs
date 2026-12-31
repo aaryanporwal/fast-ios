@@ -147,11 +147,24 @@ pub fn file_name(path: &str) -> String {
 pub struct LeaseInfo {
     /// The agent or tool name the lease was taken for.
     pub owner: String,
+    /// When it was taken.
+    pub since: Date,
     /// When the lease runs out.
     pub expires_at: Date,
 }
 
 impl LeaseInfo {
+    /// How long it has been held: "just now", "12 min", "2 h 5 min".
+    pub fn held(&self, now: Date) -> String {
+        let minutes = (now - self.since).num_minutes().max(0);
+        match (minutes / 60, minutes % 60) {
+            (0, 0) => "just now".into(),
+            (0, m) => format!("{m} min"),
+            (h, 0) => format!("{h} h"),
+            (h, m) => format!("{h} h {m} min"),
+        }
+    }
+
     /// The holder as shown: the session's name, such as "Claude · Fix
     /// login" (fast-ios names it when the lease is taken). A lease named
     /// only after its process, "claude[64076]", shows as "Claude (pid 64076)".
@@ -234,6 +247,36 @@ impl OffGroup {
     }
 }
 
+/// Who a simulator is for right now: the list's sections, in order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Usage {
+    /// An agent or tool leases it.
+    InUse,
+    /// Running, from fast-ios's pool, and nobody leases it: the next agent
+    /// gets it.
+    Free,
+    /// Running, but fast-ios did not hand it out: opened in Xcode or
+    /// Simulator. It may well be busy, so it is never called free.
+    OpenedByYou,
+    /// Not running.
+    Stopped,
+}
+
+impl Usage {
+    /// Every section, in the list's order.
+    pub const ALL: [Usage; 4] = [Usage::InUse, Usage::Free, Usage::OpenedByYou, Usage::Stopped];
+
+    /// The section's title, without its count.
+    pub fn title(self) -> &'static str {
+        match self {
+            Usage::InUse => "In use",
+            Usage::Free => "Free",
+            Usage::OpenedByYou => "Opened by you",
+            Usage::Stopped => "Stopped",
+        }
+    }
+}
+
 /// One simulator as the menu shows it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Simulator {
@@ -260,6 +303,8 @@ pub struct Simulator {
     pub boot_age_secs: Option<u64>,
     /// Who leases it, if anyone.
     pub lease: Option<LeaseInfo>,
+    /// In fast-ios's pool: agents can lease it.
+    pub from_pool: bool,
     /// The latest self-repair on it.
     pub last_repair: Option<Repair>,
     /// The repair's service is still on (it is not in the disabled list).
@@ -317,12 +362,13 @@ impl Simulator {
         }
     }
 
-    /// The second line of the row: "iOS 27.0, Light for MyApp" or
-    /// "iOS 27.0, leased by claude".
-    pub fn subtitle(&self) -> String {
-        match &self.lease {
-            Some(lease) => format!("{}, leased by {}", self.runtime, lease.holder()),
-            None => format!("{}, {}", self.runtime, self.state_title()),
+    /// The second line of the row: who has it ("Claude · Fix login"),
+    /// "iOS 27.0, ready for an agent", or "iOS 27.0, Light for MyApp".
+    pub fn subtitle(&self, usage: Usage) -> String {
+        match (&self.lease, usage) {
+            (Some(lease), _) => lease.holder(),
+            (None, Usage::Free) => format!("{}, ready for an agent", self.runtime),
+            (None, _) => format!("{}, {}", self.runtime, self.state_title()),
         }
     }
 
@@ -600,6 +646,7 @@ mod tests {
             memory: None,
             boot_age_secs: None,
             lease: None,
+            from_pool: false,
             last_repair: None,
             repair_still_on: false,
             off_groups: vec![],
@@ -624,16 +671,31 @@ mod tests {
     #[test]
     fn subtitle_prefers_the_lease() {
         let mut s = sim(LightStatus::Light, 5, Some("general"));
-        assert_eq!(s.subtitle(), "iOS 27.0, Light, general set");
-        s.lease = Some(LeaseInfo { owner: "claude".into(), expires_at: fios_core::json::date::now() });
-        assert_eq!(s.subtitle(), "iOS 27.0, leased by claude");
-        s.lease = Some(LeaseInfo { owner: "Claude · Fix login".into(), expires_at: fios_core::json::date::now() });
-        assert_eq!(s.subtitle(), "iOS 27.0, leased by Claude · Fix login");
+        assert_eq!(s.subtitle(Usage::OpenedByYou), "iOS 27.0, Light, general set");
+        assert_eq!(s.subtitle(Usage::Free), "iOS 27.0, ready for an agent");
+        s.lease = Some(lease("Claude · Fix login"));
+        assert_eq!(s.subtitle(Usage::InUse), "Claude · Fix login");
+    }
+
+    fn lease(owner: &str) -> LeaseInfo {
+        let now = fios_core::json::date::now();
+        LeaseInfo { owner: owner.into(), since: now, expires_at: now }
+    }
+
+    #[test]
+    fn leases_say_how_long_they_were_held() {
+        let l = lease("claude");
+        let after = |minutes| l.held(l.since + chrono::Duration::minutes(minutes));
+        assert_eq!(after(0), "just now");
+        assert_eq!(after(-3), "just now", "a clock that moved back");
+        assert_eq!(after(12), "12 min");
+        assert_eq!(after(120), "2 h");
+        assert_eq!(after(125), "2 h 5 min");
     }
 
     #[test]
     fn leases_named_by_process_show_the_pid_last() {
-        let l = |o: &str| LeaseInfo { owner: o.into(), expires_at: fios_core::json::date::now() }.holder();
+        let l = |o: &str| lease(o).holder();
         assert_eq!(l("claude[64076]"), "Claude (pid 64076)");
         assert_eq!(l("Claude · fast-ios"), "Claude · fast-ios");
         assert_eq!(l("tests [beta]"), "tests [beta]");

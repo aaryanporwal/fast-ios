@@ -77,7 +77,7 @@ Debug flags (lines for scripts go to stderr as `fastiosbar …`):
 
 | Flag | Effect |
 | --- | --- |
-| `--fixture <name>` | Canned state: `loading empty error banner sample long settling turning-full turning-light conflict paused measuring offline demo first-launch checks-fail login-approval finished`. Fixtures never write settings. |
+| `--fixture <name>` | Canned state: `loading empty error banner sample in-use long settling turning-full turning-light conflict paused measuring offline demo first-launch checks-fail login-approval finished`. Fixtures never write settings. |
 | `--appearance light\|dark` | Pin the theme. |
 | `--open-menu` | Open the panel after 1.5 s; prints `panel-window N` and `status-rect x,y,w,h`. |
 | `--keep-open` | Clicks elsewhere and focus changes do not close the panel. |
@@ -225,7 +225,7 @@ the height in points on Retina) or Accessibility Inspector.
     buttons are regular push buttons (20 pt). If a height is still off,
     note which state and by how much.
 22. Loading (`--fixture loading`): no words at all, only grey bars, the
-    "Running" section title included; three rows of a grey circle, two
+    the section title included; three rows of a grey circle, two
     stacked bars and a short bar at the right, under a two-line header
     placeholder, as the Swift app's redacted list.
 23. Weights and sizes: "No simulators yet" and "Can't read your simulators"

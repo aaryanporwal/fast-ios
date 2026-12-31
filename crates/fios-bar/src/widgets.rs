@@ -11,7 +11,7 @@ use gpui_component::button::Button;
 use gpui_component::{Icon, Sizable as _, h_flex, v_flex};
 
 use crate::assets::IconName;
-use crate::model::DeviceKind;
+use crate::model::{DeviceKind, Usage};
 use crate::theme::{Palette, text};
 use crate::tiger;
 
@@ -118,11 +118,16 @@ pub fn tiger_badge(p: &Palette, on: bool, cx: &mut App) -> AnyElement {
         .into_any_element()
 }
 
-/// The device's icon in a circle: the accent when it runs light, grey
-/// otherwise, dimmed when stopped, with a green dot while running.
-pub fn device_badge(p: &Palette, kind: DeviceKind, booted: bool, light: bool) -> AnyElement {
-    let lit = light && booted;
-    let (bg, fg) = if lit { (p.accent, p.on_accent) } else { (p.fill, p.text.opacity(if booted { 0.8 } else { 0.5 })) };
+/// The device's icon in a circle that says who it is for: filled with the
+/// accent in use, a green ring when free, grey when you opened it and dimmed
+/// when stopped.
+pub fn device_badge(p: &Palette, kind: DeviceKind, usage: Usage) -> AnyElement {
+    let (bg, fg) = match usage {
+        Usage::InUse => (p.accent, p.on_accent),
+        Usage::Free => (gpui::transparent_black(), p.green),
+        Usage::OpenedByYou => (p.fill, p.text.opacity(0.8)),
+        Usage::Stopped => (p.fill, p.text.opacity(0.5)),
+    };
     let symbol = match kind {
         DeviceKind::Phone => IconName::Smartphone,
         DeviceKind::Tablet => IconName::Tablet,
@@ -131,28 +136,15 @@ pub fn device_badge(p: &Palette, kind: DeviceKind, booted: bool, light: bool) ->
         DeviceKind::Vision => IconName::Glasses,
     };
     div()
-        .relative()
         .size(px(28.))
         .flex_none()
         .rounded_full()
         .bg(bg)
+        .when(usage == Usage::Free, |this| this.border(px(1.5)).border_color(p.green))
         .flex()
         .items_center()
         .justify_center()
         .child(icon(symbol, px(14.), fg))
-        .when(booted, |this| {
-            this.child(
-                div()
-                    .absolute()
-                    .right(px(-1.))
-                    .bottom(px(-1.))
-                    .size(px(9.))
-                    .rounded_full()
-                    .bg(p.green)
-                    .border(px(1.5))
-                    .border_color(p.panel),
-            )
-        })
         .into_any_element()
 }
 

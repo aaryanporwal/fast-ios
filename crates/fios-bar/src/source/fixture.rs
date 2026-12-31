@@ -39,6 +39,8 @@ pub enum Fixture {
     Banner,
     /// A typical Mac: two light simulators running, two stopped.
     Sample,
+    /// Every section: in use, free, opened by you and stopped.
+    InUse,
     /// A Mac with many simulators: the list scrolls.
     Long,
     /// Like `Sample`, right after boot: memory still climbing.
@@ -72,12 +74,13 @@ pub enum Fixture {
 
 impl Fixture {
     /// Every fixture, in the order screenshots take them.
-    pub const ALL: [Fixture; 18] = [
+    pub const ALL: [Fixture; 19] = [
         Fixture::Loading,
         Fixture::Empty,
         Fixture::Error,
         Fixture::Banner,
         Fixture::Sample,
+        Fixture::InUse,
         Fixture::Long,
         Fixture::Settling,
         Fixture::TurningFull,
@@ -101,6 +104,7 @@ impl Fixture {
             Fixture::Error => "error",
             Fixture::Banner => "banner",
             Fixture::Sample => "sample",
+            Fixture::InUse => "in-use",
             Fixture::Long => "long",
             Fixture::Settling => "settling",
             Fixture::TurningFull => "turning-full",
@@ -159,6 +163,10 @@ impl Fixture {
                 s.savings = None;
             }
             Fixture::Long => s.simulators.extend(many_stopped()),
+            Fixture::InUse => {
+                s.simulators.splice(2..2, pool_sims(now));
+                s.savings = savings_for(&s.simulators, BaselineSource::Estimated);
+            }
             Fixture::Error => {
                 return Snapshot {
                     load: LoadState::Failed(
@@ -399,6 +407,7 @@ fn base_sim(udid: &str, name: &str, runtime: &str, kind: DeviceKind, state: SimS
         memory: None,
         boot_age_secs: None,
         lease: None,
+        from_pool: false,
         last_repair: None,
         repair_still_on: false,
         off_groups: vec![],
@@ -439,7 +448,12 @@ fn sample(now: fios_core::Date) -> Snapshot {
     make_light(&mut pad, general_profile());
     pad.memory = Some(Memory { bytes: 912 * MB, processes: 101 });
     pad.boot_age_secs = Some(3480);
-    pad.lease = Some(LeaseInfo { owner: "claude".into(), expires_at: now + ChronoDuration::minutes(38) });
+    pad.from_pool = true;
+    pad.lease = Some(LeaseInfo {
+        owner: "Claude · Fix login".into(),
+        since: now - ChronoDuration::minutes(12),
+        expires_at: now + ChronoDuration::minutes(38),
+    });
 
     let mut small = base_sim(
         "2A7F3C19-6B4D-4E8A-9F01-3C2B1A0D9E22",
@@ -470,6 +484,25 @@ fn sample(now: fios_core::Date) -> Snapshot {
         claude: ClaudeStatus::NotConnected,
         slimmable_total: SLIMMABLE_TOTAL,
     }
+}
+
+/// Two more simulators from the pool: one leased, one free.
+fn pool_sims(now: fios_core::Date) -> Vec<Simulator> {
+    let sim = |udid: &str, name: &str, mb: u64| {
+        let mut sim = base_sim(udid, name, "iOS 27.0", DeviceKind::Phone, SimState::Booted);
+        make_light(&mut sim, general_profile());
+        sim.memory = Some(Memory { bytes: mb * MB, processes: 91 });
+        sim.boot_age_secs = Some(900);
+        sim.from_pool = true;
+        sim
+    };
+    let mut leased = sim("7B1C5E90-2F4A-4D6B-A1C3-5E7F90A1B244", "iPhone 18 Pro Max", 874);
+    leased.lease = Some(LeaseInfo {
+        owner: "Codex · Checkout tests".into(),
+        since: now - ChronoDuration::minutes(4),
+        expires_at: now + ChronoDuration::minutes(56),
+    });
+    vec![leased, sim("C60A2D17-8E3B-4F5C-B2D4-6F8091B2C355", "iPhone 18", 806)]
 }
 
 /// Every device Xcode offers on two runtimes, stopped, half of them light:

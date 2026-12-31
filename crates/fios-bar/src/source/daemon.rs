@@ -442,6 +442,7 @@ async fn apply(env: &EventEnvelope, mirror: &mut Mirror, sink: &EventSink) -> bo
                     row.name = fresh.name;
                     row.state = fresh.state;
                     row.light = fresh.light;
+                    row.from_pool = fresh.from_pool;
                     row.disabled_count = fresh.disabled_count;
                     if fresh.memory.is_some() || !row.is_booted() {
                         row.memory = if row.is_booted() { fresh.memory } else { None };
@@ -515,9 +516,15 @@ async fn apply(env: &EventEnvelope, mirror: &mut Mirror, sink: &EventSink) -> bo
             false
         }
         Event::LeaseAcquired { udid, owner, expires_at, .. } => {
-            let lease = LeaseInfo { owner: owner.clone(), expires_at: *expires_at };
+            let lease = LeaseInfo { owner: owner.clone(), since: env.at, expires_at: *expires_at };
             mirror.leases.insert(udid.clone(), lease.clone());
+            // Only pool simulators are leased. The view may be older than
+            // the lease, and is what the row is built from once it ends.
+            if let Some(view) = mirror.views.get_mut(udid) {
+                view.from_pool = true;
+            }
             if let Some(row) = mirror.row_mut(udid) {
+                row.from_pool = true;
                 row.lease = Some(lease.clone());
             }
             sink.send(BarEvent::Lease { udid: udid.clone(), lease: Some(lease) });

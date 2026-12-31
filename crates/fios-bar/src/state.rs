@@ -17,7 +17,7 @@ use fios_core::Date;
 use crate::bytes;
 use crate::model::{
     BaselineSource, ClaudeStatus, ConflictingAgent, ESTIMATE_DESCRIPTION, HelperStatus, LightStatus, LoadState,
-    ProfileInfo, Savings, Simulator, Snapshot, UpdateInfo,
+    ProfileInfo, Savings, Simulator, Snapshot, UpdateInfo, Usage,
 };
 use crate::source::{ActionError, ActionId, BarEvent, Connection, ProfileChoice};
 
@@ -142,6 +142,8 @@ impl BarModel {
             BarEvent::Lease { udid, lease } => {
                 let Some(row) = self.rows.iter_mut().find(|r| &r.udid == udid) else { return false };
                 row.lease = lease.clone();
+                // Only pool simulators are leased, and they stay in the pool.
+                row.from_pool = true;
                 true
             }
             BarEvent::DefaultProfile(profile) => {
@@ -230,12 +232,35 @@ impl BarModel {
         self.booted_when_started.get(&row.udid).copied().unwrap_or_else(|| row.is_booted())
     }
 
-    /// The "Running" section.
+    /// Which section a row is in. A simulator an action is starting or
+    /// stopping stays in its section until the action ends.
+    pub fn usage(&self, row: &Simulator) -> Usage {
+        if row.lease.is_some() {
+            Usage::InUse
+        } else if !self.listed_as_running(row) {
+            Usage::Stopped
+        } else if row.from_pool {
+            Usage::Free
+        } else {
+            Usage::OpenedByYou
+        }
+    }
+
+    /// The list: its sections in order, without the empty ones.
+    pub fn sections(&self) -> Vec<(Usage, Vec<&Simulator>)> {
+        Usage::ALL
+            .into_iter()
+            .map(|usage| (usage, self.rows.iter().filter(|r| self.usage(r) == usage).collect::<Vec<_>>()))
+            .filter(|(_, rows)| !rows.is_empty())
+            .collect()
+    }
+
+    /// Running, or was when the current action on it started.
     pub fn booted(&self) -> Vec<&Simulator> {
         self.rows.iter().filter(|r| self.listed_as_running(r)).collect()
     }
 
-    /// The "Stopped" section.
+    /// Every other simulator.
     pub fn shut_down(&self) -> Vec<&Simulator> {
         self.rows.iter().filter(|r| !self.listed_as_running(r)).collect()
     }
@@ -364,7 +389,8 @@ impl BarModel {
 
     /// Up and down arrows, in the order the list shows the rows.
     pub fn move_selection(&mut self, step: isize) {
-        let order: Vec<String> = self.booted().into_iter().chain(self.shut_down()).map(|r| r.udid.clone()).collect();
+        let order: Vec<String> =
+            self.sections().into_iter().flat_map(|(_, rows)| rows).map(|r| r.udid.clone()).collect();
         if order.is_empty() {
             return;
         }
@@ -1004,6 +1030,7 @@ mod tests {
             s.state = state;
             s.lease = leased.then(|| crate::model::LeaseInfo {
                 owner: "claude".into(),
+                since: chrono::Utc::now(),
                 expires_at: chrono::Utc::now() + chrono::Duration::minutes(10),
             });
             s
@@ -1040,7 +1067,8 @@ mod tests {
 
         // A lease starts while the question shows: nothing is deleted.
         m.ask_delete(&udid);
-        let lease = crate::model::LeaseInfo { owner: "ci".into(), expires_at: chrono::Utc::now() };
+        let lease =
+            crate::model::LeaseInfo { owner: "ci".into(), since: chrono::Utc::now(), expires_at: chrono::Utc::now() };
         m.apply(&BarEvent::Lease { udid: udid.clone(), lease: Some(lease) });
         assert!(m.take_delete().is_empty());
     }
@@ -1111,7 +1139,7 @@ mod tests {
         let mut stopped = m.row(&udid).unwrap().clone();
         stopped.state = SimState::Shutdown;
         m.apply(&BarEvent::Simulator(Box::new(stopped)));
-        assert!(m.booted().iter().any(|r| r.udid == udid), "stays under Running while busy");
+        assert!(m.booted().iter().any(|r| r.udid == udid), "stays with the running ones while busy");
         m.apply(&BarEvent::ActionFinished {
             id: ActionId(1),
             outcome: Err(ActionError { message: "simctl failed.".into(), next_step: Some("Try again.".into()) }),
@@ -1167,9 +1195,36 @@ mod tests {
     }
 
     #[test]
+    fn sections_say_what_is_in_use() {
+        let mut m = model(Fixture::InUse);
+        let shown = |m: &BarModel| -> Vec<(Usage, Vec<String>)> {
+            m.sections().into_iter().map(|(u, rows)| (u, rows.iter().map(|r| r.name.clone()).collect())).collect()
+        };
+        let list = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        let stopped = (Usage::Stopped, list(&["iPhone 17e", "iPhone Air"]));
+        assert_eq!(
+            shown(&m),
+            vec![
+                (Usage::InUse, list(&["iPad Pro 13-inch (M5)", "iPhone 18 Pro Max"])),
+                (Usage::Free, list(&["iPhone 18"])),
+                (Usage::OpenedByYou, list(&["iPhone 18 Pro"])),
+                stopped.clone(),
+            ]
+        );
+        // The lease ends: it is free, not opened by you.
+        let udid = m.sections()[0].1[0].udid.clone();
+        m.apply(&BarEvent::Lease { udid, lease: None });
+        assert_eq!(shown(&m)[1], (Usage::Free, list(&["iPad Pro 13-inch (M5)", "iPhone 18"])));
+
+        // A lease on a simulator that is still starting: taken already.
+        let m = with_lease_sims();
+        assert_eq!(m.usage(m.row("CCCC").unwrap()), Usage::InUse);
+    }
+
+    #[test]
     fn selection_moves_in_list_order() {
         let mut m = model(Fixture::Sample);
-        let order: Vec<String> = m.booted().into_iter().chain(m.shut_down()).map(|r| r.udid.clone()).collect();
+        let order: Vec<String> = m.sections().into_iter().flat_map(|(_, r)| r).map(|r| r.udid.clone()).collect();
         m.move_selection(1);
         assert_eq!(m.selected.as_ref(), Some(&order[0]));
         m.move_selection(1);
