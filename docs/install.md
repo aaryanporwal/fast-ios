@@ -101,6 +101,10 @@ it again, and tells you if something goes wrong. Options > Updates > Check
 for Updates checks now; untick **Check Automatically** to stop both kinds of
 check.
 
+You also get one Mac notification per new version; click it to open the panel.
+macOS asks for permission the first time. Untick **Notify Me About New
+Versions** to stop them (`FASTIOS_NOTIFY=0` does too).
+
 A Homebrew copy has the same button and runs `fast-ios update`, with its output in
 `~/Library/Application Support/fast-ios/update.log`. A copy built from a
 checkout says a release is out but cannot install it.

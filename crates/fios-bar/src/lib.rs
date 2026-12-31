@@ -50,6 +50,8 @@ pub mod theme;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub mod tiger;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
+pub mod update_notice;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub mod widgets;
 
 /// Sets up logging, reads the flags and runs the app until it quits.

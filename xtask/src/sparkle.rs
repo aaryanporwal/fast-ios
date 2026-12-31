@@ -71,8 +71,8 @@ pub fn code_in(app: &Path) -> [PathBuf; 3] {
     [framework.join("Versions/B/Autoupdate"), framework.join("Versions/B/Updater.app"), framework]
 }
 
-/// Sparkle's Info.plist keys. The app looks for updates itself, whenever its
-/// panel opens, so Sparkle's own schedule and its questions about it are off.
+/// Sparkle's Info.plist keys. The app looks for updates itself, every few
+/// minutes and whenever its panel opens, so Sparkle's own schedule and its questions about it are off.
 pub fn plist_keys() -> String {
     format!(
         "\t<key>SUFeedURL</key><string>{FEED}</string>

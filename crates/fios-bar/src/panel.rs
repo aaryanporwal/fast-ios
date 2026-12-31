@@ -747,6 +747,7 @@ impl PanelView {
         let bar = Bar::get(cx);
         let updates = bar.updates.read(cx).clone();
         let auto_updates = !bar.prefs.read(cx).settings.skip_update_checks;
+        let notices = !bar.prefs.read(cx).settings.skip_update_notices;
         let menu_updates = updates.clone();
         // `gearshape` at the body size, as a borderless menu button draws it:
         // the SF Symbol's gear is about 12 pt across, which the Lucide cog
@@ -783,6 +784,18 @@ impl PanelView {
                             });
                         },
                     ))
+                    .item(
+                        PopupMenuItem::new("Notify Me About New Versions")
+                            .checked(notices)
+                            .disabled(!auto_updates)
+                            .on_click(move |_, _, cx| {
+                                let bar = Bar::get(cx);
+                                bar.prefs.update(cx, |prefs, cx| {
+                                    prefs.update(|s| s.skip_update_notices = notices);
+                                    cx.notify();
+                                });
+                            }),
+                    )
                     .separator()
                     .item(
                         // The same switch as onboarding and `fast-ios analytics on|off`.

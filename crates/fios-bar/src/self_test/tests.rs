@@ -155,3 +155,64 @@ fn opening_the_panel_respects_check_automatically(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.update(|cx| assert!(!Bar::get(cx).updates.read(cx).checking && Bar::get(cx).updates.read(cx).info.is_none()));
 }
+
+/// Looks for updates as the timer does, and waits for the answer.
+fn check(cx: &mut TestAppContext) {
+    cx.update(|cx| Bar::get(cx).check_for_updates_automatically(cx));
+    play(cx, async |cx| {
+        until(cx, "the check", |cx| {
+            let updates = Bar::get(cx).updates.read(cx);
+            updates.info.is_some() && !updates.checking
+        })
+        .await
+    });
+    cx.run_until_parked();
+}
+
+fn set_up(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        cx.set_app_identity("dev.fast-ios.app", "fast-ios");
+        let prefs = Bar::get(cx).prefs.clone();
+        prefs.update(cx, |p, _| p.update(|s| s.onboarding_done = true));
+    });
+}
+
+/// One notification per version, however often the timer looks; a click
+/// opens the panel with its Update button.
+#[gpui::test]
+fn a_new_version_notifies_once(cx: &mut TestAppContext) {
+    let source = start(cx, &["--fixture", "sample"]);
+    set_up(cx);
+    check(cx);
+    assert_eq!(cx.shown_system_notifications(), []);
+    source.publish("999.0.0");
+    check(cx);
+    check(cx);
+    let shown = cx.shown_system_notifications();
+    assert_eq!(shown.len(), 1);
+    assert_eq!(shown[0].title, "fast-ios 999.0.0 is out");
+    source.publish("999.1.0");
+    check(cx);
+    assert_eq!(cx.shown_system_notifications().len(), 2);
+
+    cx.simulate_system_notification_response(gpui::SystemNotificationResponse {
+        tag: shown[0].tag.clone(),
+        action_id: None,
+    });
+    play(cx, async |cx| until(cx, "the panel", |cx| status::panel_is_open(cx) && shows("update")).await);
+}
+
+/// The panel is open and shows Update: a notification would repeat it, now
+/// or later.
+#[gpui::test]
+fn an_open_panel_needs_no_notification(cx: &mut TestAppContext) {
+    let source = start(cx, &["--fixture", "sample"]);
+    set_up(cx);
+    source.publish("999.0.0");
+    play(cx, async |cx| {
+        click_tiger(cx, "Update beside Quit", |cx| status::panel_is_open(cx) && shows("update")).await?;
+        click_tiger(cx, "the panel to close", |cx| !status::panel_is_open(cx)).await
+    });
+    check(cx);
+    assert_eq!(cx.shown_system_notifications(), []);
+}
