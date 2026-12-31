@@ -5,6 +5,7 @@ from the menu bar or with `fast-ios update`.
 
 ## Unreleased
 
+- The menu bar list now shows which simulators are in use, by which agent and for how long, and which are free. Ones you opened yourself have their own section.
 - The menu bar app sends one Mac notification when a new version is out. Click it to open the panel and update. To turn it off: Options > Notify Me About New Versions.
 
 ## 1.3.0 (2026-12-30)

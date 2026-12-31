@@ -13,7 +13,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use fios_core::model::{LeaseState, SimDevice, SlimProfile};
+use fios_core::model::{Lease, LeaseState, SimDevice, SlimProfile};
 use fios_core::{FiosError, catalog};
 use fios_daemon::client::{Client, ClientOptions};
 use fios_host::shell::Spawner;
@@ -210,12 +210,14 @@ fn latest_repairs() -> BTreeMap<String, Repair> {
     out
 }
 
-fn leases() -> BTreeMap<String, LeaseInfo> {
+/// Who holds which simulator, and the simulators agents can lease.
+fn leases() -> (BTreeMap<String, LeaseInfo>, BTreeSet<String>) {
     std::fs::read(fios_host::paths::state_file("leases.json"))
         .ok()
         .and_then(|b| serde_json::from_slice::<LeaseState>(&b).ok())
         .map(|s| {
-            s.leases.into_iter().map(|(u, l)| (u, LeaseInfo { owner: l.owner, expires_at: l.expires_at })).collect()
+            let info = |l: Lease| LeaseInfo { owner: l.owner, since: l.leased_at, expires_at: l.expires_at };
+            (s.leases.into_iter().map(|(u, l)| (u, info(l))).collect(), s.pool.into_keys().collect())
         })
         .unwrap_or_default()
 }
@@ -228,7 +230,7 @@ fn slimmable(labels: &BTreeSet<String>) -> BTreeSet<String> {
 pub async fn read(helper: HelperStatus) -> Result<Snapshot, FiosError> {
     let devices: Vec<SimDevice> = simctl::list_devices().await?.into_iter().filter(|d| d.is_available).collect();
     let state = state_store::load();
-    let leases = leases();
+    let (leases, pool) = leases();
     let pending = pending_light::load();
     let repairs = latest_repairs();
     let booted: Vec<String> = devices.iter().filter(|d| d.is_booted()).map(|d| d.udid.clone()).collect();
@@ -288,6 +290,7 @@ pub async fn read(helper: HelperStatus) -> Result<Snapshot, FiosError> {
             memory: memory.get(&d.udid).map(|m| Memory { bytes: m.bytes.max(0) as u64, processes: m.processes as u32 }),
             boot_age_secs: ages.get(&d.udid).map(|a| *a as u64),
             lease: leases.get(&d.udid).cloned(),
+            from_pool: leases.contains_key(&d.udid) || pool.contains(&d.udid),
             repair_still_on: last_repair.as_ref().is_some_and(|r| rows::repair_still_on(r, &disabled)),
             last_repair,
             off_groups: rows::off_groups(&disabled),

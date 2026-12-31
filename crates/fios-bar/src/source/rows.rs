@@ -185,7 +185,7 @@ pub fn savings_from_total(t: &fios_core::savings::Total) -> Savings {
 }
 
 pub fn lease_from_view(l: &LeaseView) -> LeaseInfo {
-    LeaseInfo { owner: l.lease.owner.clone(), expires_at: l.lease.expires_at }
+    LeaseInfo { owner: l.lease.owner.clone(), since: l.lease.leased_at, expires_at: l.lease.expires_at }
 }
 
 /// A repair event, as the row's "switched on for MyApp" line. None for
@@ -280,6 +280,7 @@ impl DaemonRow<'_> {
             profile: profile_info(&s.udid, s.profile_name.as_deref(), self.state),
             memory: if booted { memory } else { None },
             boot_age_secs: if booted { self.boot_age_secs } else { None },
+            from_pool: self.lease.is_some() || self.view.is_some_and(|v| v.from_pool),
             lease: self.lease,
             last_repair: self.last_repair,
             repair_still_on,

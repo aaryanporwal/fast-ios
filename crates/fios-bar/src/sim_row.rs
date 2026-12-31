@@ -14,7 +14,7 @@ use crate::app::Bar;
 use crate::assets::IconName;
 use crate::bytes;
 use crate::fit::{PanelMenu as _, Tip as _};
-use crate::model::{LightStatus, Simulator};
+use crate::model::{LightStatus, Simulator, Usage};
 use crate::panel::PanelView;
 use crate::self_test::mark;
 use crate::source::ProfileChoice;
@@ -26,6 +26,7 @@ use crate::widgets::{self, secondary};
 pub fn render(
     p: &Palette,
     row: &Simulator,
+    usage: Usage,
     model: &BarModel,
     show_off: bool,
     cx: &mut Context<'_, PanelView>,
@@ -37,6 +38,21 @@ pub fn render(
 
     let trailing: Option<AnyElement> = if busy_note.is_some() {
         Some(Spinner::new().small().into_any_element())
+    } else if let Some(lease) = &row.lease {
+        Some(
+            v_flex()
+                .items_end()
+                .gap(px(1.))
+                .child(
+                    div()
+                        .text_size(text::CALLOUT)
+                        .line_height(text::line(text::CALLOUT))
+                        .text_color(p.text)
+                        .child(lease.held(chrono::Utc::now())),
+                )
+                .children(row.memory.map(|m| secondary(p, text::CAPTION, bytes::mb(m.bytes))))
+                .into_any_element(),
+        )
     } else if let Some(m) = row.memory {
         Some(
             v_flex()
@@ -72,7 +88,7 @@ pub fn render(
                 cx.notify();
             });
         })
-        .child(widgets::device_badge(p, row.kind, row.is_booted(), row.light.is_light_now()))
+        .child(widgets::device_badge(p, row.kind, usage))
         .child(
             v_flex()
                 .flex_1()
@@ -80,7 +96,11 @@ pub fn render(
                 .gap(px(1.))
                 // `.body.weight(.medium)`.
                 .child(widgets::label(p, text::BODY, FontWeight::MEDIUM, row.name.clone()).truncate())
-                .child(secondary(p, text::CAPTION, busy_note.clone().unwrap_or_else(|| row.subtitle())).truncate()),
+                .child(
+                    secondary(p, text::CAPTION, busy_note.clone().unwrap_or_else(|| row.subtitle(usage)))
+                        .when(usage == Usage::InUse && busy_note.is_none(), |this| this.text_color(p.accent))
+                        .truncate(),
+                ),
         )
         .children(trailing.map(|t| div().pl(px(8.)).child(t)))
         .child(widgets::icon(
