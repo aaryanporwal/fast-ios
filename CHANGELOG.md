@@ -3,7 +3,7 @@
 What changed for you, newest first. fast-ios is free and open source; update it
 from the menu bar or with `fast-ios update`.
 
-## Unreleased
+## 1.4.0 (2027-01-01)
 
 - The menu bar list now shows which simulators are in use, by which agent and for how long, and which are free. Ones you opened yourself have their own section.
 - Notifications about waiting for a simulator now come from fast-ios, with its icon instead of the Script Editor one, and name the task in plain words. They need the menu bar app running; macOS asks for permission the first time.
