@@ -91,6 +91,7 @@ pub async fn release(udid: &str, shutdown: bool, log: Log<'_>) -> Result<Release
         schema_version: fios_core::SCHEMA_VERSION,
         udid: udid.to_string(),
         status: if had { "released" } else { "not-leased" }.into(),
+        detail: if had { None } else { crate::store::stopped_lease(udid) },
     })
 }
 

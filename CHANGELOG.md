@@ -7,6 +7,7 @@ from the menu bar or with `fast-ios update`.
 
 - The menu bar list now says what each simulator is, such as iPhone 17 Pro on iOS 27.0, and puts its memory first.
 - Fixed: simulators an agent has reserved but that are not running were listed as in use. They now have their own section, with an information button that says when a reservation ends.
+- A simulator that has been off for 10 minutes is no longer kept reserved, so other agents can use it. `fast-ios` tells the agent why, and how to get another.
 - fast-ios now deletes its own old leftovers: a stopped simulator it made for an agent goes, with its apps and data, after a day unused. Yours and Xcode's are never touched. To keep one, rename it; to change the wait, `fast-ios pool --delete-after 7d` or `never`. This runs while `fast-ios on` is on.
 - The Stopped list in the menu bar is folded, with a line saying what it is. Click it to open it.
 

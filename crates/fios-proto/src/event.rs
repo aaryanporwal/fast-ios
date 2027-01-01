@@ -66,6 +66,8 @@ pub enum LeaseEndReason {
     PreparerDied,
     /// The simulator was deleted.
     SimulatorGone,
+    /// The simulator had been off for too long.
+    SimulatorOff,
     #[serde(other)]
     Other,
 }

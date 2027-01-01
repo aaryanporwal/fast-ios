@@ -263,8 +263,9 @@ fast-ios leases --json        # who holds what, the pool, the queue, memory
 
 - **Order:** a free running pool simulator first (no new memory, no start),
   a stopped one second, a new one (`fast-ios-lease-…`) last.
-- **Ends by itself:** at `release`, when `--ttl` passes, or when the owner
-  exits. The owner is `--pid`, or else the caller: the first parent process
+- **Ends by itself:** at `release`, when `--ttl` passes, when the owner
+  exits, or once the simulator has been off for 10 minutes (needs the helper,
+  `fast-ios on`). `leases`, `release`, `run` and `shot` then say so. The owner is `--pid`, or else the caller: the first parent process
   that is not a shell, so a lease taken from an agent's `zsh -c` tool call
   lives as long as the agent. Any later `lease`, `release` or `leases` call
   frees dead leases.

@@ -2063,6 +2063,11 @@
             "const" : "simulator_gone",
             "description" : "The simulator was deleted.",
             "type" : "string"
+          },
+          {
+            "const" : "simulator_off",
+            "description" : "The simulator had been off for too long.",
+            "type" : "string"
           }
         ]
       },
@@ -3076,6 +3081,11 @@
           {
             "const" : "simulator_gone",
             "description" : "The simulator was deleted.",
+            "type" : "string"
+          },
+          {
+            "const" : "simulator_off",
+            "description" : "The simulator had been off for too long.",
             "type" : "string"
           }
         ]

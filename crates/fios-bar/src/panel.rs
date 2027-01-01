@@ -530,7 +530,7 @@ impl PanelView {
             sections.iter().map(|(usage, _)| *usage).rfind(|u| matches!(u, Usage::InUse | Usage::Reserved));
         for (usage, rows) in sections {
             let title = section_title(p, usage, rows.len());
-            match usage.explanation() {
+            match usage.explanation(model.helper_runs()) {
                 _ if usage == Usage::Stopped => {
                     children.push(stopped_title(p, rows.len(), model.stopped_open));
                 }

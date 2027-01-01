@@ -509,7 +509,12 @@ pub fn release() -> Value {
 
 fn release_without_savings() -> Value {
     object(
-        &[("schemaVersion", integer()), ("udid", string()), ("status", string_d("released or not-leased"))],
+        &[
+            ("schemaVersion", integer()),
+            ("udid", string()),
+            ("status", string_d("released or not-leased")),
+            ("detail", string_d("Why the lease had already ended, when its simulator stayed off.")),
+        ],
         &["schemaVersion", "udid", "status"],
     )
 }
@@ -576,6 +581,10 @@ fn leases_without_savings() -> Value {
                 )),
             ),
             ("released", strings()),
+            (
+                "endedWhileOff",
+                array_d(string(), "Leases ended in the last day because the simulator stayed off, and what to do."),
+            ),
             ("memory", memory()),
             (
                 "shutDown",

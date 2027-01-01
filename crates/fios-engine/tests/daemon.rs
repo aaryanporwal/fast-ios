@@ -466,6 +466,44 @@ fn lease_on(udid: &str, owner: Option<ProcessRef>, expires_in: i64) -> Lease {
 }
 
 #[tokio::test]
+async fn a_lease_ends_once_its_simulator_has_stayed_off() {
+    let _g = fresh().await;
+    let sim = fake();
+    let off = sim.add_device("A", "Shutdown");
+    let on = sim.add_device("B", "Booted");
+    let starting = sim.add_device("C", "Booting");
+    store::with_lock(|s| {
+        for udid in [&off, &on, &starting] {
+            s.leases.insert(udid.clone(), lease_on(udid, None, 3600));
+        }
+    })
+    .unwrap();
+    let engine = FiosEngine::new(None).with_memory(roomy()).with_off_limit(Duration::from_millis(300));
+    let d = TestDaemon::start(&sim, engine, |c| {
+        c.schedule.reap = Duration::from_millis(50);
+    });
+    let c = d.client().await;
+    let mut sub = subscribe_all(&c, vec![EventKind::LeaseReleased]).await;
+    let e = next_matching(&mut sub, "lease_released", |e| matches!(e, Event::LeaseReleased { .. })).await;
+    assert!(
+        matches!(&e.event, Event::LeaseReleased { udid, reason: LeaseEndReason::SimulatorOff, .. } if *udid == off),
+        "{:?}",
+        e.event
+    );
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    let left: BTreeSet<String> = store::load().leases.keys().cloned().collect();
+    assert_eq!(left, BTreeSet::from([on, starting]), "running and starting simulators stay leased");
+
+    // Its holder is told why, and how to get another.
+    let renew = LeaseRenewParams { udid: off.clone(), ttl_seconds: None };
+    let e = c.request(Request::LeaseRenew(renew)).await.unwrap_err();
+    assert!(e.to_string().contains("had been off for"), "{e}");
+    let out = fios_lease::commands::release(&off, false, &|_| {}).await.unwrap();
+    assert_eq!(out.status, "not-leased");
+    assert!(out.detail.unwrap().contains(&format!("fast-ios lease --udid {off}")));
+}
+
+#[tokio::test]
 async fn leases_whose_time_or_owner_is_gone_are_reaped() {
     let _g = fresh().await;
     let sim = fake();

@@ -61,6 +61,21 @@ pub fn read_only() -> std::collections::BTreeMap<String, Lease> {
     state.leases
 }
 
+/// Why the last lease on `udid` ended, when its simulator had stayed off and
+/// nobody has leased it since.
+pub fn stopped_lease(udid: &str) -> Option<String> {
+    let mut state = load();
+    reap(&mut state);
+    state.stopped_lease(udid).map(fios_core::model::StoppedLease::message)
+}
+
+/// Tells an agent that still works on `udid` that its lease has ended.
+pub fn note_stopped_lease(udid: Option<&str>, log: fios_sim::Log<'_>) {
+    if let Some(message) = udid.and_then(stopped_lease) {
+        log(&format!("Note: {message}"));
+    }
+}
+
 /// One line per pool simulator of the current set, for display only:
 /// changes nothing (the trim itself runs in `leases`, `release` and the
 /// helper). `booted`: the UDIDs simctl reports booted.

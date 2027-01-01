@@ -238,6 +238,12 @@ impl BarModel {
         self.booted_when_started.get(&row.udid).copied().unwrap_or_else(|| row.is_booted())
     }
 
+    /// The background helper (fiosd) answers: it ends the lease of a
+    /// simulator that stays off.
+    pub fn helper_runs(&self) -> bool {
+        self.connection == Some(Connection::Connected)
+    }
+
     /// Which section a row is in. A simulator an action is starting or
     /// stopping stays in its section until the action ends.
     pub fn usage(&self, row: &Simulator) -> Usage {

@@ -148,6 +148,10 @@ impl LeaseToolOutput {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ReleaseToolOutput {
+    /// Why it was not leased any more, when fast-ios ended the lease because
+    /// the simulator had stayed off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
     pub schema_version: i64,
     pub udid: String,
     /// "released" or "not-leased".
@@ -206,6 +210,10 @@ pub struct LeasesToolOutput {
     pub queue: Vec<QueueRow>,
     /// Leases this call freed because their TTL passed or their owner exited.
     pub released: Vec<String>,
+    /// Leases fast-ios ended in the last day because the simulator had
+    /// stayed off: whose, why, and how to get another.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ended_while_off: Vec<String>,
     pub memory: MemoryStatus,
     /// Free pool simulators this call shut down: udid and reason (memory,
     /// idle, over-size).
@@ -259,6 +267,7 @@ impl LeasesToolOutput {
                 })
                 .collect(),
             released: l.released.clone(),
+            ended_while_off: l.ended_while_off.clone(),
             memory: l.memory.clone(),
             shut_down: l.shut_down.clone(),
             pool_status: l.pool_status.clone(),
