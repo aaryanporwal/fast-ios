@@ -24,6 +24,8 @@
 //!   `memory`, `simulators`, `largestApps`).
 //! - [`trim`] (PoolTrim.swift): `Reason`, `Decision`, `free_since`,
 //!   `candidates`, `decide`, `idle_limit`, `describe`.
+//! - [`leftovers`]: `sweep`, `sweep_hourly` (the helper calls it),
+//!   `decide`, `delete_after`, `is_pool_name`.
 //! - [`pool`] (Pool.swift): `PoolConfig` (`pool.json`), `PoolOutput`,
 //!   `set(size, profile, runtime, device_type, policy, timeout,
 //!   idle_minutes, log)`.
@@ -75,6 +77,7 @@
 #![forbid(unsafe_code)]
 
 pub mod commands;
+pub mod leftovers;
 pub mod manager;
 pub mod notice;
 pub mod output;

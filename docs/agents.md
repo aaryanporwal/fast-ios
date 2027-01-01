@@ -303,6 +303,11 @@ fast-ios leases --json        # who holds what, the pool, the queue, memory
   `environmentMatched` says whether the agent still needs to sign in.
 - **Warm pool:** a released simulator keeps running for the next lease; idle
   pool simulators beyond `FASTIOS_MAX_IDLE` (1) are shut down.
+- **Leftovers:** with `fast-ios on`, a stopped simulator fast-ios created is
+  deleted, with its apps and data, once nobody has leased or started it for
+  a day. `fast-ios pool --delete-after 7d` or `never` changes that; renaming
+  a simulator keeps it. Templates, and simulators from Xcode or you, are
+  never deleted.
 - **Safe for parallel callers:** state is in
   `~/Library/Application Support/fast-ios/leases.json`, changed only under
   `flock(2)` on `leases.lock`. The lock is never held across a start. The

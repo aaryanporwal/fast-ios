@@ -549,6 +549,14 @@ fn many_stopped() -> Vec<Simulator> {
             sims.push(sim);
         }
     }
+    // What agents leave behind, and the template new ones are copied from.
+    for (i, name) in ["fast-ios-lease-3fa85f64", "fast-ios-lease-9b1deb4d", "fast-ios-template-ios-27-0-iphone-18-pro"]
+        .into_iter()
+        .enumerate()
+    {
+        let udid = format!("00002{i:03}-0000-4000-8000-000000002{i:03}");
+        sims.push(base_sim(&udid, name, "iOS 27.0", DeviceKind::Phone, SimState::Shutdown));
+    }
     sims
 }
 
