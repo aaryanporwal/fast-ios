@@ -463,7 +463,21 @@ pub async fn run(ctx: &Ctx, f: &args::Parsed) -> Result<i32> {
 
 // MARK: - pool
 
+/// "7d" or "7" in days, "never" as 0.
+fn parse_days(s: &str) -> Option<i64> {
+    if s == "never" {
+        return Some(0);
+    }
+    s.strip_suffix('d').unwrap_or(s).parse().ok().filter(|n| (1..=3650).contains(n))
+}
+
 pub async fn pool(ctx: &Ctx, f: &args::Parsed) -> Result<i32> {
+    if let Some(after) = f.value("--delete-after") {
+        let Some(days) = parse_days(&after) else {
+            return Err(FiosError::usage(format!("--delete-after needs days such as 7d, or never; got {after}.")));
+        };
+        engine::pool_set_delete_after_days(days)?;
+    }
     let Some(size) = f.value("--size") else {
         if let Some(idle) = f.value("--idle") {
             match args::parse_duration(&idle) {
@@ -477,6 +491,12 @@ pub async fn pool(ctx: &Ctx, f: &args::Parsed) -> Result<i32> {
             l.warm_size,
             duration(l.idle_limit_seconds)
         ));
+        output::line(match engine::pool_delete_after() {
+            Some(after) => format!(
+                "With `fast-ios on`, a stopped one nobody used for {after} is deleted. Change it with `--delete-after 7d` or `never`; rename one to keep it."
+            ),
+            None => "Stopped ones are never deleted. Change it with `--delete-after 1d`.".into(),
+        });
         output::lines(super::lease::pool_lines(&l.shut_down, &l.pool_status));
         return Ok(exit::OK);
     };
@@ -541,6 +561,16 @@ pub async fn doctor(ctx: &Ctx) -> Result<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn delete_after_takes_days_or_never() {
+        assert_eq!(parse_days("7d"), Some(7));
+        assert_eq!(parse_days("1"), Some(1));
+        assert_eq!(parse_days("never"), Some(0));
+        for bad in ["0d", "-1d", "30m", "12h", "d", ""] {
+            assert_eq!(parse_days(bad), None, "{bad}");
+        }
+    }
 
     #[test]
     fn doctor_in_words() {

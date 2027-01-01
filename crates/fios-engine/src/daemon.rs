@@ -421,16 +421,23 @@ fn pool_view(c: &fios_lease::PoolConfig) -> PoolView {
 
 /// [`PoolTrimmer`] over fios-lease's idle trim (Swift's
 /// `LeaseManager.trimIdle`, which the helper's PoolTrimmer called once a
-/// minute). Keeps what each trim shut down.
+/// minute), and once an hour its deleting of old leftovers. Keeps what each
+/// trim shut down and deleted.
 #[derive(Default)]
 pub struct LeaseTrimmer {
     decisions: Mutex<Vec<Decision>>,
+    deleted: Mutex<Vec<String>>,
 }
 
 impl LeaseTrimmer {
     /// What the trims so far shut down, emptied.
     pub fn take(&self) -> Vec<Decision> {
         std::mem::take(&mut *self.decisions.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+
+    /// UDIDs of the leftovers the trims so far deleted, emptied.
+    pub fn take_deleted(&self) -> Vec<String> {
+        std::mem::take(&mut *self.deleted.lock().unwrap_or_else(|e| e.into_inner()))
     }
 }
 
@@ -439,6 +446,8 @@ impl PoolTrimmer for LeaseTrimmer {
         Box::pin(async move {
             let d = manager::trim_idle(log).await;
             self.decisions.lock().unwrap_or_else(|e| e.into_inner()).extend(d);
+            let gone = fios_lease::leftovers::sweep_hourly(log).await;
+            self.deleted.lock().unwrap_or_else(|e| e.into_inner()).extend(gone);
         })
     }
 }
@@ -1098,6 +1107,9 @@ impl Engine for FiosEngine {
         let trimmer = LeaseTrimmer::default();
         self.scoped(None, helper.trim_pool(&trimmer)).await;
         let decisions = trimmer.take();
+        if !trimmer.take_deleted().is_empty() {
+            cx.request_refresh();
+        }
         if decisions.is_empty() {
             return Ok(());
         }
@@ -1214,9 +1226,12 @@ mod tests {
 
     #[test]
     fn pool_config_view() {
-        let v = pool_view(&fios_lease::PoolConfig { size: 2, idle_minutes: Some(15) });
+        let v = pool_view(&fios_lease::PoolConfig { size: 2, idle_minutes: Some(15), delete_after_days: None });
         assert_eq!(v, PoolView { size: 2, idle_minutes: Some(15) });
-        assert_eq!(pool_view(&fios_lease::PoolConfig { size: -1, idle_minutes: None }).size, 0);
+        assert_eq!(
+            pool_view(&fios_lease::PoolConfig { size: -1, idle_minutes: None, delete_after_days: None }).size,
+            0
+        );
     }
 
     #[test]

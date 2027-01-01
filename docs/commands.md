@@ -268,6 +268,7 @@ when a service that is off now must come back on.
 | `fast-ios run` | Get a light simulator, install, launch; prints the UDID |
 | `fast-ios apps` | The app cache: built apps reused while native code is unchanged |
 | `fast-ios pool --size N` | Keep N light simulators running and free for the next `run` or `lease` |
+| `fast-ios pool --delete-after 7d` | How long a stopped simulator fast-ios made is kept unused (1 day; `never` keeps them) |
 | `fast-ios doctor` | Checks the Mac; a fix line for each problem |
 | `fast-ios bench` | Full vs fast-ios vs simslim, measured on your Mac |
 | `fast-ios status` | Every simulator: light or full, running or not, memory (`--verbose`: light set, UDID) |

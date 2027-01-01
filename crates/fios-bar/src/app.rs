@@ -451,6 +451,7 @@ fn schedule_memory_notice(bar: &Bar, cx: &mut App) {
             cx.background_executor().timer(NOTICE_EVERY).await;
             let notice = read_memory_notice();
             let alert = simulator_notice::read();
+            let delete_after = read_delete_after();
             cx.update(|cx| {
                 watch.look(alert, notice.is_some(), &bar, cx);
                 if bar.model.read(cx).memory_notice != notice {
@@ -459,10 +460,22 @@ fn schedule_memory_notice(bar: &Bar, cx: &mut App) {
                         cx.notify();
                     });
                 }
+                if bar.model.read(cx).delete_after_days != delete_after {
+                    bar.model.update(cx, |m, cx| {
+                        m.delete_after_days = delete_after;
+                        cx.notify();
+                    });
+                }
             });
         }
     })
     .detach();
+}
+
+/// `deleteAfterDays` in `pool.json` (`fast-ios pool --delete-after`).
+fn read_delete_after() -> Option<i64> {
+    let config: serde_json::Value = fios_host::fsx::read_json(&fios_host::paths::state_file("pool.json"))?;
+    config.get("deleteAfterDays")?.as_i64()
 }
 
 /// How long after launch the first update check runs, and how often after.

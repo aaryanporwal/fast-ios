@@ -689,10 +689,12 @@ pub fn remove_leftovers(items: &[Leftover]) -> (Vec<Leftover>, Vec<(Leftover, St
 }
 
 /// The helper's pool trim: idle pool simulators that are not worth their
-/// memory are shut down (`LeaseManager.trimIdle`).
+/// memory are shut down (`LeaseManager.trimIdle`), and old leftovers are
+/// deleted.
 fn trim_pool(log: Log<'_>) -> fios_host::shell::BoxFuture<'_, ()> {
     Box::pin(async move {
         fios_lease::manager::trim_idle(log).await;
+        fios_lease::leftovers::sweep_hourly(log).await;
     })
 }
 
@@ -982,6 +984,19 @@ pub async fn pool_set_idle_minutes(ctx: &Ctx, minutes: i64) -> Result<()> {
     let mut c = fios_lease::PoolConfig::load();
     c.idle_minutes = Some(minutes);
     c.save()
+}
+
+/// 0 days: never.
+pub fn pool_set_delete_after_days(days: i64) -> Result<()> {
+    let mut c = fios_lease::PoolConfig::load();
+    c.delete_after_days = Some(days);
+    c.save()
+}
+
+/// How long a stopped, unused pool simulator is kept ("1 day"); None: never
+/// deleted.
+pub fn pool_delete_after() -> Option<String> {
+    fios_lease::leftovers::delete_after().map(|d| fios_lease::leftovers::days(d.num_days()))
 }
 
 /// `fast-ios pool` without `--size`.

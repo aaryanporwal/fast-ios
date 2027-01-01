@@ -154,7 +154,7 @@ fn devices_json(w: &World, set: &Path, only_available: bool) -> Value {
         e.insert("state".into(), json!(d.state.as_str()));
         e.insert("name".into(), json!(d.name));
         if let Some(at) = &d.last_booted_at {
-            e.insert("lastBootedAt".into(), json!(fios_core::json::date::format(at)));
+            e.insert("lastUsedAt".into(), json!(fios_core::json::date::format(at)));
             e.insert("logPathSize".into(), json!(65_536));
         }
         by_runtime.entry(d.runtime.clone()).or_default().push(Value::Object(e));
