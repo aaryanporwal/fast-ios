@@ -10,7 +10,7 @@
 //! what the CLI's `--set` calls), then `FASTIOS_DEVICE_SET`. None means the
 //! default set. Every simctl call passes `--set` when one applies.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::future::Future;
 use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -211,6 +211,44 @@ pub fn parse_devices(json: &[u8]) -> Result<Vec<SimDevice>, FiosError> {
     Ok(devices)
 }
 
+/// Device type identifier -> the name Xcode shows ("iPad Pro 13-inch (M5)").
+static DEVICE_TYPE_NAMES: OnceCell<HashMap<String, String>> = OnceCell::const_new();
+
+/// Parses `simctl list devicetypes -j` into identifier -> name.
+pub fn parse_device_types(json: &[u8]) -> Result<HashMap<String, String>, FiosError> {
+    #[derive(Deserialize)]
+    struct Output {
+        devicetypes: Vec<DeviceType>,
+    }
+    #[derive(Deserialize)]
+    struct DeviceType {
+        identifier: String,
+        name: String,
+    }
+    let list: Output = serde_json::from_slice(json)?;
+    Ok(list.devicetypes.into_iter().map(|t| (t.identifier, t.name)).collect())
+}
+
+/// Reads the device types' names for [`device_type_name`], once per process.
+/// A failed read is tried again at the next call.
+pub async fn load_device_type_names() {
+    let read = DEVICE_TYPE_NAMES
+        .get_or_try_init(|| async { parse_device_types(&simctl(["list", "devicetypes", "-j"]).await?.stdout) })
+        .await;
+    if let Err(e) = read {
+        tracing::debug!("device types: {e}");
+    }
+}
+
+/// "iPhone 18 Pro" for its device type identifier: Xcode's name once
+/// [`load_device_type_names`] has read it, else the identifier's own words.
+pub fn device_type_name(identifier: &str) -> String {
+    DEVICE_TYPE_NAMES
+        .get()
+        .and_then(|names| names.get(identifier).cloned())
+        .unwrap_or_else(|| identifier.rsplit('.').next().unwrap_or(identifier).replace('-', " "))
+}
+
 /// Every simulator in the device set.
 pub async fn list_devices() -> Result<Vec<SimDevice>, FiosError> {
     let r = simctl(["list", "devices", "-j"]).await?;
@@ -381,6 +419,15 @@ mod tests {
         let out = "disabled services = {\n\t\"com.apple.assetsd\" => disabled\n\t\"com.apple.contactsd\" => true\n\t\"com.apple.backboardd\" => enabled\n\t\"com.apple.healthd\" => false\n}\n";
         assert_eq!(parse_disabled(out), ["com.apple.assetsd", "com.apple.contactsd"].map(String::from).into());
         assert!(parse_disabled("").is_empty());
+    }
+
+    #[test]
+    fn device_type_names() {
+        let id = "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro";
+        let json = format!(r#"{{"devicetypes":[{{"identifier":"{id}","name":"iPhone 18 Pro","bundlePath":"/x"}}]}}"#);
+        assert_eq!(parse_device_types(json.as_bytes()).unwrap()[id], "iPhone 18 Pro");
+        // Not listed by simctl: the identifier's own words.
+        assert_eq!(device_type_name("com.apple.CoreSimulator.SimDeviceType.Not-Listed"), "Not Listed");
     }
 
     #[test]

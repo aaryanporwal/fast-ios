@@ -367,6 +367,7 @@ async fn resync(client: &Client, mirror: &mut Mirror, sink: &EventSink) -> Resul
     let state = fios_sim::state_store::load();
     let booted: Vec<String> = doc.simulators.iter().filter(|s| s.state == "Booted").map(|s| s.udid.clone()).collect();
     let ages = boot_ages(&booted).await;
+    fios_sim::simctl::load_device_type_names().await;
     mirror.rows = doc
         .simulators
         .iter()

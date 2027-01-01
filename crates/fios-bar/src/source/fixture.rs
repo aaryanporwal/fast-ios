@@ -398,6 +398,7 @@ fn base_sim(udid: &str, name: &str, runtime: &str, kind: DeviceKind, state: SimS
     Simulator {
         udid: udid.into(),
         name: name.into(),
+        model: Some(name.into()),
         runtime: runtime.into(),
         kind,
         state,
@@ -486,7 +487,8 @@ fn sample(now: fios_core::Date) -> Snapshot {
     }
 }
 
-/// Two more simulators from the pool: one leased, one free.
+/// Three more simulators from the pool: one in use, one reserved but
+/// stopped (named as leases are) and one free.
 fn pool_sims(now: fios_core::Date) -> Vec<Simulator> {
     let sim = |udid: &str, name: &str, mb: u64| {
         let mut sim = base_sim(udid, name, "iOS 27.0", DeviceKind::Phone, SimState::Booted);
@@ -502,7 +504,17 @@ fn pool_sims(now: fios_core::Date) -> Vec<Simulator> {
         since: now - ChronoDuration::minutes(4),
         expires_at: now + ChronoDuration::minutes(56),
     });
-    vec![leased, sim("C60A2D17-8E3B-4F5C-B2D4-6F8091B2C355", "iPhone 18", 806)]
+    let mut reserved = sim("2954DEBE-5D3C-4B8A-9E1F-7A9102C3D466", "iPhone SE (3rd generation)", 0);
+    reserved.name = "fast-ios-lease-2954debe".into();
+    reserved.state = SimState::Shutdown;
+    reserved.memory = None;
+    reserved.boot_age_secs = None;
+    reserved.lease = Some(LeaseInfo {
+        owner: "short-stack-sim-check".into(),
+        since: now - ChronoDuration::minutes(19),
+        expires_at: now + ChronoDuration::minutes(41),
+    });
+    vec![leased, reserved, sim("C60A2D17-8E3B-4F5C-B2D4-6F8091B2C355", "iPhone 18", 806)]
 }
 
 /// Every device Xcode offers on two runtimes, stopped, half of them light:
