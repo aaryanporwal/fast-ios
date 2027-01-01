@@ -10,6 +10,8 @@ use std::path::PathBuf;
 
 use fios_core::Date;
 
+use crate::bytes;
+
 /// What the list area shows.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum LoadState {
@@ -250,8 +252,11 @@ impl OffGroup {
 /// Who a simulator is for right now: the list's sections, in order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Usage {
-    /// An agent or tool leases it.
+    /// An agent or tool leases it, and it runs.
     InUse,
+    /// An agent or tool leases it, but it is not running: nobody else gets
+    /// it, and it uses no memory.
+    Reserved,
     /// Running, from fast-ios's pool, and nobody leases it: the next agent
     /// gets it.
     Free,
@@ -264,16 +269,25 @@ pub enum Usage {
 
 impl Usage {
     /// Every section, in the list's order.
-    pub const ALL: [Usage; 4] = [Usage::InUse, Usage::Free, Usage::OpenedByYou, Usage::Stopped];
+    pub const ALL: [Usage; 5] = [Usage::InUse, Usage::Reserved, Usage::Free, Usage::OpenedByYou, Usage::Stopped];
 
     /// The section's title, without its count.
     pub fn title(self) -> &'static str {
         match self {
             Usage::InUse => "In use",
+            Usage::Reserved => "Reserved",
             Usage::Free => "Free",
             Usage::OpenedByYou => "Opened by you",
             Usage::Stopped => "Stopped",
         }
+    }
+
+    /// What the information button beside the title explains, for a title
+    /// that does not explain itself.
+    pub fn explanation(self) -> Option<&'static str> {
+        (self == Usage::Reserved).then_some(
+            "An agent has reserved these, but they are not running. They use disk space but no memory, and no other agent can take them. A reservation ends when the agent releases it or quits, and at the latest at the time shown.",
+        )
     }
 }
 
@@ -284,6 +298,9 @@ pub struct Simulator {
     pub udid: String,
     /// "iPhone 18 Pro".
     pub name: String,
+    /// The device type, "iPhone 18 Pro", when known. Lease simulators are
+    /// named "fast-ios-lease-…", which does not say it.
+    pub model: Option<String>,
     /// "iOS 27.0".
     pub runtime: String,
     /// For the icon.
@@ -362,13 +379,34 @@ impl Simulator {
         }
     }
 
-    /// The second line of the row: who has it ("Claude · Fix login"),
-    /// "iOS 27.0, ready for an agent", or "iOS 27.0, Light for MyApp".
+    /// "iPhone 18 Pro, iOS 27.0", or "iOS 27.0" when the name says the
+    /// device type already.
+    pub fn device(&self) -> String {
+        match &self.model {
+            Some(model) if *model != self.name => format!("{model}, {}", self.runtime),
+            _ => self.runtime.clone(),
+        }
+    }
+
+    /// The second line of the row: the device, and for one nobody leases
+    /// "ready for an agent" or "Light for MyApp". A leased row says who has
+    /// it on a line of its own.
     pub fn subtitle(&self, usage: Usage) -> String {
         match (&self.lease, usage) {
-            (Some(lease), _) => lease.holder(),
-            (None, Usage::Free) => format!("{}, ready for an agent", self.runtime),
-            (None, _) => format!("{}, {}", self.runtime, self.state_title()),
+            (Some(_), _) => self.device(),
+            (None, Usage::Free) => format!("{}, ready for an agent", self.device()),
+            (None, _) => format!("{}, {}", self.device(), self.state_title()),
+        }
+    }
+
+    /// The memory figure of the row, or what stands in for it. None for a
+    /// stopped simulator nobody leases: its section says so.
+    pub fn memory_text(&self) -> Option<String> {
+        match (self.state, self.memory) {
+            (SimState::Booted, Some(m)) => Some(bytes::mb(m.bytes)),
+            (SimState::Booted, None) => Some("Measuring".into()),
+            (SimState::Booting, _) => Some("Starting".into()),
+            _ => self.lease.is_some().then(|| "Not running".into()),
         }
     }
 
@@ -637,6 +675,7 @@ mod tests {
         Simulator {
             udid: "U1".into(),
             name: "iPhone 18 Pro".into(),
+            model: Some("iPhone 18 Pro".into()),
             runtime: "iOS 27.0".into(),
             kind: DeviceKind::Phone,
             state: SimState::Booted,
@@ -669,12 +708,25 @@ mod tests {
     }
 
     #[test]
-    fn subtitle_prefers_the_lease() {
+    fn rows_say_the_device_and_its_memory() {
         let mut s = sim(LightStatus::Light, 5, Some("general"));
         assert_eq!(s.subtitle(Usage::OpenedByYou), "iOS 27.0, Light, general set");
         assert_eq!(s.subtitle(Usage::Free), "iOS 27.0, ready for an agent");
+        assert_eq!(s.memory_text().unwrap(), "Measuring");
+        s.name = "fast-ios-lease-2954debe".into();
+        assert_eq!(s.subtitle(Usage::Free), "iPhone 18 Pro, iOS 27.0, ready for an agent");
         s.lease = Some(lease("Claude · Fix login"));
-        assert_eq!(s.subtitle(Usage::InUse), "Claude · Fix login");
+        s.memory = Some(Memory { bytes: 874 << 20, processes: 9 });
+        assert_eq!(s.subtitle(Usage::InUse), "iPhone 18 Pro, iOS 27.0");
+        assert_eq!(s.memory_text().unwrap(), "874 MB");
+        s.state = SimState::Booting;
+        assert_eq!(s.memory_text().unwrap(), "Starting");
+        s.state = SimState::Shutdown;
+        assert_eq!(s.memory_text().unwrap(), "Not running");
+        s.lease = None;
+        assert_eq!(s.memory_text(), None);
+        s.model = None;
+        assert_eq!(s.device(), "iOS 27.0");
     }
 
     fn lease(owner: &str) -> LeaseInfo {

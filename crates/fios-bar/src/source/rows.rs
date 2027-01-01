@@ -272,6 +272,7 @@ impl DaemonRow<'_> {
         Simulator {
             udid: s.udid.clone(),
             name: s.name.clone(),
+            model: s.device_type.as_deref().map(fios_sim::simctl::device_type_name),
             runtime,
             kind: DeviceKind::from_device_type(s.device_type.as_deref()),
             state: SimState::from_simctl(&s.state),

@@ -229,6 +229,7 @@ fn slimmable(labels: &BTreeSet<String>) -> BTreeSet<String> {
 /// Everything, as Swift's `BarModel.refresh` read it.
 pub async fn read(helper: HelperStatus) -> Result<Snapshot, FiosError> {
     let devices: Vec<SimDevice> = simctl::list_devices().await?.into_iter().filter(|d| d.is_available).collect();
+    simctl::load_device_type_names().await;
     let state = state_store::load();
     let (leases, pool) = leases();
     let pending = pending_light::load();
@@ -281,6 +282,7 @@ pub async fn read(helper: HelperStatus) -> Result<Snapshot, FiosError> {
         rows_out.push(Simulator {
             udid: d.udid.clone(),
             name: d.name.clone(),
+            model: d.device_type_identifier.as_deref().map(simctl::device_type_name),
             runtime: d.runtime_name(),
             kind: DeviceKind::from_device_type(d.device_type_identifier.as_deref()),
             state: SimState::from_simctl(&d.state),

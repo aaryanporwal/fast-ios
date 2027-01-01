@@ -84,6 +84,15 @@ fn onboarding_opens_the_window(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_information_button_explains_reserved(cx: &mut TestAppContext) {
+    start(cx, &["--fixture", "in-use", "--open-menu"]);
+    play(cx, async |cx| {
+        until(cx, "the panel", |cx| status::panel_is_open(cx) && shows("about-reserved")).await?;
+        click(cx, "about-reserved", "what Reserved means", |_| shows("reserved-info")).await
+    });
+}
+
+#[gpui::test]
 fn escape_closes_the_panel(cx: &mut TestAppContext) {
     start(cx, &["--fixture", "sample", "--open-menu"]);
     play(cx, async |cx| {

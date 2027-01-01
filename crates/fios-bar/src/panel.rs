@@ -50,6 +50,8 @@ pub struct PanelView {
     scroll: ScrollHandle,
     /// "Measured"/"Estimate" pressed: the basis sentence shows.
     show_basis: bool,
+    /// The information button beside "Reserved" pressed: its text shows.
+    show_reserved_info: bool,
     /// Rows whose "What's turned off" is open.
     pub(crate) show_off: HashSet<String>,
     /// The quit question is showing in the footer.
@@ -94,6 +96,7 @@ impl PanelView {
             focus,
             scroll: ScrollHandle::new(),
             show_basis: false,
+            show_reserved_info: false,
             show_off: HashSet::new(),
             asking_quit: false,
             quitting: false,
@@ -436,8 +439,9 @@ fn loading_header() -> AnyElement {
 }
 
 /// "In use, 2".
-fn section_title(p: &Palette, usage: Usage, count: usize) -> AnyElement {
-    div()
+fn section_title(p: &Palette, usage: Usage, count: usize) -> gpui::Div {
+    h_flex()
+        .gap(px(2.))
         .px(px(10.))
         .pt(px(6.))
         .pb(px(3.))
@@ -446,7 +450,6 @@ fn section_title(p: &Palette, usage: Usage, count: usize) -> AnyElement {
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(p.text_secondary)
         .child(format!("{}, {count}", usage.title()))
-        .into_any_element()
 }
 
 /// "Stopped, 41" with a chevron: opens and closes the section. The line
@@ -523,11 +526,36 @@ impl PanelView {
         self.row_index.clear();
         let sections = model.sections();
         let none_free = !sections.iter().any(|(usage, _)| *usage == Usage::Free);
+        let last_leased =
+            sections.iter().map(|(usage, _)| *usage).rfind(|u| matches!(u, Usage::InUse | Usage::Reserved));
         for (usage, rows) in sections {
-            if usage == Usage::Stopped {
-                children.push(stopped_title(p, rows.len(), model.stopped_open));
-            } else {
-                children.push(section_title(p, usage, rows.len()));
+            let title = section_title(p, usage, rows.len());
+            match usage.explanation() {
+                _ if usage == Usage::Stopped => {
+                    children.push(stopped_title(p, rows.len(), model.stopped_open));
+                }
+                Some(explanation) => {
+                    let about = Button::new("about-reserved")
+                        .icon(IconName::Info)
+                        .ghost()
+                        .xsmall()
+                        .tip(format!("What \"{}\" means", usage.title()))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.show_reserved_info = !this.show_reserved_info;
+                            cx.notify();
+                        }));
+                    children.push(title.child(mark("about-reserved", about)).into_any_element());
+                    if self.show_reserved_info {
+                        let helper_on = Bar::get(cx).keep_light.read(cx).is_on();
+                        let text = match model.deletion_note(helper_on) {
+                            Some(note) => format!("{explanation} {note}"),
+                            None => explanation.to_string(),
+                        };
+                        let info = secondary(p, text::CAPTION, text).px(px(10.)).pb(px(4.));
+                        children.push(mark("reserved-info", info));
+                    }
+                }
+                None => children.push(title.into_any_element()),
             }
             for row in rows.into_iter().filter(|_| model.shows_rows(usage)) {
                 self.row_index.insert(row.udid.clone(), children.len());
@@ -536,8 +564,8 @@ impl PanelView {
             }
             // Agents have simulators and none is left: say so, rather than
             // leave the section out.
-            if usage == Usage::InUse && none_free {
-                children.push(section_title(p, Usage::Free, 0));
+            if Some(usage) == last_leased && none_free {
+                children.push(section_title(p, Usage::Free, 0).into_any_element());
                 children.push(secondary(p, text::CAPTION, "None right now.").px(px(10.)).pb(px(4.)).into_any_element());
             }
         }
