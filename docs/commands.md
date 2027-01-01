@@ -107,7 +107,8 @@ current folder (Xcode DerivedData whose workspace is in this folder,
 `ios/build` for Expo, or `build/`) and says which one. It prints the
 simulator's ID (UDID) on stdout, so `UDID=$(fast-ios run)` works. The
 simulator stays yours until `fast-ios release <udid>`, until `--ttl` passes
-(30 minutes), or until your shell exits. After that it keeps running, so the
+(30 minutes), until your shell exits, or until it has been off for 10
+minutes. After that it keeps running, so the
 next `run` only installs and launches.
 
 When macOS memory pressure is above normal, or too little memory is free,

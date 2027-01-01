@@ -239,6 +239,7 @@ async fn run_once(r: &RunRequest, log: Log<'_>) -> Result<RunOutput, FiosError> 
                 device.name, l.owner, device.udid
             ));
         }
+        fios_lease::store::note_stopped_lease(Some(&device.udid), &both);
         both(&format!("Making {} light for {}…", device.name, facts.app_name()));
         slimmer::slim(&device, &slim_profile, true, &both).await?;
         (udid, name, simulator_source) = (device.udid.clone(), device.name.clone(), "given");

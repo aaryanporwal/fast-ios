@@ -1993,7 +1993,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "A whole simulator, for what a lane cannot do: try lane_start first to see, tap and type in an app (about 37 MB per copy instead of 0.7 to 3 GB). Lease when you need system alerts or permission prompts, push, URL opens, extensions or widgets, the software keyboard, Metal or video content, gestures beyond tap, a separate Keychain or data container, an app kind not tested in a lane (Flutter, React Native, Unity), or your own tools (xcodebuild test, simctl). Get a light, running simulator for this agent instead of booting your own. Reuses a free booted pool simulator (seconds), boots a shut-down one, or creates one (about 1 to 2 min). The lease ends at release, after ttl, or when the owner process exits (pid, else the caller). When no simulator is free and the Mac is short of memory, it frees what it can (idle pool simulators, Metro and xcodebuild left by agents that exited) and waits in a first-come line for memory or a released simulator, up to waitForMemory (default 5m; progress notifications say why and your place in line). If that runs out the result has status \"refused\", reason \"memory\", what uses the memory (simulators, largestApps), reclaimed and nextStep. udid leases one specific simulator, waiting while another agent holds it (reason \"held\"). environment (such as \"staging\") prefers a simulator already signed in to it; environmentMatched says whether you still need to sign in. Only simulators fast-ios created are leased, unless udid or allowExisting names others.",
+      "description": "A whole simulator, for what a lane cannot do: try lane_start first to see, tap and type in an app (about 37 MB per copy instead of 0.7 to 3 GB). Lease when you need system alerts or permission prompts, push, URL opens, extensions or widgets, the software keyboard, Metal or video content, gestures beyond tap, a separate Keychain or data container, an app kind not tested in a lane (Flutter, React Native, Unity), or your own tools (xcodebuild test, simctl). Get a light, running simulator for this agent instead of booting your own. Reuses a free booted pool simulator (seconds), boots a shut-down one, or creates one (about 1 to 2 min). The lease ends at release, after ttl, when the owner process exits (pid, else the caller), or once the simulator has been off for 10 minutes. When no simulator is free and the Mac is short of memory, it frees what it can (idle pool simulators, Metro and xcodebuild left by agents that exited) and waits in a first-come line for memory or a released simulator, up to waitForMemory (default 5m; progress notifications say why and your place in line). If that runs out the result has status \"refused\", reason \"memory\", what uses the memory (simulators, largestApps), reclaimed and nextStep. udid leases one specific simulator, waiting while another agent holds it (reason \"held\"). environment (such as \"staging\") prefers a simulator already signed in to it; environmentMatched says whether you still need to sign in. Only simulators fast-ios created are leased, unless udid or allowExisting names others.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -2629,6 +2629,10 @@
           "schemaVersion": {
             "type": "integer"
           },
+          "detail": {
+            "description": "Why the lease had already ended, when its simulator stayed off.",
+            "type": "string"
+          },
           "status": {
             "description": "released or not-leased",
             "type": "string"
@@ -2831,6 +2835,13 @@
                 "enqueuedAt"
               ],
               "type": "object"
+            },
+            "type": "array"
+          },
+          "endedWhileOff": {
+            "description": "Leases ended in the last day because the simulator stayed off, and what to do.",
+            "items": {
+              "type": "string"
             },
             "type": "array"
           },

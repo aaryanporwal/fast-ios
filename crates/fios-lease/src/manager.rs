@@ -1316,6 +1316,8 @@ pub struct LeaseListing {
     pub queue: Vec<LeaseTicket>,
     /// Leases this call freed (TTL passed or owner exited).
     pub released: Vec<String>,
+    /// Why leases ended while their simulator was off, in words.
+    pub ended_while_off: Vec<String>,
     pub memory: MemoryStatus,
     /// Free pool simulators this call shut down, and why.
     pub shut_down: Vec<Decision>,
@@ -1390,6 +1392,7 @@ pub async fn list() -> Result<LeaseListing, FiosError> {
         pool,
         queue: state.queue.clone(),
         released: released.into_iter().map(|l| l.udid).collect(),
+        ended_while_off: state.stopped_leases.values().map(|s| s.message()).collect(),
         memory,
         shut_down: stopped,
         pool_status,

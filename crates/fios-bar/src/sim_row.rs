@@ -39,9 +39,7 @@ pub fn render(
         Some(Spinner::new().small().into_any_element())
     } else {
         let below = match (&row.lease, row.memory) {
-            (Some(lease), _) if usage == Usage::Reserved => {
-                Some(format!("until {}", state::format_time(lease.expires_at)))
-            }
+            (Some(lease), _) if usage == Usage::Reserved => Some(lease.ends(chrono::Utc::now(), model.helper_runs())),
             (Some(lease), _) => Some(lease.held(chrono::Utc::now())),
             (None, Some(m)) => Some(format!("{} processes", m.processes)),
             (None, None) => None,

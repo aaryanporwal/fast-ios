@@ -1193,6 +1193,7 @@ pub async fn shot_check_app(ctx: &Ctx, app: &str) -> Result<()> {
 /// `fast-ios shot`; returns Shot.Result as JSON (the shot tool's output).
 pub async fn shot(ctx: &Ctx, options: &ShotOptions, log: Log<'_>) -> Result<Value> {
     let o = options.engine();
+    fios_lease::store::note_stopped_lease(o.udid.as_deref(), log);
     let result = scoped(ctx, fios_shot::shot::run_with_log(&o, log)).await?;
     value(&result)
 }

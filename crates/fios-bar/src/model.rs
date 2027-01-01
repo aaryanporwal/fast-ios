@@ -167,6 +167,16 @@ impl LeaseInfo {
         }
     }
 
+    /// When the lease of a stopped simulator ends: "ends within 10 min" with
+    /// the helper running, else "until 9:24 PM".
+    pub fn ends(&self, now: Date, helper: bool) -> String {
+        if helper && self.expires_at - now > chrono::Duration::minutes(10) {
+            "ends within 10 min".into()
+        } else {
+            format!("until {}", crate::state::format_time(self.expires_at))
+        }
+    }
+
     /// The holder as shown: the session's name, such as "Claude · Fix
     /// login" (fast-ios names it when the lease is taken). A lease named
     /// only after its process, "claude[64076]", shows as "Claude (pid 64076)".
@@ -283,11 +293,14 @@ impl Usage {
     }
 
     /// What the information button beside the title explains, for a title
-    /// that does not explain itself.
-    pub fn explanation(self) -> Option<&'static str> {
-        (self == Usage::Reserved).then_some(
-            "An agent has reserved these, but they are not running. They use disk space but no memory, and no other agent can take them. A reservation ends when the agent releases it or quits, and at the latest at the time shown.",
-        )
+    /// that does not explain itself. `helper`: the background helper runs,
+    /// which ends the lease of a simulator that stays off.
+    pub fn explanation(self, helper: bool) -> Option<&'static str> {
+        (self == Usage::Reserved).then_some(if helper {
+            "An agent has reserved these, but they are not running. They use disk space but no memory, and no other agent can take them. A reservation ends when the agent releases it or quits, or once the simulator has been off for 10 minutes."
+        } else {
+            "An agent has reserved these, but they are not running. They use disk space but no memory, and no other agent can take them. A reservation ends when the agent releases it or quits, and at the latest at the time shown."
+        })
     }
 }
 
@@ -743,6 +756,17 @@ mod tests {
         assert_eq!(after(12), "12 min");
         assert_eq!(after(120), "2 h");
         assert_eq!(after(125), "2 h 5 min");
+    }
+
+    #[test]
+    fn stopped_simulators_say_when_their_lease_ends() {
+        let now = fios_core::json::date::now();
+        let mut l = lease("claude");
+        l.expires_at = now + chrono::Duration::hours(2);
+        assert_eq!(l.ends(now, true), "ends within 10 min");
+        assert!(l.ends(now, false).starts_with("until "), "nothing ends it early without the helper");
+        l.expires_at = now + chrono::Duration::minutes(4);
+        assert!(l.ends(now, true).starts_with("until "), "its time runs out first");
     }
 
     #[test]

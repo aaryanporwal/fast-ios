@@ -727,7 +727,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Get a light, running simulator for this agent instead of booting your own. Reuses a free booted pool simulator (seconds), boots a shut-down one, or creates one (about 1 to 2 min). The lease ends at release, after ttl, or when the owner process exits (pid, else the caller). When the Mac itself is short of memory the result comes at once with status \"refused\", reason \"memory\", what uses the memory (simulators, largestApps) and nextStep; pass waitForMemory to wait instead. Behind other agents' simulators that are still starting it waits up to 5m in a first-come queue (reason \"queue\" if that runs out). Only simulators fast-ios created are leased.",
+      "description": "Get a light, running simulator for this agent instead of booting your own. Reuses a free booted pool simulator (seconds), boots a shut-down one, or creates one (about 1 to 2 min). The lease ends at release, after ttl, when the owner process exits (pid, else the caller), or once the simulator has been off for 10 minutes. When the Mac itself is short of memory the result comes at once with status \"refused\", reason \"memory\", what uses the memory (simulators, largestApps) and nextStep; pass waitForMemory to wait instead. Behind other agents' simulators that are still starting it waits up to 5m in a first-come queue (reason \"queue\" if that runs out). Only simulators fast-ios created are leased.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1109,6 +1109,10 @@
           "schemaVersion": {
             "type": "integer"
           },
+          "detail": {
+            "description": "Why the lease had already ended, when its simulator stayed off.",
+            "type": "string"
+          },
           "status": {
             "description": "released or not-leased",
             "type": "string"
@@ -1311,6 +1315,13 @@
                 "enqueuedAt"
               ],
               "type": "object"
+            },
+            "type": "array"
+          },
+          "endedWhileOff": {
+            "description": "Leases ended in the last day because the simulator stayed off, and what to do.",
+            "items": {
+              "type": "string"
             },
             "type": "array"
           },

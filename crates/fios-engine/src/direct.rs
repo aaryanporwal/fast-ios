@@ -346,6 +346,7 @@ impl ToolBackend for DirectBackend {
         };
         let mut out = scoped(&cx, async {
             let options = fios_shot::shot::options(&input)?;
+            fios_lease::store::note_stopped_lease(input.udid.as_deref(), &log);
             fios_shot::shot::run_with_log(&options, &log).await
         })
         .await?;

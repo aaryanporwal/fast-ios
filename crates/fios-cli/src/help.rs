@@ -75,7 +75,8 @@ const LEASE_USAGE: &str = r#"  fast-ios lease [--app <app|folder>] [--runtime <i
                  [--max-pressure normal|warning] [--allow-existing] [--json]
       Get a light, running simulator. Reuses a free running one, starts a
       stopped one, or creates one, in that order. The lease ends at release, when the
-      TTL passes, or when the owner process exits (--pid, else the caller).
+      TTL passes, when the owner process exits (--pid, else the caller), or
+      once the simulator has been off for 10 minutes.
       When the Mac is short of memory it frees what it can (idle simulators,
       Metro and xcodebuild left by agents that exited) and waits in a
       first-come line, up to 5 min (--wait-for-memory; 0 stops at once with

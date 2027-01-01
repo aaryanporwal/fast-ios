@@ -6,7 +6,8 @@
 //! direct-mode CLI and MCP processes keep working beside the daemon. The
 //! daemon adds what only it knows: which connection a lease is bound to.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::time::{Duration, Instant};
 
 use fios_core::model::{Lease, LeaseStatus, ProcessRef};
 use fios_core::{Date, FiosError, Result};
@@ -138,6 +139,37 @@ pub(crate) fn end_reason(lease: &Lease, now: Date) -> LeaseEndReason {
         LeaseEndReason::Expired
     } else {
         LeaseEndReason::Released
+    }
+}
+
+/// A lease ends once its simulator has been off this long.
+pub(crate) const OFF_LIMIT: Duration = Duration::from_secs(10 * 60);
+/// Looks further apart than this (the daemon was held up) say nothing about
+/// what happened in between, so the time starts again.
+const OFF_GAP: Duration = Duration::from_secs(60);
+
+/// Since when each leased simulator has been off, and when that was last
+/// seen. `Instant` stands still while the Mac sleeps.
+#[derive(Debug, Default)]
+pub(crate) struct OffTimes(HashMap<String, (Instant, Instant)>);
+
+impl OffTimes {
+    /// Notes which simulators are off now; any other one starts from zero.
+    /// Returns those off for at least `limit`.
+    pub fn due(&mut self, off: &BTreeSet<String>, now: Instant, limit: Duration) -> Vec<String> {
+        self.0.retain(|udid, (_, seen)| off.contains(udid) && now.duration_since(*seen) <= OFF_GAP);
+        off.iter()
+            .filter(|udid| {
+                let (since, seen) = self.0.entry((*udid).clone()).or_insert((now, now));
+                *seen = now;
+                now.duration_since(*since) >= limit
+            })
+            .cloned()
+            .collect()
+    }
+
+    pub fn forget(&mut self, udid: &str) {
+        self.0.remove(udid);
     }
 }
 
@@ -284,4 +316,26 @@ pub(crate) fn table() -> BTreeMap<String, Lease> {
 /// Now, from the (possibly fake) clock.
 pub(crate) fn now() -> Date {
     clock::now()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_an_unbroken_time_off_counts() {
+        let (t0, limit) = (Instant::now(), Duration::from_secs(600));
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        let off: BTreeSet<String> = ["U".to_string()].into();
+        let mut times = OffTimes::default();
+        for s in (0..600).step_by(5) {
+            assert!(times.due(&off, at(s), limit).is_empty(), "{s} s");
+        }
+        assert_eq!(times.due(&off, at(600), limit), ["U"]);
+        // It started in between: from zero again.
+        times.due(&BTreeSet::new(), at(605), limit);
+        assert!(times.due(&off, at(610), limit).is_empty());
+        // Nobody looked for a long time: it may have run meanwhile.
+        assert!(times.due(&off, at(5000), limit).is_empty());
+    }
 }

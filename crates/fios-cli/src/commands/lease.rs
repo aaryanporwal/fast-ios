@@ -48,6 +48,7 @@ pub fn leases_lines(r: &Value) -> Vec<String> {
             s(row, "status")
         ));
     }
+    out.extend(strs(r, "endedWhileOff"));
     let memory = r.get("memory").cloned().unwrap_or(Value::Null);
     let pressure = memory.get("pressure").and_then(Value::as_str).unwrap_or("?");
     out.push(format!(
@@ -127,6 +128,10 @@ pub async fn run(ctx: &Ctx, command: &str, p: &args::Parsed) -> Result<i32> {
             output::savings_progress(&r);
         }
         "release" => {
+            if s(&r, "status") != "released" && !s(&r, "detail").is_empty() {
+                output::error(s(&r, "detail"));
+                return Ok(exit::FAILURE);
+            }
             if s(&r, "status") != "released" {
                 output::error(&format!(
                     "{} is not leased, so nothing was released. `fast-ios leases` lists the current leases.",

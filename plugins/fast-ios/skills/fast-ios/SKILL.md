@@ -100,6 +100,7 @@ fast-ios release "$UDID" --json
   same app only installs and launches (about 2 s).
 - The simulator is yours until `release`, until `--ttl` passes (30 min), or
   until your process exits, so a crashed agent does not hold a simulator.
+  It also ends once the simulator has been off for 10 minutes; lease again.
   While it is yours, make it light for another app, install and test on it
   freely, but never delete it.
 - When the Mac is short on memory, `run` and `lease` start nothing and

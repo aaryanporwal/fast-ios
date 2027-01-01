@@ -50,7 +50,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use fios_core::catalog;
-use fios_core::model::{MemoryStatus, SimDevice, SimMeasurement};
+use fios_core::model::{Lease, LeaseStatus, MemoryStatus, SimDevice, SimMeasurement};
 use fios_core::{FiosError, Result, SCHEMA_VERSION};
 use fios_daemon::{ConnectionInfo, Cx, DaemonConfig, EndedLease, Engine, Exit, MemoryReading, NewDevice, WorldScan};
 use fios_host::shell::BoxFuture;
@@ -90,6 +90,8 @@ pub(crate) struct Inner {
     device_set: Option<String>,
     /// The Mac's memory as the lease admission sees it, when pinned.
     memory: Option<MemoryStatus>,
+    /// A lease ends once its simulator has been off this long.
+    off_limit: Duration,
     state: Mutex<State>,
 }
 
@@ -103,6 +105,8 @@ pub(crate) struct State {
     measured: BTreeMap<String, SimMeasurement>,
     /// Leases reported so far.
     known: Known,
+    /// Leased simulators that are off, and since when.
+    off: leases::OffTimes,
     /// Lease work in flight, and whether one was dropped mid-way.
     in_flight: u32,
     orphaned: bool,
@@ -167,14 +171,30 @@ pub async fn run(device_set: Option<String>) -> Result<Exit> {
 impl FiosEngine {
     pub fn new(device_set: Option<String>) -> Self {
         let device_set = device_set.filter(|s| !s.is_empty());
-        Self { inner: Arc::new(Inner { device_set, memory: None, state: Mutex::new(State::default()) }) }
+        Self {
+            inner: Arc::new(Inner {
+                device_set,
+                memory: None,
+                off_limit: leases::OFF_LIMIT,
+                state: Mutex::new(State::default()),
+            }),
+        }
     }
 
     /// Lease admission and memory samples see `memory` instead of the
     /// Mac's (tests).
     pub fn with_memory(self, memory: MemoryStatus) -> Self {
-        let device_set = self.inner.device_set.clone();
-        Self { inner: Arc::new(Inner { device_set, memory: Some(memory), state: Mutex::new(State::default()) }) }
+        let (device_set, off_limit) = (self.inner.device_set.clone(), self.inner.off_limit);
+        Self {
+            inner: Arc::new(Inner { device_set, memory: Some(memory), off_limit, state: Mutex::new(State::default()) }),
+        }
+    }
+
+    /// Ends leases once their simulator has been off for `limit` instead of
+    /// 10 minutes (tests).
+    pub fn with_off_limit(self, off_limit: Duration) -> Self {
+        let (device_set, memory) = (self.inner.device_set.clone(), self.inner.memory.clone());
+        Self { inner: Arc::new(Inner { device_set, memory, off_limit, state: Mutex::new(State::default()) }) }
     }
 
     /// The daemon's own device set (`--set`); None for the default set.
@@ -243,6 +263,43 @@ impl FiosEngine {
             .filter(|l| l.device_set == set && !leases::held_by_daemon(l))
             .map(|l| leases::view(&self.inner, l, names.get(&l.udid).cloned(), now))
             .collect()
+    }
+
+    /// Ends leases whose simulator has been off for the limit. The world
+    /// says which are off; simctl is asked again right before one ends, so a
+    /// simulator that is starting keeps its lease.
+    async fn end_stopped_leases(&self, cx: &Cx) -> Result<Vec<Lease>> {
+        let table = leases::table();
+        let off: BTreeSet<String> = cx
+            .world()
+            .simulators
+            .into_iter()
+            .filter(|s| s.state == "Shutdown")
+            .filter(|s| {
+                table.get(&s.udid).is_some_and(|l| l.status == LeaseStatus::Ready && !leases::held_by_daemon(l))
+            })
+            .map(|s| s.udid)
+            .collect();
+        let limit = self.inner.off_limit;
+        let due = self.state().off.due(&off, std::time::Instant::now(), limit);
+        let mut ended = Vec::new();
+        for udid in due {
+            let Some(lease) = table.get(&udid) else { continue };
+            let device = self.scoped_raw(Some(lease.device_set.clone()), simctl::device(&udid)).await;
+            self.state().off.forget(&udid);
+            if !device.is_ok_and(|d| d.state == "Shutdown") {
+                continue;
+            }
+            let minutes = (limit.as_secs() / 60) as i64;
+            ended.extend(store::with_lock(|s| {
+                // Renewed or leased again while simctl answered: it stays.
+                if s.leases.get(&udid) != Some(lease) {
+                    return None;
+                }
+                s.end_stopped(&udid, leases::now(), minutes)
+            })?);
+        }
+        Ok(ended)
     }
 
     /// Free booted pool simulators of the current set.
@@ -566,10 +623,12 @@ impl Engine for FiosEngine {
 
     async fn lease_renew(&self, cx: &Cx, p: LeaseRenewParams) -> Result<LeaseRenewOutcome> {
         let now = leases::now();
+        let not_leased = || {
+            FiosError::invalid(store::stopped_lease(&p.udid).unwrap_or_else(|| format!("{} is not leased.", p.udid)))
+        };
         let renewed = store::try_with_lock(|s| {
-            let key = leases::lease_key(&s.leases, &p.udid)
-                .ok_or_else(|| FiosError::invalid(format!("{} is not leased.", p.udid)))?;
-            let l = s.leases.get_mut(&key).ok_or_else(|| FiosError::invalid(format!("{} is not leased.", p.udid)))?;
+            let key = leases::lease_key(&s.leases, &p.udid).ok_or_else(not_leased)?;
+            let l = s.leases.get_mut(&key).ok_or_else(not_leased)?;
             let ttl = match p.ttl_seconds {
                 Some(t) => chrono::Duration::seconds(i64::try_from(t).unwrap_or(i64::MAX / 1000)),
                 None => l.expires_at - l.leased_at,
@@ -577,7 +636,12 @@ impl Engine for FiosEngine {
             l.expires_at = now + ttl;
             Ok(l.clone())
         })?;
-        self.state().known.insert(renewed.clone());
+        {
+            let mut st = self.state();
+            st.known.insert(renewed.clone());
+            // Its holder still wants it: count the time it is off from now.
+            st.off.forget(&renewed.udid);
+        }
         cx.emit(Event::LeaseRenewed { udid: renewed.udid.clone(), expires_at: renewed.expires_at });
         Ok(LeaseRenewOutcome { udid: renewed.udid, expires_at: renewed.expires_at })
     }
@@ -790,6 +854,7 @@ impl Engine for FiosEngine {
             lines.lock().unwrap_or_else(|e| e.into_inner()).push(l.to_string());
             cx.say(l);
         };
+        store::note_stopped_lease(p.udid.as_deref(), &log);
         let mut result = self.scoped(p.device_set.as_deref(), fios_shot::shot::run_with_log(&options, &log)).await?;
         result.log = lines.into_inner().unwrap_or_else(|e| e.into_inner());
         output(&result)
@@ -1045,11 +1110,18 @@ impl Engine for FiosEngine {
         Ok(())
     }
 
-    async fn reap_leases(&self, _cx: &Cx) -> Result<Vec<EndedLease>> {
+    async fn reap_leases(&self, cx: &Cx) -> Result<Vec<EndedLease>> {
+        let off = self.end_stopped_leases(cx).await?;
         let now = leases::now();
         let (reaped, table) = store::with_lock(|s| (store::reap(s), s.leases.clone()))?;
         let mut st = self.state();
         let mut ended = Vec::new();
+        for l in off {
+            st.bindings.remove(&l.udid);
+            if st.known.remove(&l.udid).is_some() {
+                ended.push(EndedLease { udid: l.udid, owner: l.owner, reason: LeaseEndReason::SimulatorOff });
+            }
+        }
         for l in reaped {
             st.bindings.remove(&l.udid);
             // Only leases that were reported as granted are reported as ended.

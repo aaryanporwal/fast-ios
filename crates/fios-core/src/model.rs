@@ -275,6 +275,33 @@ pub struct SimulatorAlert {
     pub at: Date,
 }
 
+/// A lease fast-ios ended because its simulator stayed off. Kept for a day,
+/// or until the simulator is leased again, so its holder is told why.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoppedLease {
+    pub udid: String,
+    pub owner: String,
+    #[serde(with = "date::iso")]
+    pub ended_at: Date,
+    /// How long the simulator had been off.
+    pub off_minutes: i64,
+}
+
+impl StoppedLease {
+    /// Why it ended and how to get another.
+    pub fn message(&self) -> String {
+        format!(
+            "{}'s lease on {} ended at {} because the simulator had been off for {} minutes. Lease another with `fast-ios lease`, or this one with `fast-ios lease --udid {}`.",
+            self.owner,
+            self.udid,
+            date::format(&self.ended_at),
+            self.off_minutes,
+            self.udid
+        )
+    }
+}
+
 /// `leases.json`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -285,9 +312,36 @@ pub struct LeaseState {
     pub leases: BTreeMap<String, Lease>,
     #[serde(default)]
     pub queue: Vec<LeaseTicket>,
+    /// By the udid that was leased.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub stopped_leases: BTreeMap<String, StoppedLease>,
 }
 
 impl LeaseState {
+    /// Ends the lease on a simulator that stayed off, and keeps why. None
+    /// when it has no lease that is ready.
+    pub fn end_stopped(&mut self, udid: &str, now: Date, off_minutes: i64) -> Option<Lease> {
+        if self.leases.get(udid)?.status != LeaseStatus::Ready {
+            return None;
+        }
+        let lease = self.leases.remove(udid)?;
+        if let Some(d) = self.pool.get_mut(udid) {
+            d.idle_since = Some(now);
+        }
+        let note = StoppedLease { udid: udid.into(), owner: lease.owner.clone(), ended_at: now, off_minutes };
+        self.stopped_leases.insert(udid.into(), note);
+        Some(lease)
+    }
+
+    /// Why the last lease on `udid` ended, when its simulator had stayed off
+    /// and nobody has leased it since.
+    pub fn stopped_lease(&self, udid: &str) -> Option<&StoppedLease> {
+        self.stopped_leases
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(udid) && !self.leases.contains_key(*k))
+            .map(|(_, v)| v)
+    }
+
     /// Drops leases whose TTL passed, whose owner exited, or whose preparing
     /// fast-ios process died; drops tickets of dead waiters. Returns the
     /// leases that ended. `alive` answers whether a process still runs
@@ -310,6 +364,8 @@ impl LeaseState {
             }
         }
         self.queue.retain(|t| alive(&t.process));
+        let leases = &self.leases;
+        self.stopped_leases.retain(|k, s| !leases.contains_key(k) && now - s.ended_at < chrono::Duration::days(1));
         released
     }
 }
@@ -430,6 +486,37 @@ mod tests {
         let out = crate::json::to_string(&s).unwrap();
         assert!(out.contains(r#""fullAfterRestart":{"ABC":"2026-11-30T11:00:00Z"}"#));
         assert!(!out.contains("defaultProfile"));
+    }
+
+    #[test]
+    fn a_lease_ended_for_a_stopped_simulator_says_why() {
+        let p = ProcessRef { pid: 1, start_time: 0.0, name: "x".into() };
+        let now = date::now();
+        let lease = |status| Lease {
+            udid: "U".into(),
+            owner: "agent".into(),
+            owner_process: None,
+            preparer: p.clone(),
+            device_set: "".into(),
+            leased_at: now,
+            expires_at: now + chrono::Duration::hours(1),
+            profile_name: "full".into(),
+            status,
+        };
+        let mut s = LeaseState::default();
+        assert!(s.end_stopped("U", now, 10).is_none(), "no lease");
+        s.leases.insert("U".into(), lease(LeaseStatus::Preparing));
+        assert!(s.end_stopped("U", now, 10).is_none(), "still being started");
+        s.leases.insert("U".into(), lease(LeaseStatus::Ready));
+        assert_eq!(s.end_stopped("U", now, 10).unwrap().owner, "agent");
+        assert!(s.leases.is_empty());
+        let message = s.stopped_lease("u").unwrap().message();
+        assert!(message.contains("off for 10 minutes") && message.contains("fast-ios lease --udid U"), "{message}");
+        // Leased again: the old reason no longer applies.
+        s.leases.insert("U".into(), lease(LeaseStatus::Ready));
+        assert!(s.stopped_lease("U").is_none());
+        s.reap(now, |_| true);
+        assert!(s.stopped_leases.is_empty());
     }
 
     #[test]
