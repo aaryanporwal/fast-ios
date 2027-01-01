@@ -236,7 +236,7 @@ impl BarModel {
     /// stopping stays in its section until the action ends.
     pub fn usage(&self, row: &Simulator) -> Usage {
         if row.lease.is_some() {
-            Usage::InUse
+            if self.listed_as_running(row) { Usage::InUse } else { Usage::Reserved }
         } else if !self.listed_as_running(row) {
             Usage::Stopped
         } else if row.from_pool {
@@ -584,7 +584,12 @@ impl BarModel {
             return format!("{}: {note}", row.name);
         }
         if self.booted().is_empty() {
-            return "Start one below or from Xcode. Light simulators need far less memory.".into();
+            let reserved = self.rows.iter().filter(|r| self.usage(r) == Usage::Reserved).count();
+            return match reserved {
+                0 => "Start one below or from Xcode. Light simulators need far less memory.".into(),
+                1 => "1 is reserved by an agent but not running, so it uses no memory.".into(),
+                n => format!("{n} are reserved by agents but not running, so they use no memory."),
+            };
         }
         let reason = self.idle_reason();
         match (self.using_now(), reason) {
@@ -1206,6 +1211,7 @@ mod tests {
             shown(&m),
             vec![
                 (Usage::InUse, list(&["iPad Pro 13-inch (M5)", "iPhone 18 Pro Max"])),
+                (Usage::Reserved, list(&["fast-ios-lease-2954debe"])),
                 (Usage::Free, list(&["iPhone 18"])),
                 (Usage::OpenedByYou, list(&["iPhone 18 Pro"])),
                 stopped.clone(),
@@ -1214,11 +1220,15 @@ mod tests {
         // The lease ends: it is free, not opened by you.
         let udid = m.sections()[0].1[0].udid.clone();
         m.apply(&BarEvent::Lease { udid, lease: None });
-        assert_eq!(shown(&m)[1], (Usage::Free, list(&["iPad Pro 13-inch (M5)", "iPhone 18"])));
+        assert_eq!(shown(&m)[2], (Usage::Free, list(&["iPad Pro 13-inch (M5)", "iPhone 18"])));
 
-        // A lease on a simulator that is still starting: taken already.
-        let m = with_lease_sims();
-        assert_eq!(m.usage(m.row("CCCC").unwrap()), Usage::InUse);
+        // A lease on a stopped simulator: taken, but not in use.
+        let mut m = with_lease_sims();
+        assert_eq!(m.usage(m.row("CCCC").unwrap()), Usage::Reserved);
+        m.rows.retain(|r| !r.is_booted());
+        assert_eq!(m.idle_title(), "No simulators running");
+        assert_eq!(m.idle_detail(), "1 is reserved by an agent but not running, so it uses no memory.");
+        assert!(m.sections().iter().all(|(usage, _)| *usage != Usage::InUse));
     }
 
     #[test]

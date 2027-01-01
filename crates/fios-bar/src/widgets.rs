@@ -119,11 +119,12 @@ pub fn tiger_badge(p: &Palette, on: bool, cx: &mut App) -> AnyElement {
 }
 
 /// The device's icon in a circle that says who it is for: filled with the
-/// accent in use, a green ring when free, grey when you opened it and dimmed
+/// accent in use, an accent ring when reserved, a green ring when free, grey when you opened it and dimmed
 /// when stopped.
 pub fn device_badge(p: &Palette, kind: DeviceKind, usage: Usage) -> AnyElement {
     let (bg, fg) = match usage {
         Usage::InUse => (p.accent, p.on_accent),
+        Usage::Reserved => (gpui::transparent_black(), p.accent),
         Usage::Free => (gpui::transparent_black(), p.green),
         Usage::OpenedByYou => (p.fill, p.text.opacity(0.8)),
         Usage::Stopped => (p.fill, p.text.opacity(0.5)),
@@ -140,7 +141,7 @@ pub fn device_badge(p: &Palette, kind: DeviceKind, usage: Usage) -> AnyElement {
         .flex_none()
         .rounded_full()
         .bg(bg)
-        .when(usage == Usage::Free, |this| this.border(px(1.5)).border_color(p.green))
+        .when(matches!(usage, Usage::Free | Usage::Reserved), |this| this.border(px(1.5)).border_color(fg))
         .flex()
         .items_center()
         .justify_center()

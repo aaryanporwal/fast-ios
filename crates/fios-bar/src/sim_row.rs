@@ -12,7 +12,6 @@ use gpui_component::{Disableable as _, Sizable as _, h_flex, v_flex};
 
 use crate::app::Bar;
 use crate::assets::IconName;
-use crate::bytes;
 use crate::fit::{PanelMenu as _, Tip as _};
 use crate::model::{LightStatus, Simulator, Usage};
 use crate::panel::PanelView;
@@ -38,40 +37,33 @@ pub fn render(
 
     let trailing: Option<AnyElement> = if busy_note.is_some() {
         Some(Spinner::new().small().into_any_element())
-    } else if let Some(lease) = &row.lease {
-        Some(
-            v_flex()
-                .items_end()
-                .gap(px(1.))
-                .child(
-                    div()
-                        .text_size(text::CALLOUT)
-                        .line_height(text::line(text::CALLOUT))
-                        .text_color(p.text)
-                        .child(lease.held(chrono::Utc::now())),
-                )
-                .children(row.memory.map(|m| secondary(p, text::CAPTION, bytes::mb(m.bytes))))
-                .into_any_element(),
-        )
-    } else if let Some(m) = row.memory {
-        Some(
-            v_flex()
-                .items_end()
-                .gap(px(1.))
-                .child(
-                    div()
-                        .text_size(text::CALLOUT)
-                        .line_height(text::line(text::CALLOUT))
-                        .text_color(p.text)
-                        .child(bytes::mb(m.bytes)),
-                )
-                .child(secondary(p, text::CAPTION, format!("{} processes", m.processes)))
-                .into_any_element(),
-        )
-    } else if row.is_booted() {
-        Some(secondary(p, text::CAPTION, "Measuring").into_any_element())
     } else {
-        None
+        let below = match (&row.lease, row.memory) {
+            (Some(lease), _) if usage == Usage::Reserved => {
+                Some(format!("until {}", state::format_time(lease.expires_at)))
+            }
+            (Some(lease), _) => Some(lease.held(chrono::Utc::now())),
+            (None, Some(m)) => Some(format!("{} processes", m.processes)),
+            (None, None) => None,
+        };
+        row.memory_text().map(|memory| {
+            let memory = if row.memory.is_some() {
+                div()
+                    .text_size(text::CALLOUT)
+                    .line_height(text::line(text::CALLOUT))
+                    .text_color(p.text)
+                    .child(memory)
+                    .into_any_element()
+            } else {
+                secondary(p, text::CAPTION, memory).into_any_element()
+            };
+            v_flex()
+                .items_end()
+                .gap(px(1.))
+                .child(memory)
+                .children(below.map(|b| secondary(p, text::CAPTION, b)))
+                .into_any_element()
+        })
     };
 
     let toggle_id = udid.clone();
@@ -96,10 +88,11 @@ pub fn render(
                 .gap(px(1.))
                 // `.body.weight(.medium)`.
                 .child(widgets::label(p, text::BODY, FontWeight::MEDIUM, row.name.clone()).truncate())
-                .child(
-                    secondary(p, text::CAPTION, busy_note.clone().unwrap_or_else(|| row.subtitle(usage)))
-                        .when(usage == Usage::InUse && busy_note.is_none(), |this| this.text_color(p.accent))
-                        .truncate(),
+                .child(secondary(p, text::CAPTION, busy_note.clone().unwrap_or_else(|| row.subtitle(usage))).truncate())
+                .children(
+                    row.lease
+                        .as_ref()
+                        .map(|lease| secondary(p, text::CAPTION, lease.holder()).text_color(p.accent).truncate()),
                 ),
         )
         .children(trailing.map(|t| div().pl(px(8.)).child(t)))
