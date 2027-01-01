@@ -167,11 +167,11 @@ impl LeaseInfo {
         }
     }
 
-    /// When the lease of a stopped simulator ends: "ends within 10 min" with
+    /// When the lease of a stopped simulator ends: "ends soon" with
     /// the helper running, else "until 9:24 PM".
     pub fn ends(&self, now: Date, helper: bool) -> String {
         if helper && self.expires_at - now > chrono::Duration::minutes(10) {
-            "ends within 10 min".into()
+            "ends soon".into()
         } else {
             format!("until {}", crate::state::format_time(self.expires_at))
         }
@@ -763,7 +763,7 @@ mod tests {
         let now = fios_core::json::date::now();
         let mut l = lease("claude");
         l.expires_at = now + chrono::Duration::hours(2);
-        assert_eq!(l.ends(now, true), "ends within 10 min");
+        assert_eq!(l.ends(now, true), "ends soon");
         assert!(l.ends(now, false).starts_with("until "), "nothing ends it early without the helper");
         l.expires_at = now + chrono::Duration::minutes(4);
         assert!(l.ends(now, true).starts_with("until "), "its time runs out first");
