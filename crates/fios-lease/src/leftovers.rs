@@ -8,8 +8,8 @@
 //! - its name now is one fast-ios gives (`fast-ios-lease-` and 8 hex
 //!   digits), so renaming one keeps it;
 //! - it is stopped, nobody leases it and no waiting request asks for it;
-//! - its last lease, its last start and its creation are all longer ago
-//!   than the limit.
+//! - its last lease, and its last use as simctl reports it, are both longer
+//!   ago than the limit; one simctl gives no time for stays.
 //!
 //! Templates, adopted simulators and everything made by Xcode or a person
 //! are never touched.
@@ -52,14 +52,14 @@ pub fn is_pool_name(name: &str) -> bool {
         .is_some_and(|id| id.len() == 8 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
 }
 
-/// The leftovers of `set` to delete now. `last_booted`: when simctl says
-/// each was last started. `unlisted`: also take simulators with a pool name
+/// The leftovers of `set` to delete now. `last_used`: when simctl says
+/// each was last used. `unlisted`: also take simulators with a pool name
 /// that the lease table does not know (left by a reinstall), by their last
-/// start alone.
+/// use alone.
 pub fn decide(
     state: &LeaseState,
     devices: &[SimDevice],
-    last_booted: &BTreeMap<String, Date>,
+    last_used: &BTreeMap<String, Date>,
     set: &str,
     unlisted: bool,
     limit: chrono::Duration,
@@ -75,14 +75,15 @@ pub fn decide(
                 && !asked_for.contains(d.udid.as_str())
         })
         .filter(|d| {
-            let booted = last_booted.get(&d.udid).copied();
-            let used = match state.pool.get(&d.udid) {
+            // Without simctl's word there is no telling, so it stays.
+            let used = last_used.get(&d.udid).copied();
+            let since = match state.pool.get(&d.udid) {
                 Some(p) if p.adopted || p.device_set != set => return false,
-                Some(p) => Some(trim::free_since(p).max(booted.unwrap_or(p.created_at))),
-                None if unlisted => booted,
+                Some(p) => used.map(|t| t.max(trim::free_since(p))),
+                None if unlisted => used,
                 None => None,
             };
-            used.is_some_and(|t| now - t >= limit)
+            since.is_some_and(|t| now - t >= limit)
         })
         .map(|d| d.udid.clone())
         .collect()
@@ -109,15 +110,15 @@ pub async fn sweep(log: Log<'_>) -> Vec<String> {
     if !devices.iter().any(|d| is_pool_name(&d.name)) {
         return Vec::new();
     }
-    // Without the last starts there is no telling what is old.
-    let Ok(last_booted) = simctl::last_booted().await else { return Vec::new() };
+    // Without the last uses there is no telling what is old.
+    let Ok(last_used) = simctl::last_used().await else { return Vec::new() };
     let set = current_set();
     // Another state folder (a test, a second setup) does not know this
     // Mac's leases, so it deletes only what is in its own table.
     let unlisted = !paths::state_dir_overridden() && std::env::var_os("FASTIOS_STATE_DIR").is_none();
     let claimed = store::with_lock(|state| {
         store::reap(state);
-        let old = decide(state, &devices, &last_booted, &set, unlisted, limit, clock::now());
+        let old = decide(state, &devices, &last_used, &set, unlisted, limit, clock::now());
         // Draining ones are not leased, so none is handed out from here on.
         for d in devices.iter().filter(|d| old.contains(&d.udid)) {
             let p = state.pool.entry(d.udid.clone()).or_insert_with(|| PoolDevice {
@@ -126,7 +127,7 @@ pub async fn sweep(log: Log<'_>) -> Vec<String> {
                 device_set: set.clone(),
                 runtime: d.runtime_identifier.clone(),
                 device_type: d.device_type_identifier.clone().unwrap_or_default(),
-                created_at: last_booted.get(&d.udid).copied().unwrap_or_else(clock::now),
+                created_at: last_used.get(&d.udid).copied().unwrap_or_else(clock::now),
                 adopted: false,
                 draining: false,
                 idle_since: None,
@@ -248,8 +249,8 @@ mod tests {
 
     #[test]
     fn a_leftover_goes_once_unused_for_the_limit() {
-        let s = state_with(vec![pool("old", 8), pool("recent", 6), pool("reopened", 30)]);
-        let devices = ["old", "recent", "reopened"].map(|u| device(u, NAME, "Shutdown"));
+        let s = state_with(vec![pool("old", 8), pool("recent", 6), pool("reopened", 30), pool("no-time", 30)]);
+        let devices = ["old", "recent", "reopened", "no-time"].map(|u| device(u, NAME, "Shutdown"));
         // "reopened" was started by hand two days ago, without a lease.
         assert_eq!(old(&s, &devices, &[("old", 8), ("recent", 9), ("reopened", 2)], true), vec!["old"]);
     }
@@ -299,7 +300,7 @@ mod tests {
     }
 
     #[test]
-    fn one_the_lease_table_lost_goes_by_its_last_start() {
+    fn one_the_lease_table_lost_goes_by_its_last_use() {
         let s = LeaseState::default();
         let devices = ["old", "recent", "never-started"].map(|u| device(u, NAME, "Shutdown"));
         let booted = [("old", 8), ("recent", 1)];

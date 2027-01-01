@@ -255,9 +255,10 @@ pub async fn list_devices() -> Result<Vec<SimDevice>, FiosError> {
     parse_devices(&r.stdout)
 }
 
-/// When each simulator was last started, by UDID, from `simctl list
-/// devices -j`. One never started is left out.
-pub async fn last_booted() -> Result<BTreeMap<String, Date>, FiosError> {
+/// When each simulator was last used, by UDID, from `simctl list devices
+/// -j`: `lastUsedAt` in Xcode 27.3, `lastBootedAt` under its other name. One
+/// with neither is left out.
+pub async fn last_used() -> Result<BTreeMap<String, Date>, FiosError> {
     #[derive(Deserialize)]
     struct List {
         devices: BTreeMap<String, Vec<Entry>>,
@@ -267,11 +268,18 @@ pub async fn last_booted() -> Result<BTreeMap<String, Date>, FiosError> {
     struct Entry {
         udid: String,
         #[serde(default, with = "fios_core::json::date::iso_opt")]
+        last_used_at: Option<Date>,
+        #[serde(default, with = "fios_core::json::date::iso_opt")]
         last_booted_at: Option<Date>,
     }
     let r = simctl(["list", "devices", "-j"]).await?;
     let list: List = serde_json::from_slice(&r.stdout)?;
-    Ok(list.devices.into_values().flatten().filter_map(|e| Some((e.udid, e.last_booted_at?))).collect())
+    Ok(list
+        .devices
+        .into_values()
+        .flatten()
+        .filter_map(|e| Some((e.udid, e.last_used_at.max(e.last_booted_at)?)))
+        .collect())
 }
 
 /// Accepts a UDID, "booted" (exactly one booted device), or a unique name.

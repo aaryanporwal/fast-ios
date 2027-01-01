@@ -67,7 +67,7 @@ async fn device_lifecycle_through_simctl() {
         assert_eq!(parse_devices(&list)[0].2, "Booted");
         let v: Value = serde_json::from_str(&list).unwrap();
         let entry = &v["devices"]["com.apple.CoreSimulator.SimRuntime.iOS-27-0"][0];
-        assert_eq!(entry["lastBootedAt"], "2026-12-03T05:00:00Z");
+        assert_eq!(entry["lastUsedAt"], "2026-12-03T05:00:00Z");
 
         simctl(&["shutdown", &udid]).await.unwrap();
         let again = simctl_unchecked(&["shutdown", &udid]).await;
