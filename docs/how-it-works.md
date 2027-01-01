@@ -133,7 +133,8 @@ simulator, `xcodebuild` for the `shot` tree, and files on disk.
 The background helper is the fast-ios daemon (`fast-ios daemon`), which
 `fast-ios on` installs as the LaunchAgent `dev.fast-ios.auto` and
 `fast-ios off` removes. Steps 6 and 7 and self-repair are its background
-work; it also shuts down idle pool simulators, frees leases whose owner
+work; it also shuts down idle pool simulators, deletes stopped ones it made
+that nobody used for a day, frees leases whose owner
 is gone, and announces each change as an event
 (`fast-ios events` follows them). The crates and the socket:
 [architecture.md](architecture.md).

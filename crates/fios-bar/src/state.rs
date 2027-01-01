@@ -66,6 +66,12 @@ pub struct BarModel {
     pub memory_notice: Option<Banner>,
     /// The row whose details are open.
     pub expanded: Option<String>,
+    /// The Stopped section shows its rows. Closed when the panel opens:
+    /// it is long, and nothing in it runs.
+    pub stopped_open: bool,
+    /// Days fast-ios keeps a leftover lease simulator nobody uses, 0 for
+    /// ever; None: 1. Read from `pool.json`.
+    pub delete_after_days: Option<i64>,
     /// The row the arrow keys have reached.
     pub selected: Option<String>,
     /// Saved across running light simulators.
@@ -305,6 +311,38 @@ impl BarModel {
         self.expanded = None;
         self.selected = None;
         self.confirm_delete = None;
+        self.stopped_open = false;
+    }
+
+    /// Opens or closes the Stopped section. Closing it also closes what was
+    /// open in it.
+    pub fn toggle_stopped(&mut self) {
+        self.stopped_open = !self.stopped_open;
+        if self.stopped_open {
+            return;
+        }
+        let hidden = |udid: &String| self.row(udid).is_none_or(|r| self.usage(r) == Usage::Stopped);
+        let (expanded, selected) =
+            (self.expanded.as_ref().is_some_and(hidden), self.selected.as_ref().is_some_and(hidden));
+        let asking = match &self.confirm_delete {
+            Some(DeleteAsk::One(udid)) => hidden(udid),
+            Some(DeleteAsk::Leftovers) => true,
+            None => false,
+        };
+        if expanded {
+            self.expanded = None;
+        }
+        if selected {
+            self.selected = None;
+        }
+        if asking {
+            self.confirm_delete = None;
+        }
+    }
+
+    /// True when the rows of `usage` show in the list.
+    pub fn shows_rows(&self, usage: Usage) -> bool {
+        usage != Usage::Stopped || self.stopped_open
     }
 
     // MARK: Delete
@@ -382,15 +420,26 @@ impl BarModel {
         )
     }
 
-    /// The line under the list that offers to delete them.
-    pub fn leftovers_line(count: usize) -> String {
-        if count == 1 { "1 leftover lease simulator".into() } else { format!("{count} leftover lease simulators") }
+    /// The line under the list that offers to delete them, and when
+    /// fast-ios does it by itself. `helper_on`: its helper runs.
+    pub fn leftovers_line(&self, count: usize, helper_on: bool) -> String {
+        let what = format!("{count} left over from agents");
+        match self.delete_after_days.unwrap_or(1) {
+            1 if helper_on => format!("{what}, deleted after 1 day unused"),
+            n if helper_on && n > 1 => format!("{what}, deleted after {n} days unused"),
+            _ => what,
+        }
     }
 
     /// Up and down arrows, in the order the list shows the rows.
     pub fn move_selection(&mut self, step: isize) {
-        let order: Vec<String> =
-            self.sections().into_iter().flat_map(|(_, rows)| rows).map(|r| r.udid.clone()).collect();
+        let order: Vec<String> = self
+            .sections()
+            .into_iter()
+            .filter(|(usage, _)| self.shows_rows(*usage))
+            .flat_map(|(_, rows)| rows)
+            .map(|r| r.udid.clone())
+            .collect();
         if order.is_empty() {
             return;
         }
@@ -1111,7 +1160,12 @@ mod tests {
         let stopped = m.shut_down()[0].clone();
         assert!(!BarModel::delete_question(&stopped).1.contains("stops"));
         assert_eq!(BarModel::leftovers_question(1).0, "Delete 1 leftover lease simulator?");
-        assert_eq!(BarModel::leftovers_line(3), "3 leftover lease simulators");
+        assert_eq!(m.leftovers_line(3, true), "3 left over from agents, deleted after 1 day unused");
+        assert_eq!(m.leftovers_line(3, false), "3 left over from agents");
+        m.delete_after_days = Some(7);
+        assert_eq!(m.leftovers_line(1, true), "1 left over from agents, deleted after 7 days unused");
+        m.delete_after_days = Some(0);
+        assert_eq!(m.leftovers_line(1, true), "1 left over from agents");
         m.panel_closed();
         assert_eq!(m.confirm_delete, None);
     }
@@ -1222,8 +1276,34 @@ mod tests {
     }
 
     #[test]
+    fn the_stopped_section_starts_closed_and_the_arrow_keys_skip_it() {
+        let mut m = model(Fixture::Sample);
+        let (running, stopped) = (m.booted()[1].udid.clone(), m.shut_down()[0].udid.clone());
+        assert!(!m.shows_rows(Usage::Stopped) && m.shows_rows(Usage::Free));
+        m.move_selection(10);
+        assert_eq!(m.selected.as_ref(), Some(&running), "stops at the last row shown");
+
+        m.toggle_stopped();
+        m.ask_delete(&stopped);
+        m.move_selection(10);
+        m.toggle_stopped();
+        assert_eq!((&m.expanded, &m.selected, &m.confirm_delete), (&None, &None, &None));
+
+        // What is open in another section stays open.
+        m.toggle(&running);
+        m.toggle_stopped();
+        m.toggle_stopped();
+        assert_eq!(m.expanded.as_ref(), Some(&running));
+
+        m.toggle_stopped();
+        m.panel_closed();
+        assert!(!m.stopped_open);
+    }
+
+    #[test]
     fn selection_moves_in_list_order() {
         let mut m = model(Fixture::Sample);
+        m.toggle_stopped();
         let order: Vec<String> = m.sections().into_iter().flat_map(|(_, r)| r).map(|r| r.udid.clone()).collect();
         m.move_selection(1);
         assert_eq!(m.selected.as_ref(), Some(&order[0]));
@@ -1241,6 +1321,7 @@ mod tests {
         m.panel_closed();
         assert_eq!(m.selected, None);
         let mut up = model(Fixture::Sample);
+        up.toggle_stopped();
         up.move_selection(-1);
         assert_eq!(up.selected.as_ref(), Some(&order[3]));
     }

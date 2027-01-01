@@ -3,6 +3,11 @@
 What changed for you, newest first. fast-ios is free and open source; update it
 from the menu bar or with `fast-ios update`.
 
+## Unreleased
+
+- fast-ios now deletes its own old leftovers: a stopped simulator it made for an agent goes, with its apps and data, after a day unused. Yours and Xcode's are never touched. To keep one, rename it; to change the wait, `fast-ios pool --delete-after 7d` or `never`. This runs while `fast-ios on` is on.
+- The Stopped list in the menu bar is folded, with a line saying what it is. Click it to open it.
+
 ## 1.4.0 (2027-01-01)
 
 - The menu bar list now shows which simulators are in use, by which agent and for how long, and which are free. Ones you opened yourself have their own section.

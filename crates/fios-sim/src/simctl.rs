@@ -10,15 +10,15 @@
 //! what the CLI's `--set` calls), then `FASTIOS_DEVICE_SET`. None means the
 //! default set. Every simctl call passes `--set` when one applies.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use fios_core::FiosError;
 use fios_core::model::SimDevice;
 use fios_core::sim_health::BootFailure;
+use fios_core::{Date, FiosError};
 use fios_host::shell::{self, Cmd, ShellResult};
 use serde::Deserialize;
 use tokio::sync::OnceCell;
@@ -175,7 +175,7 @@ where
 
 #[derive(Deserialize)]
 struct ListOutput {
-    devices: std::collections::BTreeMap<String, Vec<ListEntry>>,
+    devices: BTreeMap<String, Vec<ListEntry>>,
 }
 
 #[derive(Deserialize)]
@@ -215,6 +215,25 @@ pub fn parse_devices(json: &[u8]) -> Result<Vec<SimDevice>, FiosError> {
 pub async fn list_devices() -> Result<Vec<SimDevice>, FiosError> {
     let r = simctl(["list", "devices", "-j"]).await?;
     parse_devices(&r.stdout)
+}
+
+/// When each simulator was last started, by UDID, from `simctl list
+/// devices -j`. One never started is left out.
+pub async fn last_booted() -> Result<BTreeMap<String, Date>, FiosError> {
+    #[derive(Deserialize)]
+    struct List {
+        devices: BTreeMap<String, Vec<Entry>>,
+    }
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Entry {
+        udid: String,
+        #[serde(default, with = "fios_core::json::date::iso_opt")]
+        last_booted_at: Option<Date>,
+    }
+    let r = simctl(["list", "devices", "-j"]).await?;
+    let list: List = serde_json::from_slice(&r.stdout)?;
+    Ok(list.devices.into_values().flatten().filter_map(|e| Some((e.udid, e.last_booted_at?))).collect())
 }
 
 /// Accepts a UDID, "booted" (exactly one booted device), or a unique name.

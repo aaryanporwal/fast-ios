@@ -449,6 +449,44 @@ fn section_title(p: &Palette, usage: Usage, count: usize) -> AnyElement {
         .into_any_element()
 }
 
+/// "Stopped, 41" with a chevron: opens and closes the section. The line
+/// under it says what these are.
+fn stopped_title(p: &Palette, count: usize, open: bool) -> AnyElement {
+    let row = v_flex()
+        .id("stopped")
+        .px(px(10.))
+        .pt(px(6.))
+        .pb(px(5.))
+        .rounded(px(8.))
+        .cursor_pointer()
+        .hover(|this| this.bg(p.hover))
+        .on_click(|_, _, cx| {
+            Bar::get(cx).model.update(cx, |m, cx| {
+                m.toggle_stopped();
+                cx.notify();
+            });
+        })
+        .child(
+            h_flex()
+                .child(
+                    div()
+                        .flex_1()
+                        .text_size(text::SUBHEADLINE)
+                        .line_height(text::line(text::SUBHEADLINE))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(p.text_secondary)
+                        .child(format!("{}, {count}", Usage::Stopped.title())),
+                )
+                .child(widgets::icon(
+                    if open { IconName::ChevronDown } else { IconName::ChevronRight },
+                    px(12.),
+                    p.text_tertiary,
+                )),
+        )
+        .child(secondary(p, text::CAPTION, "Not running. They use disk space, not memory."));
+    mark("stopped", row)
+}
+
 /// Swift `LoadingList`: a section title and three rows, all redacted,
 /// so no words show, only bars where the text would be. The rows are the
 /// Swift rows' size: a 28 pt circle, the name (`.body` medium) and a
@@ -486,8 +524,12 @@ impl PanelView {
         let sections = model.sections();
         let none_free = !sections.iter().any(|(usage, _)| *usage == Usage::Free);
         for (usage, rows) in sections {
-            children.push(section_title(p, usage, rows.len()));
-            for row in rows {
+            if usage == Usage::Stopped {
+                children.push(stopped_title(p, rows.len(), model.stopped_open));
+            } else {
+                children.push(section_title(p, usage, rows.len()));
+            }
+            for row in rows.into_iter().filter(|_| model.shows_rows(usage)) {
                 self.row_index.insert(row.udid.clone(), children.len());
                 let show_off = self.show_off.contains(&row.udid);
                 children.push(sim_row::render(p, row, usage, model, show_off, cx));
@@ -500,8 +542,9 @@ impl PanelView {
             }
         }
         let leftovers = model.leftover_lease_sims().len();
-        if leftovers > 0 {
-            children.push(leftovers_line(p, model, leftovers));
+        if leftovers > 0 && model.shows_rows(Usage::Stopped) {
+            let helper_on = Bar::get(cx).keep_light.read(cx).is_on();
+            children.push(leftovers_line(p, model, leftovers, helper_on));
         }
         // An overlay scrollbar, shown while the list scrolls, as a SwiftUI
         // ScrollView has.
@@ -522,14 +565,14 @@ impl PanelView {
 
 /// Under the list: the leftover lease simulators, with Delete… (or the
 /// question once it was pressed).
-fn leftovers_line(p: &Palette, model: &BarModel, count: usize) -> AnyElement {
+fn leftovers_line(p: &Palette, model: &BarModel, count: usize, helper_on: bool) -> AnyElement {
     let body = if model.confirm_delete == Some(DeleteAsk::Leftovers) {
         let (title, detail) = BarModel::leftovers_question(count);
         sim_row::delete_question(p, "delete-leftovers", title, detail)
     } else {
         h_flex()
             .gap(px(8.))
-            .child(secondary(p, text::CAPTION, BarModel::leftovers_line(count)).flex_1().min_w_0().truncate())
+            .child(secondary(p, text::CAPTION, model.leftovers_line(count, helper_on)).flex_1().min_w_0().truncate())
             .child(
                 Button::new("delete-leftovers")
                     .label("Delete…")

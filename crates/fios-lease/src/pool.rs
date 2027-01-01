@@ -17,7 +17,8 @@ use serde::{Deserialize, Serialize};
 use crate::manager::{self, LeaseError, LeaseRequest, Source};
 
 /// `pool.json`: how many free, booted pool simulators to keep warm
-/// (`fast-ios pool --size`) and for how long (`--idle`).
+/// (`fast-ios pool --size`), for how long (`--idle`), and when stopped ones
+/// are deleted (`--delete-after`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PoolConfig {
@@ -28,6 +29,10 @@ pub struct PoolConfig {
     /// down; None means 30.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub idle_minutes: Option<i64>,
+    /// Days a stopped pool simulator nobody uses is kept before the helper
+    /// deletes it ([`crate::leftovers`]); 0 keeps them all, None means 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delete_after_days: Option<i64>,
 }
 
 fn one() -> i64 {
@@ -36,7 +41,7 @@ fn one() -> i64 {
 
 impl Default for PoolConfig {
     fn default() -> Self {
-        Self { size: 1, idle_minutes: None }
+        Self { size: 1, idle_minutes: None, delete_after_days: None }
     }
 }
 

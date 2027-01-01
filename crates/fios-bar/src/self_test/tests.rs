@@ -93,6 +93,17 @@ fn escape_closes_the_panel(cx: &mut TestAppContext) {
     });
 }
 
+#[gpui::test]
+fn the_stopped_section_opens_and_closes(cx: &mut TestAppContext) {
+    start(cx, &["--fixture", "long", "--open-menu"]);
+    play(cx, async |cx| {
+        until(cx, "the panel, with Stopped closed", |cx| status::panel_is_open(cx) && shows("stopped")).await?;
+        let open = |cx: &mut App| Bar::get(cx).model.read(cx).stopped_open;
+        click(cx, "stopped", "its rows", move |cx| open(cx)).await?;
+        click(cx, "stopped", "no rows", move |cx| !open(cx)).await
+    });
+}
+
 /// Every canned state opens under the tiger, closes, and opens in a window.
 #[gpui::test]
 fn every_fixture_opens_everywhere(cx: &mut TestAppContext) {

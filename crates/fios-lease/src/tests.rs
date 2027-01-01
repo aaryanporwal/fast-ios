@@ -512,6 +512,102 @@ async fn the_trim_stops_a_free_simulator_idle_past_the_limit() {
     );
 }
 
+/// simctl's device list with a last start for each.
+fn listing(devices: &[(&str, &str, &str, chrono::DateTime<chrono::Utc>)]) -> String {
+    let rows: Vec<_> = devices
+        .iter()
+        .map(|(udid, name, state, booted)| {
+            serde_json::json!({
+                "udid": udid, "name": name, "state": state, "isAvailable": true,
+                "deviceTypeIdentifier": DEVICE_TYPE, "lastBootedAt": fios_core::json::date::format(booted),
+            })
+        })
+        .collect();
+    serde_json::json!({ "devices": { RUNTIME: rows } }).to_string()
+}
+
+#[tokio::test]
+async fn the_sweep_deletes_only_old_leftovers_and_forgets_them() {
+    let _g = fresh().await;
+    let sim = fake();
+    let pool = |udid: &str, name: &str, since| PoolDevice {
+        udid: udid.into(),
+        name: name.into(),
+        device_set: String::new(),
+        runtime: RUNTIME.into(),
+        device_type: DEVICE_TYPE.into(),
+        created_at: since,
+        adopted: false,
+        draining: false,
+        idle_since: Some(since),
+        environment: None,
+    };
+    let (old, recent) = (clock::now() - Duration::hours(30), clock::now() - Duration::hours(20));
+    let name = "fast-ios-lease-0123abcd";
+    let gone = sim.add_device(name, "Shutdown");
+    let fresh_one = sim.add_device("fast-ios-lease-0123abce", "Shutdown");
+    let unlisted = sim.add_device("fast-ios-lease-0123abcf", "Shutdown");
+    let mine = sim.add_device("iPad (A16)", "Shutdown");
+    store::with_lock(|s| {
+        s.pool.insert(gone.clone(), pool(&gone, name, old));
+        s.pool.insert(fresh_one.clone(), pool(&fresh_one, "fast-ios-lease-0123abce", recent));
+    })
+    .unwrap();
+    let json = listing(&[
+        (&gone, name, "Shutdown", old),
+        (&fresh_one, "fast-ios-lease-0123abce", "Shutdown", old),
+        (&unlisted, "fast-ios-lease-0123abcf", "Shutdown", old),
+        (&mine, "iPad (A16)", "Shutdown", old),
+    ]);
+    sim.on(&["list", "devices"], move |_| (0, json.clone()));
+
+    // Turned off: nothing goes.
+    crate::PoolConfig { delete_after_days: Some(0), ..Default::default() }.save().unwrap();
+    assert!(sim.run(crate::leftovers::sweep(&|_| {})).await.is_empty());
+    crate::PoolConfig::default().save().unwrap();
+
+    let (lines, log) = collect();
+    assert_eq!(sim.run(crate::leftovers::sweep(&log)).await, vec![gone.clone()]);
+    let left: Vec<String> = sim.devices().into_iter().map(|d| d.udid).collect();
+    assert_eq!(left, vec![fresh_one.clone(), unlisted, mine], "a private state folder leaves unknown ones");
+    let state = store::load();
+    assert!(!state.pool.contains_key(&gone) && !state.pool[&fresh_one].draining);
+    assert_eq!(
+        lines.lock().unwrap().clone(),
+        vec![format!("Deleted {name}, a leftover simulator fast-ios made: nobody used it for 1 day.")]
+    );
+}
+
+#[tokio::test]
+async fn a_leftover_that_cannot_be_deleted_can_be_leased_again() {
+    let _g = fresh().await;
+    let sim = fake();
+    let old = clock::now() - Duration::days(3);
+    let name = "fast-ios-lease-0123abcd";
+    let udid = sim.add_device(name, "Shutdown");
+    store::with_lock(|s| {
+        s.pool.insert(
+            udid.clone(),
+            PoolDevice {
+                udid: udid.clone(),
+                name: name.into(),
+                device_set: String::new(),
+                runtime: RUNTIME.into(),
+                device_type: DEVICE_TYPE.into(),
+                created_at: old,
+                adopted: false,
+                draining: false,
+                idle_since: None,
+                environment: None,
+            },
+        );
+    })
+    .unwrap();
+    sim.on(&["delete"], |_| (1, "busy".into()));
+    assert!(sim.run(crate::leftovers::sweep(&|_| {})).await.is_empty());
+    assert!(!store::load().pool[&udid].draining);
+}
+
 #[tokio::test]
 async fn listing_frees_dead_leases_and_forgets_deleted_pool_simulators() {
     let _g = fresh().await;
@@ -661,7 +757,7 @@ async fn a_failed_template_build_leaves_nothing_behind() {
 async fn pool_size_defaults_to_one_and_persists() {
     let _g = fresh().await;
     assert_eq!(crate::PoolConfig::load().size, 1);
-    crate::PoolConfig { size: 3, idle_minutes: Some(45) }.save().unwrap();
+    crate::PoolConfig { size: 3, idle_minutes: Some(45), delete_after_days: None }.save().unwrap();
     assert_eq!(crate::PoolConfig::load().size, 3);
     assert_eq!(trim::idle_limit(), 45.0 * 60.0);
     assert_eq!(manager::warm_size(), 3);
