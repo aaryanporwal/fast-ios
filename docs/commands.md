@@ -88,7 +88,7 @@ details and stills in [`docs/design/cli/`](design/cli/).
 </details>
 
 <details>
-<summary><b>Run your app</b>: <code>fast-ios run</code>, and what happens when memory is short</summary>
+<summary><b>Run your app</b>: <code>fast-ios run</code>, ray tracing with <code>--mac</code>, and what happens when memory is short</summary>
 
 ## Run your app
 
@@ -130,6 +130,35 @@ apps, and gives the choices:
 `--json`, the error code is `memory_pressure`. A request behind another
 agent's simulator that is still starting waits up to 5 minutes for it,
 with the same progress lines; `lease` behaves the same way.
+
+### Ray tracing: run the app on your Mac
+
+The iOS Simulator has no Metal ray tracing. Your Mac's own GPU has it on
+Apple silicon, so run the app there, from the project folder:
+
+```bash
+fast-ios run --mac
+```
+
+It compiles the project with Mac Catalyst (Apple's way to make a Mac app
+from an iOS app) and opens it in a window. Your project files do not
+change, and you need no Apple account. It prints the process ID, and says
+which file has what the app prints. `kill <pid>` stops the app; running the
+command again replaces it. `--scheme <name>` picks the scheme, and
+`--headless` opens the window behind the others. Compiled files are in
+`~/Library/Caches/fast-ios/mac`.
+
+It is not an iPhone:
+
+- Every library in the app must support Mac Catalyst. If one does not, the
+  compile stops and names it.
+- Code inside `#if targetEnvironment(macCatalyst)` is used.
+- Push, app groups, iCloud and other entitlements are left out: they need
+  an Apple account. The app has its own data folder.
+- The window can be any size, a mouse is one finger, and there are no
+  motion sensors or ARKit.
+- The speed is your Mac's. Measure frame rates on a real iPhone.
+- It is not in the MCP server, and `shot` and lanes do not work on it.
 
 </details>
 
@@ -266,6 +295,7 @@ when a service that is off now must come back on.
 | Command | What it does |
 |---|---|
 | `fast-ios run` | Get a light simulator, install, launch; prints the UDID |
+| `fast-ios run --mac` | Compile the app for this Mac and open it, for ray tracing; prints the process ID |
 | `fast-ios apps` | The app cache: built apps reused while native code is unchanged |
 | `fast-ios pool --size N` | Keep N light simulators running and free for the next `run` or `lease` |
 | `fast-ios pool --delete-after 7d` | How long a stopped simulator fast-ios made is kept unused (1 day; `never` keeps them) |

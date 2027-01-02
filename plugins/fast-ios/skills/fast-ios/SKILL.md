@@ -90,6 +90,10 @@ UDID=$(fast-ios run --app path/to/.app-or-project-folder --json | jq -r .udid)
 fast-ios release "$UDID" --json
 ```
 
+- **Metal ray tracing** does not exist in the Simulator. `fast-ios run --mac
+  --app <project folder> --json` compiles the app with Mac Catalyst and
+  opens it as a Mac app; read its output in the file `log`, and stop it with
+  `kill <pid>`. It puts a window on the user's screen.
 - With `--json`, `run` opens no Simulator window. Without `--app`, `run`
   uses the newest simulator build of the project in the current folder and
   names it on stderr. `--url` opens a deep link after launch.
