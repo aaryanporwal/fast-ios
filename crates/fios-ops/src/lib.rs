@@ -71,6 +71,7 @@ pub mod heal_store;
 pub mod healer;
 pub mod homebrew_app;
 pub mod run;
+pub mod run_mac;
 pub mod self_update;
 pub mod watcher;
 

@@ -132,6 +132,7 @@ pub async fn run(ctx: &mut Ctx) -> Result<i32> {
         "daemon" => return commands::daemon::daemon(ctx, &p).await,
         "events" => return commands::daemon::events(ctx).await,
         "lane" => return commands::lane::run(ctx, &p).await,
+        "run" if p.has("--mac") => return commands::run_mac::run(ctx, &p).await,
         "analytics" => return crate::usage::command(ctx, &positional),
         _ => {}
     }

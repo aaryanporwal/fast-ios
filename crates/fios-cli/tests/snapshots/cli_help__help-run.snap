@@ -39,6 +39,15 @@ Options:
           Prefer a simulator already signed in to this app environment, such as staging, and record
           the one used as signed in to it.
 
+      --mac
+          Compile the app with Mac Catalyst and open it on this Mac, without a simulator. For Metal
+          ray tracing. Takes --app (project folder, .xcodeproj, .xcworkspace or a built Mac .app),
+          --scheme, --configuration, --no-launch and --headless (open behind other windows).
+
+      --scheme <name>
+          With --mac: the Xcode scheme to compile. Default: the only one, or the one named like the
+          project.
+
       --no-launch
           Install only.
 
@@ -104,7 +113,12 @@ once), saying why about every 20 s. If memory stays short it stops with exit cod
 lists the running simulators (name, UDID, memory, who holds it, which apps run) and the largest
 apps, and gives the choices: reuse a running simulator (--simulator), start anyway (--max-pressure
 warning), or shut one down. With --json the error code is memory_pressure. The lease ends after
---ttl, when the calling process exits, or with `fast-ios release <udid>`.
+--ttl, when the calling process exits, or with `fast-ios release <udid>`. With --mac there is no
+simulator: run compiles the project with Mac Catalyst and opens it as a Mac app, for what the
+Simulator cannot do, such as Metal ray tracing. It needs no Apple account and changes no project
+file; every library in the app must support Mac Catalyst. Push, app groups, iCloud and other
+entitlements are left out. What the app prints goes to a log file, and stdout is the process ID:
+`kill <pid>` stops the app.
 
 Examples:
   $ cd ~/code/MyApp && fast-ios run
@@ -112,4 +126,5 @@ Examples:
   -derivedDataPath build build"
   $ fast-ios run --app build/Build/Products/Debug-iphonesimulator/MyApp.app --url myapp://settings
   $ UDID=$(fast-ios run --json | jq -r .udid)
+  $ fast-ios run --mac    # as a Mac app, for ray tracing
   $ fast-ios run --wait-for-memory 0    # stop at once instead of waiting for memory
