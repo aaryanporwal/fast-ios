@@ -1909,7 +1909,7 @@ checksum = "3e44f110d1777dc6559a51e7d45083945ded4f1bf3305494350f693b6d20b9c8"
 
 [[package]]
 name = "fios-analytics"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "chrono",
  "fios-host",
@@ -1923,7 +1923,7 @@ dependencies = [
 
 [[package]]
 name = "fios-bar"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "block2 0.6.2",
  "chrono",
@@ -1956,7 +1956,7 @@ dependencies = [
 
 [[package]]
 name = "fios-cache"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "chrono",
  "fios-core",
@@ -1975,7 +1975,7 @@ dependencies = [
 
 [[package]]
 name = "fios-cli"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "anstream",
  "anstyle",
@@ -2012,7 +2012,7 @@ dependencies = [
 
 [[package]]
 name = "fios-conformance"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "serde_json",
  "tempfile",
@@ -2020,7 +2020,7 @@ dependencies = [
 
 [[package]]
 name = "fios-core"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "chrono",
  "insta",
@@ -2036,7 +2036,7 @@ dependencies = [
 
 [[package]]
 name = "fios-daemon"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "chrono",
  "fios-core",
@@ -2058,7 +2058,7 @@ dependencies = [
 
 [[package]]
 name = "fios-engine"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "chrono",
  "fios-cache",
@@ -2084,7 +2084,7 @@ dependencies = [
 
 [[package]]
 name = "fios-fake"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "chrono",
  "fios-core",
@@ -2104,7 +2104,7 @@ dependencies = [
 
 [[package]]
 name = "fios-host"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "chrono",
  "fios-core",
@@ -2117,7 +2117,7 @@ dependencies = [
 
 [[package]]
 name = "fios-inspect"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "fios-core",
  "fios-host",
@@ -2136,7 +2136,7 @@ dependencies = [
 
 [[package]]
 name = "fios-lane"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "chrono",
  "fios-core",
@@ -2155,7 +2155,7 @@ dependencies = [
 
 [[package]]
 name = "fios-lease"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "chrono",
  "fios-core",
@@ -2173,7 +2173,7 @@ dependencies = [
 
 [[package]]
 name = "fios-mcp"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "base64 0.22.1",
  "fios-analytics",
@@ -2193,7 +2193,7 @@ dependencies = [
 
 [[package]]
 name = "fios-ops"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "chrono",
  "fios-cache",
@@ -2219,7 +2219,7 @@ dependencies = [
 
 [[package]]
 name = "fios-proto"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "chrono",
  "fios-core",
@@ -2232,7 +2232,7 @@ dependencies = [
 
 [[package]]
 name = "fios-shot"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "chrono",
  "fast_image_resize",
@@ -2260,7 +2260,7 @@ dependencies = [
 
 [[package]]
 name = "fios-sim"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "chrono",
  "fios-core",
@@ -2281,7 +2281,7 @@ dependencies = [
 
 [[package]]
 name = "fios-sparkle"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -2290,7 +2290,7 @@ dependencies = [
 
 [[package]]
 name = "fios-wasm"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "fios-core",
  "fios-inspect",
@@ -9238,7 +9238,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "serde_json",
 ]

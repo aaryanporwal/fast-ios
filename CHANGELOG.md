@@ -3,7 +3,7 @@
 What changed for you, newest first. fast-ios is free and open source; update it
 from the menu bar or with `fast-ios update`.
 
-## Unreleased
+## 1.5.0 (2027-01-03)
 
 - The menu bar list now says what each simulator is, such as iPhone 17 Pro on iOS 27.0, and puts its memory first.
 - Fixed: simulators an agent has reserved but that are not running were listed as in use. They now have their own section, with an information button that says when a reservation ends.
