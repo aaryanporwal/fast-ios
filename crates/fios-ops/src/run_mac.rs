@@ -66,7 +66,7 @@ impl MacRunRequest {
             launch: true,
             background: false,
             start_wait: Duration::from_secs(20),
-            settle: Duration::from_secs(1),
+            settle: Duration::from_secs(2),
         }
     }
 }
@@ -341,7 +341,12 @@ async fn open(r: &MacRunRequest, app: &Path, executable: &Path, log_file: &Path)
         let text = std::fs::read_to_string(log_file).unwrap_or_default();
         let lines: Vec<&str> = text.lines().collect();
         let tail = lines[lines.len().saturating_sub(10)..].join("\n");
-        if tail.is_empty() { "It printed nothing.".into() } else { format!("It printed:\n{tail}") }
+        let said = if tail.is_empty() { "It printed nothing.".into() } else { format!("It printed:\n{tail}") };
+        // UIKit's own reason (no scene life cycle, say) is only in the system log.
+        let name = executable.file_name().unwrap_or_default().to_string_lossy();
+        format!(
+            "{said}\nThe system log may say why: /usr/bin/log show --last 2m --predicate 'process == \"{name}\" AND messageType >= error'"
+        )
     };
     let start = Instant::now();
     let pid = loop {
